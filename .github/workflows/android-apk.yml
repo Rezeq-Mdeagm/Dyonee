@@ -1,0 +1,55 @@
+name: Android app (APK)
+
+# Builds an installable Android app file. Run it from the Actions tab
+# ("Run workflow"), or it runs by itself when the mobile app or shared code changes.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["apps/mobile/**", "packages/core/**", ".github/workflows/android-apk.yml"]
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Public client settings (the publishable key is meant to ship inside the app).
+      EXPO_PUBLIC_SUPABASE_URL: https://imlfrgsbihsfkavurcaq.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_q4oxm5_7RDalsyAQShka7g_f7LnddhR
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build the APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Name the file
+        run: cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk Dyonee.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dyonee-android
+          path: Dyonee.apk
+          retention-days: 30

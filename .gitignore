@@ -6,3 +6,7 @@ dist/
 .env
 .env.local
 .DS_Store
+
+# generated native projects (made by expo prebuild)
+apps/mobile/android/
+apps/mobile/ios/
