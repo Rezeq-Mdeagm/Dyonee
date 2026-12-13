@@ -17,6 +17,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
   const [panel, setPanel] = useState<Panel>("pay");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [note, setNote] = useState("");
   const [edit, setEdit] = useState({ name: "", phone: "", title: "", due: "" });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -41,7 +42,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
   async function run(fn: () => Promise<unknown>, msg: string) {
     setBusy(true);
     setError(null);
-    try { await fn(); toast(msg); setAmount(""); await load(); await reload(); }
+    try { await fn(); toast(msg); setAmount(""); setNote(""); await load(); await reload(); }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -60,7 +61,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
 
   const statement = [
     t(locale, "statement.header", { name, from: account.name }),
-    ...txs.slice().reverse().map((x) => `${x.occurred_at.slice(0, 10)}  ${x.kind === "payment" ? "−" : "+"}${money(x.amount)}`),
+    ...txs.slice().reverse().map((x) => `${x.occurred_at.slice(0, 10)}  ${x.kind === "payment" ? "−" : "+"}${money(x.amount)}${x.note ? `  ${x.note}` : ""}`),
     t(locale, "statement.balance", { amount: money(debt.balance) }),
   ].join("\n");
 
@@ -77,8 +78,8 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
     }
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
-    if (panel === "pay") return run(() => recordPayment(db, debt.id, minor, method), t(locale, "toast.payment"));
-    if (panel === "add") return run(() => addCharge(db, debt.id, minor), t(locale, "toast.saved"));
+    if (panel === "pay") return run(() => recordPayment(db, debt.id, minor, method, note.trim() || undefined), t(locale, "toast.payment"));
+    if (panel === "add") return run(() => addCharge(db, debt.id, minor, note.trim() || undefined), t(locale, "toast.saved"));
   }
 
   return (
@@ -146,6 +147,9 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
                     </div>
                   </>
                 )}
+                <label className="field">{t(locale, "tx.note")}
+                  <input value={note} maxLength={200} placeholder={t(locale, "tx.notePlaceholder")} onChange={(e) => setNote(e.target.value)} />
+                </label>
               </>
             )}
             {error && <p className="error" role="alert">{error}</p>}

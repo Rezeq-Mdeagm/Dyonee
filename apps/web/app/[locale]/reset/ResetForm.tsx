@@ -9,12 +9,14 @@ import { supabase } from "../../../lib/supabase";
 export function ResetForm({ locale }: { locale: Locale }) {
   const router = useRouter();
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!supabase) return;
+    if (password !== confirm) { setError(t(locale, "auth.passwordMismatch")); return; }
     setBusy(true);
     setError(null);
     try {
@@ -32,6 +34,9 @@ export function ResetForm({ locale }: { locale: Locale }) {
       <label className="field">{t(locale, "auth.newPassword")}
         <input type="password" required minLength={6} autoComplete="new-password" dir="ltr" value={password} onChange={(e) => setPassword(e.target.value)} />
         <span className="hint">{t(locale, "auth.passwordHint")}</span>
+      </label>
+      <label className="field">{t(locale, "auth.confirmPassword")}
+        <input type="password" required minLength={6} autoComplete="new-password" dir="ltr" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn btn-primary btn-block" disabled={busy}>{t(locale, "auth.savePassword")}</button>

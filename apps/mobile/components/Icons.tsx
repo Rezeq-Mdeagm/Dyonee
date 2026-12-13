@@ -13,3 +13,4 @@ export const IconSearch = (p: P) => <S {...p}><Circle cx={11} cy={11} r={7} /><P
 export const IconBack = (p: P) => <S {...p}><Path d="m15 18-6-6 6-6" /></S>;
 export const IconSend = (p: P) => <S {...p}><Path d="M22 2 11 13M22 2 15 22l-4-9-9-4 20-7z" /></S>;
 export const IconShare = (p: P) => <S {...p}><Circle cx={18} cy={5} r={3} /><Circle cx={6} cy={12} r={3} /><Circle cx={18} cy={19} r={3} /><Path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></S>;
+export const IconLogout = (p: P) => <S {...p}><Path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></S>;

@@ -23,6 +23,7 @@ export default function DebtScreen() {
   const [panel, setPanel] = useState<Panel>("pay");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [note, setNote] = useState("");
   const [edit, setEdit] = useState({ name: "", phone: "", title: "", due: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +56,7 @@ export default function DebtScreen() {
 
   async function run(fn: () => Promise<unknown>, msg: string) {
     setBusy(true); setError(null);
-    try { await fn(); setAmount(""); setDone(msg); setTimeout(() => setDone(null), 2500); await load(); bump(); }
+    try { await fn(); setAmount(""); setNote(""); setDone(msg); setTimeout(() => setDone(null), 2500); await load(); bump(); }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -64,8 +65,8 @@ export default function DebtScreen() {
     if (panel === "edit") return run(() => updateDebt(db, debt.id, { title: edit.title, dueDate: edit.due || null, contactName: edit.name, contactPhone: edit.phone }), t(locale, "toast.saved"));
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
-    if (panel === "pay") return run(() => recordPayment(db, debt.id, minor, method), t(locale, "toast.payment"));
-    return run(() => addCharge(db, debt.id, minor), t(locale, "toast.saved"));
+    if (panel === "pay") return run(() => recordPayment(db, debt.id, minor, method, note.trim() || undefined), t(locale, "toast.payment"));
+    return run(() => addCharge(db, debt.id, minor, note.trim() || undefined), t(locale, "toast.saved"));
   }
 
   function askDelete() {
@@ -78,7 +79,7 @@ export default function DebtScreen() {
   function shareStatement() {
     const lines = [
       t(locale, "statement.header", { name, from: account!.name }),
-      ...txs.slice().reverse().map((x) => `${x.occurred_at.slice(0, 10)}  ${x.kind === "payment" ? "−" : "+"}${money(x.amount)}`),
+      ...txs.slice().reverse().map((x) => `${x.occurred_at.slice(0, 10)}  ${x.kind === "payment" ? "−" : "+"}${money(x.amount)}${x.note ? `  ${x.note}` : ""}`),
       t(locale, "statement.balance", { amount: money(debt.balance) }),
     ];
     Share.share({ message: lines.join("\n") });
@@ -142,6 +143,7 @@ export default function DebtScreen() {
                   <Chips options={PAYMENT_METHODS.map((m) => ({ value: m, label: t(locale, `method.${m}`) }))} value={method} onChange={setMethod} />
                 </>
               )}
+              <Field label={t(locale, "tx.note")} value={note} onChangeText={setNote} placeholder={t(locale, "tx.notePlaceholder")} maxLength={200} />
             </>
           )}
           {error && <Text style={ui.error}>{error}</Text>}

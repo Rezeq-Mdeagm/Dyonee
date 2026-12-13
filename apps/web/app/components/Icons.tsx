@@ -33,3 +33,4 @@ export function Logo({ size = 36 }: P) {
   // eslint-disable-next-line @next/next/no-img-element
   return <img src="/logo.png" width={size} height={size} alt="" style={{ borderRadius: size * 0.22 }} />;
 }
+export const IconLogout = ({ size }: P) => <svg {...base(size)}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>;

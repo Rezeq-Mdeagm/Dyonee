@@ -16,6 +16,7 @@ export function AuthForm({ locale }: { locale: Locale }) {
   const [mode, setMode] = useState<Mode>(params.get("mode") === "signup" ? "signup" : "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,9 +36,10 @@ export function AuthForm({ locale }: { locale: Locale }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError(null);
     setInfo(null);
+    if (mode === "signup" && password !== confirm) { setError(t(locale, "auth.passwordMismatch")); return; }
+    setBusy(true);
     try {
       if (mode === "signin") {
         await signInWithPassword(db, email, password);
@@ -49,7 +51,7 @@ export function AuthForm({ locale }: { locale: Locale }) {
         setInfo(t(locale, "auth.resetSent", { email }));
       }
     } catch (err) {
-      setError((err as Error).message);
+      setError(t(locale, "common.error", { message: (err as Error).message }));
     } finally {
       setBusy(false);
     }
@@ -60,7 +62,7 @@ export function AuthForm({ locale }: { locale: Locale }) {
     try {
       await signInWithGoogle(db, `${window.location.origin}${dashboard}`);
     } catch (err) {
-      setError((err as Error).message);
+      setError(t(locale, "common.error", { message: (err as Error).message }));
     }
   }
 
@@ -96,7 +98,13 @@ export function AuthForm({ locale }: { locale: Locale }) {
             {mode === "signup" && <span className="hint">{t(locale, "auth.passwordHint")}</span>}
           </label>
         )}
-        {error && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
+        {mode === "signup" && (
+          <label className="field">{t(locale, "auth.confirmPassword")}
+            <input type={showPw ? "text" : "password"} required minLength={6} dir="ltr" autoComplete="new-password"
+              value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={confirm.length > 0 && confirm !== password} />
+          </label>
+        )}
+        {error && <p className="error" role="alert">{error}</p>}
         {info && <p className="chip ok" role="status" style={{ display: "block", padding: 12, borderRadius: 12, fontSize: 14 }}>{info}</p>}
         <button className="btn btn-primary btn-block" disabled={busy}>
           {mode === "signin" ? t(locale, "auth.signIn") : mode === "signup" ? t(locale, "auth.signUp") : t(locale, "auth.sendLink")}

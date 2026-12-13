@@ -11,6 +11,7 @@ function Shell() {
       <StatusBar style={dark ? "light" : "dark"} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: "fade" }}>
         <Stack.Screen name="add" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+        <Stack.Screen name="sign-out" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
       </Stack>
     </>
   );

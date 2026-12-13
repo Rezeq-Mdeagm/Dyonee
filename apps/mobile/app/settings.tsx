@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { signOut, t, updateAccount, type CurrencyCode } from "@dyonee/core";
+import { t, updateAccount, type CurrencyCode } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
+import { IconLogout } from "../components/Icons";
 import { useApp } from "../lib/app";
 import { Gate } from "../components/Gate";
 import { TabBar } from "../components/TabBar";
@@ -20,7 +21,7 @@ export default function SettingsScreen() {
 }
 
 function Settings() {
-  const { locale, ui, themeChoice, setThemeChoice, account, accounts, reloadAccounts, session, pushToken, enablePush } = useApp();
+  const { locale, ui, c, themeChoice, setThemeChoice, account, accounts, reloadAccounts, session, pushToken, enablePush } = useApp();
   const [name, setName] = useState(account!.name);
   const [currency, setCurrency] = useState<CurrencyCode>(account!.currency);
   const [saved, setSaved] = useState(false);
@@ -68,7 +69,7 @@ function Settings() {
         </View>
 
         <Text style={ui.muted}>{t(locale, "settings.signedInAs", { email: session?.user.email ?? "" })}</Text>
-        <Button ghost title={t(locale, "auth.signOut")} onPress={async () => { if (supabase) await signOut(supabase); router.replace("/"); }} />
+        <Button kind="danger" title={t(locale, "auth.signOut")} icon={<IconLogout color={c.overdue} size={20} />} onPress={() => router.push("/sign-out")} />
       </ScrollView>
       <TabBar />
     </SafeAreaView>

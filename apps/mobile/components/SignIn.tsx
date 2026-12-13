@@ -22,6 +22,7 @@ export function SignIn() {
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -29,7 +30,9 @@ export function SignIn() {
   const db = supabase;
 
   async function submit() {
-    setBusy(true); setError(null); setInfo(null);
+    setError(null); setInfo(null);
+    if (mode === "signup" && password !== confirm) { setError(t(locale, "auth.passwordMismatch")); return; }
+    setBusy(true);
     try {
       if (mode === "signin") await signInWithPassword(db, email, password);
       else if (mode === "signup") {
@@ -39,7 +42,7 @@ export function SignIn() {
         await sendPasswordReset(db, email, "https://dyonee.vercel.app/" + locale + "/reset");
         setInfo(t(locale, "auth.resetSent", { email }));
       }
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(t(locale, "common.error", { message: (e as Error).message })); }
     finally { setBusy(false); }
   }
 
@@ -51,7 +54,7 @@ export function SignIn() {
       if (!url) return;
       const res = await WebBrowser.openAuthSessionAsync(url, redirect);
       if (res.type === "success") await completeLoginFromUrl(db, res.url);
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(t(locale, "common.error", { message: (e as Error).message })); }
   }
 
   const tab = (m: Mode, label: string) => (
@@ -97,10 +100,13 @@ export function SignIn() {
             <Field label={t(locale, "auth.password")} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none"
               autoComplete={mode === "signup" ? "new-password" : "current-password"} hint={mode === "signup" ? t(locale, "auth.passwordHint") : undefined} />
           )}
-          {error && <Text style={ui.error}>{t(locale, "common.error", { message: error })}</Text>}
+          {mode === "signup" && (
+            <Field label={t(locale, "auth.confirmPassword")} value={confirm} onChangeText={setConfirm} secureTextEntry autoCapitalize="none" autoComplete="new-password" />
+          )}
+          {error && <Text style={ui.error}>{error}</Text>}
           {info && <Text style={[ui.error, { color: c.paid, backgroundColor: c.paidBg }]}>{info}</Text>}
           <Button title={mode === "signin" ? t(locale, "auth.signIn") : mode === "signup" ? t(locale, "auth.signUp") : t(locale, "auth.sendLink")}
-            onPress={submit} busy={busy} disabled={!email.includes("@") || (mode !== "forgot" && password.length < 6)} />
+            onPress={submit} busy={busy} disabled={!email.includes("@") || (mode !== "forgot" && password.length < 6) || (mode === "signup" && confirm.length < 6)} />
           <Pressable onPress={() => setMode(mode === "forgot" ? "signin" : "forgot")} style={{ alignSelf: "center", padding: 10 }}>
             <Text style={{ color: c.primary, fontWeight: "600" }}>{mode === "forgot" ? t(locale, "common.back") : t(locale, "auth.forgot")}</Text>
           </Pressable>

@@ -8,7 +8,7 @@ import {
   type AccountRow, type AccountTxRow, type DebtRow, type Locale,
 } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
-import { IconChart, IconGear, IconHome, IconList, IconPlus, Logo } from "../../components/Icons";
+import { IconChart, IconGear, IconHome, IconList, IconLogout, IconPlus, Logo } from "../../components/Icons";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { Onboarding } from "./Onboarding";
 import { Overview } from "./Overview";
@@ -17,6 +17,7 @@ import { Insights } from "./Insights";
 import { SettingsView } from "./SettingsView";
 import { AddDebtModal } from "./AddDebtModal";
 import { DebtDrawer } from "./DebtDrawer";
+import { SignOutDialog } from "./SignOutDialog";
 
 export type View = "overview" | "debts" | "insights" | "settings";
 
@@ -45,6 +46,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [creatingAccount, setCreatingAccount] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
@@ -120,6 +122,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
         <div style={{ marginTop: "auto" }} className="section">
           <b>{account.name}</b>
           <div className="muted">{t(locale, account.kind === "shop" ? "mode.shop" : "mode.personal")}</div>
+          <button className="btn btn-sm btn-ghost btn-block" style={{ marginTop: 12 }} onClick={() => setSigningOut(true)}><IconLogout size={18} /> {t(locale, "auth.signOut")}</button>
         </div>
       </aside>
 
@@ -147,7 +150,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
             {view === "debts" && <DebtsView {...ctx} />}
             {view === "insights" && <Insights {...ctx} />}
             {view === "settings" && <SettingsView {...ctx} db={supabase} email={session.user.email ?? ""} accounts={accounts}
-              onAccountsChanged={loadAccounts} onAddAccount={() => setCreatingAccount(true)} />}
+              onAccountsChanged={loadAccounts} onAddAccount={() => setCreatingAccount(true)} onSignOut={() => setSigningOut(true)} />}
           </>
         )}
       </main>
@@ -157,6 +160,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
         {nav.map((n) => <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => setView(n.id)}>{n.icon}{n.label}</button>)}
       </nav>
 
+      {signingOut && <SignOutDialog db={supabase} locale={locale} email={session.user.email ?? ""} onClose={() => setSigningOut(false)} />}
       {adding && <AddDebtModal {...ctx} db={supabase} onClose={(newId) => { setAdding(false); if (newId) { reload(); setOpenId(newId); toast(t(locale, "toast.added")); } }} />}
       {openId && <DebtDrawer {...ctx} db={supabase} debtId={openId} onClose={() => setOpenId(null)} />}
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}

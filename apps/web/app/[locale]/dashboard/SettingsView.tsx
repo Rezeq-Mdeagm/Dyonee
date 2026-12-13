@@ -2,14 +2,15 @@
 
 import { useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { LOCALES, LOCALE_LABELS, signOut, t, updateAccount, type AccountRow, type CurrencyCode } from "@dyonee/core";
+import { LOCALES, LOCALE_LABELS, t, updateAccount, type AccountRow, type CurrencyCode } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { ThemePicker } from "../../components/ThemeToggle";
+import { IconLogout } from "../../components/Icons";
 
 const CURRENCIES: CurrencyCode[] = ["ILS", "USD", "EUR", "JOD"];
 
-export function SettingsView({ db, locale, account, accounts, email, toast, onAccountsChanged, onAddAccount }: AppCtx & {
-  db: SupabaseClient; email: string; accounts: AccountRow[]; onAccountsChanged: () => Promise<void>; onAddAccount: () => void;
+export function SettingsView({ db, locale, account, accounts, email, toast, onAccountsChanged, onAddAccount, onSignOut }: AppCtx & {
+  db: SupabaseClient; email: string; accounts: AccountRow[]; onAccountsChanged: () => Promise<void>; onAddAccount: () => void; onSignOut: () => void;
 }) {
   const [name, setName] = useState(account.name);
   const [currency, setCurrency] = useState<CurrencyCode>(account.currency);
@@ -54,7 +55,7 @@ export function SettingsView({ db, locale, account, accounts, email, toast, onAc
 
       <section className="card">
         <p className="muted" style={{ marginTop: 0 }}>{t(locale, "settings.signedInAs", { email })}</p>
-        <button className="btn btn-ghost" onClick={() => signOut(db)}>{t(locale, "auth.signOut")}</button>
+        <button className="btn btn-danger" onClick={onSignOut}><IconLogout size={18} /> {t(locale, "auth.signOut")}</button>
       </section>
     </div>
   );
