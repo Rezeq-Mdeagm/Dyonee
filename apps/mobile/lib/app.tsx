@@ -42,7 +42,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const scheme = useColorScheme();
   const [locale, setLocaleState] = useState<Locale>(deviceLocale);
   const [needsRestart, setNeedsRestart] = useState(false);
-  const [themeChoice, setThemeState] = useState<ThemeChoice>("system");
+  // null until the person picks; until then the phone setting decides the starting look.
+  const [savedTheme, setThemeState] = useState<ThemeChoice | null>(null);
   const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null);
   const [accounts, setAccounts] = useState<AccountRow[] | null>(null);
   const [accountId, setAccountIdState] = useState<string | null>(null);
@@ -58,12 +59,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ]);
       if (l === "ar" || l === "he" || l === "en" || l === "ru") { setLocaleState(l); setNeedsRestart(applyDirection(l)); }
       else applyDirection(locale);
-      if (th === "light" || th === "dark" || th === "system") setThemeState(th);
+      if (th === "light" || th === "dark") setThemeState(th);
       if (acc) setAccountIdState(acc);
     })().catch(() => null);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const dark = themeChoice === "dark" || (themeChoice === "system" && scheme === "dark");
+  const themeChoice: ThemeChoice = savedTheme ?? (scheme === "dark" ? "dark" : "light");
+  const dark = themeChoice === "dark";
   const c = dark ? DARK : LIGHT;
   const ui = useMemo(() => makeUi(c), [c]);
   useEffect(() => { SystemUI.setBackgroundColorAsync(c.bg).catch(() => null); }, [c.bg]);

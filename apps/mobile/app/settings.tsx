@@ -41,7 +41,7 @@ function Settings() {
 
         <View style={ui.card}>
           <Text style={ui.h2}>{t(locale, "settings.theme")}</Text>
-          <Chips options={(["light", "dark", "system"] as ThemeChoice[]).map((c) => ({ value: c, label: t(locale, `theme.${c}`) }))} value={themeChoice} onChange={setThemeChoice} />
+          <Chips options={(["light", "dark"] as ThemeChoice[]).map((c) => ({ value: c, label: t(locale, `theme.${c}`) }))} value={themeChoice} onChange={setThemeChoice} />
           <Text style={ui.h2}>{t(locale, "settings.language")}</Text>
           <LanguagePicker />
         </View>

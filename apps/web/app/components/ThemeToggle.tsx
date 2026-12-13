@@ -2,23 +2,23 @@
 
 import { t, type Locale } from "@dyonee/core";
 import { useTheme, type ThemeChoice } from "../../lib/useTheme";
-import { IconAuto, IconMoon, IconSun } from "./Icons";
+import { IconMoon, IconSun } from "./Icons";
 
-const ORDER: ThemeChoice[] = ["light", "dark", "system"];
+const ORDER: ThemeChoice[] = ["light", "dark"];
 
-/** One button that cycles light → dark → automatic. */
+/** One button that switches between light and dark. */
 export function ThemeToggle({ locale }: { locale: Locale }) {
   const { choice, set } = useTheme();
-  const next = ORDER[(ORDER.indexOf(choice) + 1) % ORDER.length]!;
+  const next: ThemeChoice = choice === "dark" ? "light" : "dark";
   const label = `${t(locale, "settings.theme")}: ${t(locale, `theme.${choice}`)}`;
   return (
     <button className="icon-btn" onClick={() => set(next)} aria-label={label} title={label}>
-      {choice === "light" ? <IconSun /> : choice === "dark" ? <IconMoon /> : <IconAuto />}
+      {choice === "dark" ? <IconMoon /> : <IconSun />}
     </button>
   );
 }
 
-/** Three-way picker for the settings page. */
+/** Light / dark picker for the settings page. */
 export function ThemePicker({ locale }: { locale: Locale }) {
   const { choice, set } = useTheme();
   return (

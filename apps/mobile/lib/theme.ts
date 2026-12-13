@@ -1,6 +1,6 @@
 import { StyleSheet } from "react-native";
 
-export type ThemeChoice = "light" | "dark" | "system";
+export type ThemeChoice = "light" | "dark";
 
 export const LIGHT = {
   bg: "#F4F5FA", surface: "#FFFFFF", surface2: "#F8F8FD", line: "#E6E8F2", lineStrong: "#C9CBE0",

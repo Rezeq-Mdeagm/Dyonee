@@ -2,26 +2,25 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-export type ThemeChoice = "light" | "dark" | "system";
+export type ThemeChoice = "light" | "dark";
 const KEY = "dyonee-theme";
 
-/** Applies the theme to <html data-theme>. "system" follows the phone or computer setting. */
+/** Before the person picks, start from the phone or computer setting. After that, their pick sticks. */
+function current(): ThemeChoice {
+  const saved = localStorage.getItem(KEY);
+  if (saved === "light" || saved === "dark") return saved;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+/** Applies the theme to <html data-theme>. */
 export function applyTheme(choice: ThemeChoice) {
-  const dark = choice === "dark" || (choice === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.documentElement.dataset.theme = choice;
 }
 
 export function useTheme() {
-  const [choice, setChoice] = useState<ThemeChoice>("system");
+  const [choice, setChoice] = useState<ThemeChoice>("light");
 
-  useEffect(() => {
-    const saved = (localStorage.getItem(KEY) as ThemeChoice | null) ?? "system";
-    setChoice(saved);
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => { if ((localStorage.getItem(KEY) ?? "system") === "system") applyTheme("system"); };
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
+  useEffect(() => { setChoice(current()); }, []);
 
   const set = useCallback((c: ThemeChoice) => {
     localStorage.setItem(KEY, c);
@@ -33,4 +32,4 @@ export function useTheme() {
 }
 
 /** Runs before the page paints, so there is no white flash in dark mode. */
-export const themeBootScript = `(function(){try{var c=localStorage.getItem("${KEY}")||"system";var d=c==="dark"||(c==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light"}catch(e){}})()`;
+export const themeBootScript = `(function(){try{var c=localStorage.getItem("${KEY}");var d=c==="dark"||(c!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light"}catch(e){}})()`;
