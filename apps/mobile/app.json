@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Dyonee",
+    "slug": "dyonee",
+    "scheme": "dyonee",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.dyonee.app" },
+    "android": { "package": "com.dyonee.app" },
+    "plugins": [
+      "expo-router",
+      "expo-localization",
+      ["expo-notifications", { "color": "#4338CA" }]
+    ],
+    "extra": { "supportsRTL": true },
+    "locales": {}
+  }
+}

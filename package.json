@@ -1,0 +1,15 @@
+{
+  "name": "dyonee",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "web": "npm run dev -w @dyonee/web",
+    "mobile": "npm run start -w @dyonee/mobile",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  }
+}
