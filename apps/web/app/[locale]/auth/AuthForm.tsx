@@ -73,9 +73,10 @@ export function AuthForm({ locale }: { locale: Locale }) {
 
       {mode !== "forgot" && (
         <>
-          <div className="tabs" role="tablist">
-            <button role="tab" aria-selected={mode === "signin"} onClick={() => setMode("signin")}>{t(locale, "auth.signIn")}</button>
-            <button role="tab" aria-selected={mode === "signup"} onClick={() => setMode("signup")}>{t(locale, "auth.signUp")}</button>
+          {/* A two-way switch, not ARIA tabs: tabs would also need arrow keys and tab panels. */}
+          <div className="tabs" role="group">
+            <button type="button" aria-pressed={mode === "signin"} onClick={() => setMode("signin")}>{t(locale, "auth.signIn")}</button>
+            <button type="button" aria-pressed={mode === "signup"} onClick={() => setMode("signup")}>{t(locale, "auth.signUp")}</button>
           </div>
           <button type="button" className="btn google-btn btn-block" onClick={google}><GoogleLogo /> {t(locale, "auth.google")}</button>
           <div className="divider">{t(locale, "auth.or")}</div>
@@ -87,14 +88,17 @@ export function AuthForm({ locale }: { locale: Locale }) {
           <input type="email" required autoComplete="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         {mode !== "forgot" && (
-          <label className="field">{t(locale, "auth.password")}
+          // The show/hide button sits outside the <label>, so the field is read as "Password", not "Password Show password".
+          <div className="field">
+            <label htmlFor="auth-password">{t(locale, "auth.password")}</label>
             <span className="pw-wrap">
-              <input type={showPw ? "text" : "password"} required minLength={6} dir="ltr"
+              <input id="auth-password" type={showPw ? "text" : "password"} required minLength={6} dir="ltr"
+                aria-describedby={mode === "signup" ? "auth-password-hint" : undefined}
                 autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
               <button type="button" onClick={() => setShowPw((v) => !v)} aria-pressed={showPw}>{t(locale, "auth.showPassword")}</button>
             </span>
-            {mode === "signup" && <span className="hint">{t(locale, "auth.passwordHint")}</span>}
-          </label>
+            {mode === "signup" && <span className="hint" id="auth-password-hint">{t(locale, "auth.passwordHint")}</span>}
+          </div>
         )}
         {error && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
         {info && <p className="chip ok" role="status" style={{ display: "block", padding: 12, borderRadius: 12, fontSize: 14 }}>{info}</p>}
@@ -104,8 +108,8 @@ export function AuthForm({ locale }: { locale: Locale }) {
       </form>
 
       <p className="muted" style={{ textAlign: "center", marginBottom: 0 }}>
-        {mode === "signin" && <button className="btn btn-sm" style={{ background: "none", color: "var(--primary)" }} onClick={() => setMode("forgot")}>{t(locale, "auth.forgot")}</button>}
-        {mode === "forgot" && <button className="btn btn-sm" style={{ background: "none", color: "var(--primary)" }} onClick={() => setMode("signin")}>{t(locale, "common.back")}</button>}
+        {mode === "signin" && <button type="button" className="btn btn-sm" style={{ background: "none", color: "var(--primary)" }} onClick={() => setMode("forgot")}>{t(locale, "auth.forgot")}</button>}
+        {mode === "forgot" && <button type="button" className="btn btn-sm" style={{ background: "none", color: "var(--primary)" }} onClick={() => setMode("signin")}>{t(locale, "common.back")}</button>}
       </p>
     </div>
   );

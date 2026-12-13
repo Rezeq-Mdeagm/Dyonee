@@ -112,10 +112,10 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
           </div>
         )}
 
-        <div className="tabs" role="tablist" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginTop: 0 }}>
-          {debt.status === "open" && <button role="tab" aria-selected={panel === "pay"} onClick={() => setPanel("pay")}>{t(locale, "action.recordPayment")}</button>}
-          <button role="tab" aria-selected={panel === "add"} onClick={() => setPanel("add")}>{t(locale, "debt.addMore")}</button>
-          <button role="tab" aria-selected={panel === "edit"} onClick={() => setPanel("edit")}>{t(locale, "debt.edit")}</button>
+        <div className="tabs" role="group" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginTop: 0 }}>
+          {debt.status === "open" && <button type="button" aria-pressed={panel === "pay"} onClick={() => setPanel("pay")}>{t(locale, "action.recordPayment")}</button>}
+          <button type="button" aria-pressed={panel === "add"} onClick={() => setPanel("add")}>{t(locale, "debt.addMore")}</button>
+          <button type="button" aria-pressed={panel === "edit"} onClick={() => setPanel("edit")}>{t(locale, "debt.edit")}</button>
         </div>
 
         {panel && (
