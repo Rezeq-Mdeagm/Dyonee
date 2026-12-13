@@ -25,6 +25,8 @@ export function monthlySeries(
     if (!p) continue;
     if (tx.kind === "charge") p.added += tx.amount;
     else if (tx.kind === "payment") p.collected += tx.amount;
+    // An undo: positive cancels a payment, negative cancels an added amount.
+    else if (tx.kind === "adjustment") { if (tx.amount > 0) p.collected -= tx.amount; else p.added += tx.amount; }
   }
   return out;
 }

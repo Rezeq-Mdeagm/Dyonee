@@ -4,12 +4,14 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { t, updatePassword, type Locale } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
+import { EyeButton } from "../auth/AuthForm";
 
 /** Opened from the password reset email; supabase-js signs in from the link first. */
 export function ResetForm({ locale }: { locale: Locale }) {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,11 +34,17 @@ export function ResetForm({ locale }: { locale: Locale }) {
     <form className="card auth-card" onSubmit={submit}>
       <h1 style={{ fontSize: 26, marginBottom: 16 }}>{t(locale, "auth.newPassword")}</h1>
       <label className="field">{t(locale, "auth.newPassword")}
-        <input type="password" required minLength={6} autoComplete="new-password" dir="ltr" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <span className="pw-wrap">
+          <input type={showPw ? "text" : "password"} required minLength={6} autoComplete="new-password" dir="ltr" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <EyeButton locale={locale} shown={showPw} onToggle={() => setShowPw((v) => !v)} />
+        </span>
         <span className="hint">{t(locale, "auth.passwordHint")}</span>
       </label>
       <label className="field">{t(locale, "auth.confirmPassword")}
-        <input type="password" required minLength={6} autoComplete="new-password" dir="ltr" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        <span className="pw-wrap">
+          <input type={showPw ? "text" : "password"} required minLength={6} autoComplete="new-password" dir="ltr" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          <EyeButton locale={locale} shown={showPw} onToggle={() => setShowPw((v) => !v)} />
+        </span>
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn btn-primary btn-block" disabled={busy}>{t(locale, "auth.savePassword")}</button>

@@ -1,12 +1,28 @@
-import { Text, TextInput, View, type TextInputProps } from "react-native";
+import { useState } from "react";
+import { Pressable, Text, TextInput, View, type TextInputProps } from "react-native";
+import { t } from "@dyonee/core";
 import { useApp } from "../lib/app";
+import { IconEye, IconEyeOff } from "./Icons";
 
-export function Field({ label, hint, big, ...props }: { label: string; hint?: string; big?: boolean } & TextInputProps) {
-  const { ui, c } = useApp();
+/** A labelled text box. With `password`, the text is hidden and an eye button shows or hides it. */
+export function Field({ label, hint, big, password, ...props }: { label: string; hint?: string; big?: boolean; password?: boolean } & TextInputProps) {
+  const { ui, c, locale } = useApp();
+  const [shown, setShown] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       <Text style={ui.label}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholderTextColor={c.muted} style={[ui.input, big && { fontSize: 24, fontWeight: "700" }]} {...props} />
+      <View style={{ justifyContent: "center" }}>
+        <TextInput accessibilityLabel={label} placeholderTextColor={c.muted}
+          style={[ui.input, big && { fontSize: 24, fontWeight: "700" }, password && { paddingEnd: 52 }]}
+          {...props} secureTextEntry={password ? !shown : props.secureTextEntry} />
+        {password && (
+          <Pressable onPress={() => setShown((v) => !v)} hitSlop={8} accessibilityRole="button"
+            accessibilityLabel={t(locale, shown ? "auth.hidePassword" : "auth.showPassword")} accessibilityState={{ selected: shown }}
+            style={{ position: "absolute", end: 4, width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+            {shown ? <IconEyeOff color={c.muted} size={22} /> : <IconEye color={c.muted} size={22} />}
+          </Pressable>
+        )}
+      </View>
       {hint ? <Text style={ui.muted}>{hint}</Text> : null}
     </View>
   );

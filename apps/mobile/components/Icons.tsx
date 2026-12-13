@@ -14,3 +14,6 @@ export const IconBack = (p: P) => <S {...p}><Path d="m15 18-6-6 6-6" /></S>;
 export const IconSend = (p: P) => <S {...p}><Path d="M22 2 11 13M22 2 15 22l-4-9-9-4 20-7z" /></S>;
 export const IconShare = (p: P) => <S {...p}><Circle cx={18} cy={5} r={3} /><Circle cx={6} cy={12} r={3} /><Circle cx={18} cy={19} r={3} /><Path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></S>;
 export const IconLogout = (p: P) => <S {...p}><Path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></S>;
+export const IconEye = (p: P) => <S {...p}><Path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><Circle cx={12} cy={12} r={3} /></S>;
+export const IconEyeOff = (p: P) => <S {...p}><Path d="M9.9 4.2A10 10 0 0 1 12 4c6.4 0 10 8 10 8a18 18 0 0 1-2.2 3.2M6.6 6.6A18 18 0 0 0 2 12s3.6 8 10 8a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20" /></S>;
+export const IconUndo = (p: P) => <S {...p}><Path d="M9 14 4 9l5-5" /><Path d="M4 9h11a5 5 0 0 1 0 10h-3" /></S>;

@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  PAYMENT_METHODS, addCharge, deleteDebt, formatMoney, getDebt, recordPayment, reminderLinks, t, toMinor, updateDebt,
+  PAYMENT_METHODS, addCharge, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
   type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { stateLabel, formatDate } from "./DebtItem";
-import { IconClose, IconSend } from "../../components/Icons";
+import { IconBell, IconClose, IconSend, IconUndo } from "../../components/Icons";
+import { ScheduleFields, fromSchedule, remindLabel, toSchedule, type Schedule } from "./ScheduleFields";
 
 type Panel = "pay" | "add" | "edit" | null;
 
@@ -19,6 +20,8 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [note, setNote] = useState("");
   const [edit, setEdit] = useState({ name: "", phone: "", title: "", due: "" });
+  const [schedule, setSchedule] = useState<Schedule>({ repeat: "", remind: "" });
+  const [undoId, setUndoId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,6 +32,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
       const d = await getDebt(db, debtId);
       setData(d);
       setEdit({ name: d.debt.contact?.name ?? "", phone: d.debt.contact?.phone ?? "", title: d.debt.title, due: d.debt.due_date ?? "" });
+      setSchedule(toSchedule(d.debt.repeat_day, d.debt.remind_days));
       if (d.debt.status === "paid") setPanel(null);
     } catch (e) { setError((e as Error).message); }
   }, [db, debtId]);
@@ -43,7 +47,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
     setBusy(true);
     setError(null);
     try { await fn(); toast(msg); setAmount(""); setNote(""); await load(); await reload(); }
-    catch (e) { setError((e as Error).message); }
+    catch (e) { const m = (e as Error).message; setError(m === "tx.undoNegative" || m === "tx.undone" ? t(locale, m) : m); }
     finally { setBusy(false); }
   }
 
@@ -59,9 +63,13 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
   const reminder = t(locale, "reminder.message", { name, from: account.name, amount: money(debt.balance) });
   const links = account.kind === "shop" && debt.balance > 0 ? reminderLinks(debt.contact?.phone, reminder) : null;
 
+  // An undone entry and its undo cancel out, so the statement leaves both out.
+  const undoneIds = new Set(txs.filter((x) => x.reverses).map((x) => x.reverses!));
+  const byId = new Map(txs.map((x) => [x.id, x]));
+  const remindLeft = reminderDaysLeft(debt);
   const statement = [
     t(locale, "statement.header", { name, from: account.name }),
-    ...txs.slice().reverse().map((x) => `${x.occurred_at.slice(0, 10)}  ${x.kind === "payment" ? "−" : "+"}${money(x.amount)}${x.note ? `  ${x.note}` : ""}`),
+    ...txs.slice().reverse().filter((x) => !x.reverses && !undoneIds.has(x.id)).map((x) => `${x.occurred_at.slice(0, 10)}  ${x.kind === "payment" ? "−" : "+"}${money(x.amount)}${x.note ? `  ${x.note}` : ""}`),
     t(locale, "statement.balance", { amount: money(debt.balance) }),
   ].join("\n");
 
@@ -74,7 +82,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
   function submit(e: FormEvent) {
     e.preventDefault();
     if (panel === "edit") {
-      return run(() => updateDebt(db, debt.id, { title: edit.title, dueDate: edit.due || null, contactName: edit.name, contactPhone: edit.phone }), t(locale, "toast.saved"));
+      return run(() => updateDebt(db, debt.id, { title: edit.title, dueDate: edit.due || null, contactName: edit.name, contactPhone: edit.phone, ...fromSchedule(schedule) }), t(locale, "toast.saved"));
     }
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
@@ -104,7 +112,19 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
             <span>{t(locale, "ins.paid")} {money(paid)} / {money(charged)}</span>
             <span className={`chip ${st}`}>{label}</span>
           </div>
+          {(debt.repeat_day || debt.remind_days != null) && (
+            <div style={{ fontSize: 13, color: "var(--hero-muted)", display: "flex", gap: 12, flexWrap: "wrap" }}>
+              {debt.repeat_day ? <span>↻ {t(locale, "debt.repeatEvery", { day: debt.repeat_day })}</span> : null}
+              {debt.remind_days != null ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><IconBell size={14} /> {remindLabel(locale, debt.remind_days)}</span> : null}
+            </div>
+          )}
         </div>
+
+        {remindLeft != null && (
+          <p className="chip soon" role="status" style={{ display: "flex", alignItems: "center", gap: 8, padding: 12, borderRadius: 14, fontSize: 14, marginTop: 0 }}>
+            <IconBell size={18} /> {remindLeft === 0 ? t(locale, "debt.remindToday") : t(locale, "debt.remindSoon", { days: remindLeft })}
+          </p>
+        )}
 
         {links && (
           <div className="cta-row" style={{ marginBottom: 12 }}>
@@ -127,6 +147,8 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
                 <label className="field">{t(locale, "debt.phone")}<input type="tel" dir="ltr" value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></label>
                 <label className="field">{t(locale, "debt.note")}<input value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></label>
                 <label className="field">{t(locale, "debt.dueDate")}<input type="date" value={edit.due} onChange={(e) => setEdit({ ...edit, due: e.target.value })} /></label>
+                <ScheduleFields locale={locale} value={schedule} onChange={setSchedule} />
+                <div style={{ height: 14 }} />
               </>
             ) : (
               <>
@@ -139,17 +161,19 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
                       <button type="button" className="chip-btn" onClick={() => setAmount(String(debt.balance / 100))}>{t(locale, "debt.payFull")} · {money(debt.balance)}</button>
                       <button type="button" className="chip-btn" onClick={() => setAmount(String(Math.round(debt.balance / 2) / 100))}>½</button>
                     </div>
-                    <div className="field" role="group" aria-label={t(locale, "debt.method")}>
-                      {t(locale, "debt.method")}
-                      <div className="chips">
-                        {PAYMENT_METHODS.map((m) => <button type="button" key={m} className="chip-btn" aria-pressed={method === m} onClick={() => setMethod(m)}>{t(locale, `method.${m}`)}</button>)}
-                      </div>
-                    </div>
                   </>
                 )}
                 <label className="field">{t(locale, "tx.note")}
                   <input value={note} maxLength={200} placeholder={t(locale, "tx.notePlaceholder")} onChange={(e) => setNote(e.target.value)} />
                 </label>
+                {panel === "pay" && (
+                  <div className="field" role="group" aria-label={t(locale, "debt.method")}>
+                    {t(locale, "debt.method")}
+                    <div className="chips">
+                      {PAYMENT_METHODS.map((m) => <button type="button" key={m} className="chip-btn" aria-pressed={method === m} onClick={() => setMethod(m)}>{t(locale, `method.${m}`)}</button>)}
+                    </div>
+                  </div>
+                )}
               </>
             )}
             {error && <p className="error" role="alert">{error}</p>}
@@ -163,14 +187,41 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
             <button className="btn btn-sm btn-soft" onClick={share}>{t(locale, "debt.share")}</button>
           </div>
           <ul className="history">
-            {txs.map((x) => (
-              <li key={x.id}>
-                <span>{t(locale, x.kind === "payment" ? "debt.payment" : "debt.charge")}
-                  {x.method && x.kind === "payment" && <span className="muted"> · {t(locale, `method.${x.method as PaymentMethod}`)}</span>}
-                  <br /><span className="muted">{formatDate(locale, x.occurred_at)}{x.note ? ` · ${x.note}` : ""}</span></span>
-                <span className={`num ${x.kind === "payment" ? "minus" : "plus"}`}>{x.kind === "payment" ? "−" : "+"}{money(x.amount)}</span>
-              </li>
-            ))}
+            {txs.map((x) => {
+              if (x.reverses) {
+                const orig = byId.get(x.reverses);
+                return (
+                  <li key={x.id}>
+                    <span style={{ display: "inline-flex", gap: 8, alignItems: "flex-start" }}><IconUndo size={18} />
+                      <span>{t(locale, orig?.kind === "payment" ? "tx.undoPayment" : "tx.undoCharge")}
+                        <br /><span className="muted">{formatDate(locale, x.occurred_at)}{orig ? ` · ${money(orig.amount)} (${formatDate(locale, orig.occurred_at)})` : ""}</span></span></span>
+                    <span className="num muted">{x.amount > 0 ? "+" : "−"}{money(Math.abs(x.amount))}</span>
+                  </li>
+                );
+              }
+              const undone = undoneIds.has(x.id);
+              return (
+                <li key={x.id} style={{ flexWrap: "wrap" }}>
+                  <span className={undone ? "undone" : undefined}>{t(locale, x.kind === "payment" ? "debt.payment" : "debt.charge")}
+                    {x.method && x.kind === "payment" && <span className="muted"> · {t(locale, `method.${x.method as PaymentMethod}`)}</span>}
+                    <br /><span className="muted">{formatDate(locale, x.occurred_at)}{x.note ? ` · ${x.note}` : ""}</span></span>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+                    {undone ? <span className="chip">{t(locale, "tx.undone")}</span>
+                      : <button type="button" className="undo-btn" onClick={() => setUndoId(undoId === x.id ? null : x.id)} aria-expanded={undoId === x.id}><IconUndo size={14} /> {t(locale, "tx.undo")}</button>}
+                    <span className={`num ${x.kind === "payment" ? "minus" : "plus"} ${undone ? "undone" : ""}`}>{x.kind === "payment" ? "−" : "+"}{money(x.amount)}</span>
+                  </span>
+                  {undoId === x.id && (
+                    <div role="alertdialog" aria-label={t(locale, "tx.undo")} style={{ flexBasis: "100%", marginTop: 10, padding: 12, borderRadius: 12, background: "var(--surface-2)", border: "1px solid var(--line)" }}>
+                      <p style={{ margin: "0 0 10px" }}>{t(locale, "tx.undoConfirm")}</p>
+                      <div className="cta-row">
+                        <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => run(() => undoTransaction(db, x.id), t(locale, "toast.undone")).then(() => setUndoId(null))}><IconUndo size={16} /> {t(locale, "tx.undo")}</button>
+                        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setUndoId(null)}>{t(locale, "debt.cancel")}</button>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
 

@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { QUICK_AMOUNTS, addDebt, formatMoney, t, toMinor } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { IconClose } from "../../components/Icons";
+import { ScheduleFields, fromSchedule, type Schedule } from "./ScheduleFields";
 
 export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & { db: SupabaseClient; onClose: (newId: string | null) => void }) {
   const [name, setName] = useState("");
@@ -12,6 +13,7 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
   const [amount, setAmount] = useState("");
   const [due, setDue] = useState("");
   const [title, setTitle] = useState("");
+  const [schedule, setSchedule] = useState<Schedule>({ repeat: "", remind: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,7 +38,7 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
       const id = await addDebt(db, {
         accountId: account.id, contactName: match?.name ?? name, contactPhone: match ? undefined : phone,
         contactId: match?.id ?? null, direction: account.kind === "shop" ? "owed_to_me" : "i_owe",
-        title, amount: minor, dueDate: due || null,
+        title, amount: minor, dueDate: due || null, ...fromSchedule(schedule),
       });
       onClose(id);
     } catch (err) {
@@ -85,6 +87,9 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
           <label className="field" style={{ marginTop: 14, marginBottom: 0 }}>{t(locale, "debt.note")}
             <input value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
+        </div>
+        <div className="section">
+          <ScheduleFields locale={locale} value={schedule} onChange={setSchedule} />
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn btn-primary btn-block" disabled={busy}>{t(locale, "debt.save")}</button>

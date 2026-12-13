@@ -97,11 +97,11 @@ export function SignIn() {
 
           <Field label={t(locale, "auth.email")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
           {mode !== "forgot" && (
-            <Field label={t(locale, "auth.password")} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none"
+            <Field label={t(locale, "auth.password")} value={password} onChangeText={setPassword} password autoCapitalize="none"
               autoComplete={mode === "signup" ? "new-password" : "current-password"} hint={mode === "signup" ? t(locale, "auth.passwordHint") : undefined} />
           )}
           {mode === "signup" && (
-            <Field label={t(locale, "auth.confirmPassword")} value={confirm} onChangeText={setConfirm} secureTextEntry autoCapitalize="none" autoComplete="new-password" />
+            <Field label={t(locale, "auth.confirmPassword")} value={confirm} onChangeText={setConfirm} password autoCapitalize="none" autoComplete="new-password" />
           )}
           {error && <Text style={ui.error}>{error}</Text>}
           {info && <Text style={[ui.error, { color: c.paid, backgroundColor: c.paidBg }]}>{info}</Text>}

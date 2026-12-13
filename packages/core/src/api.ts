@@ -22,6 +22,10 @@ export interface DebtRow {
   status: DebtStatus;
   balance: Minor;
   created_at: string;
+  /** due every month on this day (1-31), or null */
+  repeat_day: number | null;
+  /** remind this many days before the due date, or null for no reminder */
+  remind_days: number | null;
   contact: { name: string; phone: string | null } | null;
 }
 
@@ -32,6 +36,8 @@ export interface TxRow {
   method: string | null;
   note: string | null;
   occurred_at: string;
+  /** set on an undo entry: the entry it cancels */
+  reverses: string | null;
 }
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
@@ -100,7 +106,7 @@ export async function listDebts(db: SupabaseClient, accountId: string, status: D
   const rows = check(
     await db
       .from("debt_balances")
-      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, contact:contacts(name, phone)")
+      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone)")
       .eq("account_id", accountId)
       .eq("status", status)
       .order("due_date", { ascending: true, nullsFirst: false }),
@@ -112,12 +118,12 @@ export async function getDebt(db: SupabaseClient, debtId: string): Promise<{ deb
   const debt = check(
     await db
       .from("debt_balances")
-      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, contact:contacts(name, phone)")
+      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone)")
       .eq("id", debtId)
       .single(),
   ) as unknown as DebtRow;
   const txs = check(
-    await db.from("transactions").select("id, kind, amount, method, note, occurred_at").eq("debt_id", debtId).order("occurred_at", { ascending: false }),
+    await db.from("transactions").select("id, kind, amount, method, note, occurred_at, reverses").eq("debt_id", debtId).order("occurred_at", { ascending: false }),
   ) as TxRow[];
   return { debt, txs };
 }
@@ -132,6 +138,8 @@ export interface NewDebt {
   dueDate?: string | null;
   /** reuse an existing contact instead of creating a new one */
   contactId?: string | null;
+  repeatDay?: number | null;
+  remindDays?: number | null;
 }
 
 export async function addDebt(db: SupabaseClient, d: NewDebt): Promise<string> {
@@ -145,6 +153,8 @@ export async function addDebt(db: SupabaseClient, d: NewDebt): Promise<string> {
       p_amount: d.amount,
       p_due_date: d.dueDate || null,
       p_contact_id: d.contactId ?? null,
+      p_repeat_day: d.repeatDay ?? null,
+      p_remind_days: d.remindDays ?? null,
     }),
   ) as string;
 }
@@ -248,13 +258,37 @@ export async function addCharge(db: SupabaseClient, debtId: string, amount: Mino
 export async function updateDebt(
   db: SupabaseClient,
   debtId: string,
-  fields: { title: string; dueDate: string | null; contactName: string; contactPhone: string },
+  fields: { title: string; dueDate: string | null; contactName: string; contactPhone: string; repeatDay: number | null; remindDays: number | null },
 ) {
   check(await db.rpc("update_debt", {
     p_debt_id: debtId, p_title: fields.title, p_due_date: fields.dueDate || null,
     p_contact_name: fields.contactName, p_contact_phone: fields.contactPhone,
+    p_repeat_day: fields.repeatDay, p_remind_days: fields.remindDays,
   }));
 }
+
+/**
+ * Undo a history entry. Nothing is deleted: a new entry cancels it, so both stay in the history.
+ * Throws an Error whose message is an i18n key when the undo is not allowed.
+ */
+export async function undoTransaction(db: SupabaseClient, txId: string): Promise<Minor> {
+  const res = await db.rpc("undo_transaction", { p_tx_id: txId });
+  if (res.error) {
+    const m = res.error.message;
+    throw new Error(m.includes("undo_negative") ? "tx.undoNegative" : m.includes("already_undone") ? "tx.undone" : m);
+  }
+  return res.data as Minor;
+}
+
+/** Days left until the due date, when the debt's reminder window has started; otherwise null. */
+export function reminderDaysLeft(d: Pick<DebtRow, "due_date" | "remind_days" | "status" | "balance">, today = new Date()): number | null {
+  if (d.remind_days == null || !d.due_date || d.status !== "open" || d.balance <= 0) return null;
+  const todayIso = today.toISOString().slice(0, 10);
+  const left = Math.round((Date.parse(d.due_date) - Date.parse(todayIso)) / 86_400_000);
+  return left >= 0 && left <= d.remind_days ? left : null;
+}
+
+export const REMIND_OPTIONS = [0, 1, 2, 3, 5, 7, 14] as const;
 
 export async function deleteDebt(db: SupabaseClient, debtId: string) {
   check(await db.from("debts").delete().eq("id", debtId));
@@ -269,7 +303,7 @@ export async function listAllDebts(db: SupabaseClient, accountId: string): Promi
   const rows = check(
     await db
       .from("debt_balances")
-      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, contact:contacts(name, phone)")
+      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone)")
       .eq("account_id", accountId)
       .neq("status", "cancelled")
       .order("created_at", { ascending: false }),

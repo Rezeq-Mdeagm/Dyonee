@@ -6,7 +6,7 @@ import {
   appName, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t, type Locale,
 } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
-import { GoogleLogo, Logo } from "../../components/Icons";
+import { GoogleLogo, IconEye, IconEyeOff, Logo } from "../../components/Icons";
 
 type Mode = "signin" | "signup" | "forgot";
 
@@ -93,15 +93,18 @@ export function AuthForm({ locale }: { locale: Locale }) {
             <span className="pw-wrap">
               <input type={showPw ? "text" : "password"} required minLength={6} dir="ltr"
                 autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
-              <button type="button" onClick={() => setShowPw((v) => !v)} aria-pressed={showPw}>{t(locale, "auth.showPassword")}</button>
+              <EyeButton locale={locale} shown={showPw} onToggle={() => setShowPw((v) => !v)} />
             </span>
             {mode === "signup" && <span className="hint">{t(locale, "auth.passwordHint")}</span>}
           </label>
         )}
         {mode === "signup" && (
           <label className="field">{t(locale, "auth.confirmPassword")}
-            <input type={showPw ? "text" : "password"} required minLength={6} dir="ltr" autoComplete="new-password"
-              value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={confirm.length > 0 && confirm !== password} />
+            <span className="pw-wrap">
+              <input type={showPw ? "text" : "password"} required minLength={6} dir="ltr" autoComplete="new-password"
+                value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={confirm.length > 0 && confirm !== password} />
+              <EyeButton locale={locale} shown={showPw} onToggle={() => setShowPw((v) => !v)} />
+            </span>
           </label>
         )}
         {error && <p className="error" role="alert">{error}</p>}
@@ -116,5 +119,15 @@ export function AuthForm({ locale }: { locale: Locale }) {
         {mode === "forgot" && <button className="btn btn-sm" style={{ background: "none", color: "var(--primary)" }} onClick={() => setMode("signin")}>{t(locale, "common.back")}</button>}
       </p>
     </div>
+  );
+}
+
+/** Eye icon inside a password box: shows or hides what was typed. */
+export function EyeButton({ locale, shown, onToggle }: { locale: Locale; shown: boolean; onToggle: () => void }) {
+  const label = t(locale, shown ? "auth.hidePassword" : "auth.showPassword");
+  return (
+    <button type="button" onClick={onToggle} aria-pressed={shown} aria-label={label} title={label}>
+      {shown ? <IconEyeOff size={20} /> : <IconEye size={20} />}
+    </button>
   );
 }

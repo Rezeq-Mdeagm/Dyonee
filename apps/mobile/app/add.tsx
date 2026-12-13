@@ -6,10 +6,10 @@ import { QUICK_AMOUNTS, addDebt, formatMoney, t, toMinor } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
-import { scheduleDueReminder } from "../lib/notifications";
 import { Field } from "../components/Field";
 import { Button } from "../components/Button";
 import { Chips } from "../components/Chips";
+import { NO_SCHEDULE, ScheduleFields, fromSchedule, type Schedule } from "../components/ScheduleFields";
 
 const isoIn = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -21,6 +21,7 @@ export default function AddDebt() {
   const [amount, setAmount] = useState("");
   const [due, setDue] = useState("");
   const [title, setTitle] = useState("");
+  const [schedule, setSchedule] = useState<Schedule>(NO_SCHEDULE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,11 +44,8 @@ export default function AddDebt() {
     try {
       const id = await addDebt(db, {
         accountId: acc.id, contactName: match?.name ?? name, contactPhone: match ? undefined : phone, contactId: match?.id ?? null,
-        direction: acc.kind === "shop" ? "owed_to_me" : "i_owe", title, amount: minor, dueDate: due || null,
+        direction: acc.kind === "shop" ? "owed_to_me" : "i_owe", title, amount: minor, dueDate: due || null, ...fromSchedule(schedule),
       });
-      if (acc.kind === "personal" && due) {
-        await scheduleDueReminder({ id, dueDate: due, currency: acc.currency }, name, minor, locale).catch(() => null);
-      }
       bump();
       router.replace(`/debt/${id}`);
     } catch (e) { setError((e as Error).message); setBusy(false); }
@@ -76,6 +74,9 @@ export default function AddDebt() {
             <Chips options={[{ value: "", label: t(locale, "debt.noDue") }, { value: isoIn(7), label: "+7" }, { value: isoIn(14), label: "+14" }, { value: isoIn(30), label: "+30" }]} value={due} onChange={setDue} />
             <Field label="YYYY-MM-DD" value={due} onChangeText={setDue} placeholder="2027-01-31" keyboardType="numbers-and-punctuation" />
             <Field label={t(locale, "debt.note")} value={title} onChangeText={setTitle} />
+          </View>
+          <View style={ui.card}>
+            <ScheduleFields value={schedule} onChange={setSchedule} />
           </View>
           {error && <Text style={ui.error}>{error}</Text>}
           <Button title={t(locale, "debt.save")} onPress={save} busy={busy} disabled={!name.trim() || !amount} />
