@@ -130,6 +130,8 @@ export interface NewDebt {
   title?: string;
   amount: Minor;
   dueDate?: string | null;
+  /** reuse an existing contact instead of creating a new one */
+  contactId?: string | null;
 }
 
 export async function addDebt(db: SupabaseClient, d: NewDebt): Promise<string> {
@@ -142,12 +144,16 @@ export async function addDebt(db: SupabaseClient, d: NewDebt): Promise<string> {
       p_title: d.title ?? "",
       p_amount: d.amount,
       p_due_date: d.dueDate || null,
+      p_contact_id: d.contactId ?? null,
     }),
   ) as string;
 }
 
-export async function recordPayment(db: SupabaseClient, debtId: string, amount: Minor, method = "cash"): Promise<Minor> {
-  return check(await db.rpc("record_payment", { p_debt_id: debtId, p_amount: amount, p_method: method })) as Minor;
+export type PaymentMethod = "cash" | "card" | "bank" | "bit" | "paybox" | "other";
+export const PAYMENT_METHODS: PaymentMethod[] = ["cash", "bit", "paybox", "card", "bank", "other"];
+
+export async function recordPayment(db: SupabaseClient, debtId: string, amount: Minor, method: PaymentMethod = "cash", note?: string): Promise<Minor> {
+  return check(await db.rpc("record_payment", { p_debt_id: debtId, p_amount: amount, p_method: method, p_note: note ?? null })) as Minor;
 }
 
 /** Totals for the home card and dashboard. */
@@ -194,4 +200,79 @@ export async function saveDevice(db: SupabaseClient, pushToken: string, platform
     .from("devices")
     .upsert({ user_id: data.user.id, push_token: pushToken, platform, locale, updated_at: new Date().toISOString() }, { onConflict: "push_token" });
   if (error) throw new Error(error.message);
+}
+
+// --- Email + password and Google sign-in
+
+export async function signUpWithPassword(db: SupabaseClient, email: string, password: string, redirectTo?: string) {
+  const { data, error } = await db.auth.signUp({ email: email.trim(), password, options: redirectTo ? { emailRedirectTo: redirectTo } : undefined });
+  if (error) throw new Error(error.message);
+  /** false when Supabase wants the email confirmed first */
+  return { signedIn: !!data.session };
+}
+
+export async function signInWithPassword(db: SupabaseClient, email: string, password: string) {
+  const { error } = await db.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw new Error(error.message);
+}
+
+export async function sendPasswordReset(db: SupabaseClient, email: string, redirectTo: string) {
+  const { error } = await db.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+  if (error) throw new Error(error.message);
+}
+
+export async function updatePassword(db: SupabaseClient, password: string) {
+  const { error } = await db.auth.updateUser({ password });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Google sign-in. On the web it redirects the page. On the phone pass skipBrowserRedirect
+ * and open the returned url in an auth browser session.
+ */
+export async function signInWithGoogle(db: SupabaseClient, redirectTo: string, skipBrowserRedirect = false): Promise<string | null> {
+  const { data, error } = await db.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo, skipBrowserRedirect, queryParams: { prompt: "select_account" } },
+  });
+  if (error) throw new Error(error.message);
+  return data.url ?? null;
+}
+
+// --- More debt actions
+
+export async function addCharge(db: SupabaseClient, debtId: string, amount: Minor, note?: string): Promise<Minor> {
+  return check(await db.rpc("add_charge", { p_debt_id: debtId, p_amount: amount, p_note: note ?? null })) as Minor;
+}
+
+export async function updateDebt(
+  db: SupabaseClient,
+  debtId: string,
+  fields: { title: string; dueDate: string | null; contactName: string; contactPhone: string },
+) {
+  check(await db.rpc("update_debt", {
+    p_debt_id: debtId, p_title: fields.title, p_due_date: fields.dueDate || null,
+    p_contact_name: fields.contactName, p_contact_phone: fields.contactPhone,
+  }));
+}
+
+export async function deleteDebt(db: SupabaseClient, debtId: string) {
+  check(await db.from("debts").delete().eq("id", debtId));
+}
+
+export async function updateAccount(db: SupabaseClient, accountId: string, fields: Partial<Pick<AccountRow, "name" | "currency" | "locale">>) {
+  check(await db.from("accounts").update(fields).eq("id", accountId));
+}
+
+/** Open and paid debts together, newest activity first. */
+export async function listAllDebts(db: SupabaseClient, accountId: string): Promise<DebtRow[]> {
+  const rows = check(
+    await db
+      .from("debt_balances")
+      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, contact:contacts(name, phone)")
+      .eq("account_id", accountId)
+      .neq("status", "cancelled")
+      .order("created_at", { ascending: false }),
+  );
+  return rows as unknown as DebtRow[];
 }

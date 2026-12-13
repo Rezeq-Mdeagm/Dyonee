@@ -1,0 +1,187 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  PAYMENT_METHODS, addCharge, deleteDebt, formatMoney, getDebt, recordPayment, reminderLinks, t, toMinor, updateDebt,
+  type DebtRow, type PaymentMethod, type TxRow,
+} from "@dyonee/core";
+import type { AppCtx } from "./DashboardApp";
+import { stateLabel, formatDate } from "./DebtItem";
+import { IconClose, IconSend } from "../../components/Icons";
+
+type Panel = "pay" | "add" | "edit" | null;
+
+export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast }: AppCtx & { db: SupabaseClient; debtId: string; onClose: () => void }) {
+  const [data, setData] = useState<{ debt: DebtRow; txs: TxRow[] } | null>(null);
+  const [panel, setPanel] = useState<Panel>("pay");
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [edit, setEdit] = useState({ name: "", phone: "", title: "", due: "" });
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const money = (v: number) => formatMoney(v, account.currency, locale);
+
+  const load = useCallback(async () => {
+    try {
+      const d = await getDebt(db, debtId);
+      setData(d);
+      setEdit({ name: d.debt.contact?.name ?? "", phone: d.debt.contact?.phone ?? "", title: d.debt.title, due: d.debt.due_date ?? "" });
+      if (d.debt.status === "paid") setPanel(null);
+    } catch (e) { setError((e as Error).message); }
+  }, [db, debtId]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  async function run(fn: () => Promise<unknown>, msg: string) {
+    setBusy(true);
+    setError(null);
+    try { await fn(); toast(msg); setAmount(""); await load(); await reload(); }
+    catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  if (!data) {
+    return <div className="overlay"><div className="drawer">{error ? <p className="error">{error}</p> : <p className="muted">{t(locale, "common.loading")}</p>}</div></div>;
+  }
+  const { debt, txs } = data;
+  const charged = txs.filter((x) => x.kind === "charge").reduce((s, x) => s + x.amount, 0);
+  const paid = Math.max(0, charged - debt.balance);
+  const pct = charged > 0 ? Math.min(100, Math.round((paid / charged) * 100)) : 0;
+  const name = debt.contact?.name ?? "";
+  const { st, label } = stateLabel(locale, debt);
+  const reminder = t(locale, "reminder.message", { name, from: account.name, amount: money(debt.balance) });
+  const links = account.kind === "shop" && debt.balance > 0 ? reminderLinks(debt.contact?.phone, reminder) : null;
+
+  const statement = [
+    t(locale, "statement.header", { name, from: account.name }),
+    ...txs.slice().reverse().map((x) => `${x.occurred_at.slice(0, 10)}  ${x.kind === "payment" ? "−" : "+"}${money(x.amount)}`),
+    t(locale, "statement.balance", { amount: money(debt.balance) }),
+  ].join("\n");
+
+  async function share() {
+    if (navigator.share) { await navigator.share({ text: statement }).catch(() => null); return; }
+    await navigator.clipboard.writeText(statement);
+    toast("✓");
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (panel === "edit") {
+      return run(() => updateDebt(db, debt.id, { title: edit.title, dueDate: edit.due || null, contactName: edit.name, contactPhone: edit.phone }), t(locale, "toast.saved"));
+    }
+    const minor = toMinor(amount);
+    if (!minor) return setError(t(locale, "common.invalidAmount"));
+    if (panel === "pay") return run(() => recordPayment(db, debt.id, minor, method), t(locale, "toast.payment"));
+    if (panel === "add") return run(() => addCharge(db, debt.id, minor), t(locale, "toast.saved"));
+  }
+
+  return (
+    <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="drawer" role="dialog" aria-modal="true" aria-labelledby="debt-title">
+        <div className="drawer-head">
+          <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+            <span className="avatar">{name.slice(0, 1).toUpperCase()}</span>
+            <div style={{ minWidth: 0 }}>
+              <h2 id="debt-title" className="row-name">{name}</h2>
+              {debt.contact?.phone && <a className="muted" dir="ltr" href={`tel:${debt.contact.phone}`}>{debt.contact.phone}</a>}
+            </div>
+          </div>
+          <button className="icon-btn" onClick={onClose} aria-label={t(locale, "common.close")}><IconClose /></button>
+        </div>
+
+        <div className="card hero" style={{ marginBottom: 12 }}>
+          <div className="kpi-label">{t(locale, "debt.balance")}{debt.title ? ` · ${debt.title}` : ""}</div>
+          <div className="kpi-value num">{debt.status === "paid" ? t(locale, "debt.paidInFull") : money(debt.balance)}</div>
+          <div className="progress" style={{ background: "rgba(255,255,255,.15)" }} role="img" aria-label={`${pct}%`}><div style={{ width: `${pct}%`, background: "#5eead4" }} /></div>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--hero-muted)" }}>
+            <span>{t(locale, "ins.paid")} {money(paid)} / {money(charged)}</span>
+            <span className={`chip ${st}`}>{label}</span>
+          </div>
+        </div>
+
+        {links && (
+          <div className="cta-row" style={{ marginBottom: 12 }}>
+            <a className="btn btn-soft" style={{ flex: 1 }} href={links.whatsapp} target="_blank" rel="noreferrer"><IconSend size={18} /> {t(locale, "reminder.whatsapp")}</a>
+            <a className="btn btn-ghost" style={{ flex: 1 }} href={links.sms}>{t(locale, "reminder.sms")}</a>
+          </div>
+        )}
+
+        <div className="tabs" role="tablist" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginTop: 0 }}>
+          {debt.status === "open" && <button role="tab" aria-selected={panel === "pay"} onClick={() => setPanel("pay")}>{t(locale, "action.recordPayment")}</button>}
+          <button role="tab" aria-selected={panel === "add"} onClick={() => setPanel("add")}>{t(locale, "debt.addMore")}</button>
+          <button role="tab" aria-selected={panel === "edit"} onClick={() => setPanel("edit")}>{t(locale, "debt.edit")}</button>
+        </div>
+
+        {panel && (
+          <form className="section" onSubmit={submit}>
+            {panel === "edit" ? (
+              <>
+                <label className="field">{t(locale, "col.name")}<input required value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
+                <label className="field">{t(locale, "debt.phone")}<input type="tel" dir="ltr" value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></label>
+                <label className="field">{t(locale, "debt.note")}<input value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></label>
+                <label className="field">{t(locale, "debt.dueDate")}<input type="date" value={edit.due} onChange={(e) => setEdit({ ...edit, due: e.target.value })} /></label>
+              </>
+            ) : (
+              <>
+                <label className="field">{t(locale, panel === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount")}
+                  <input required autoFocus inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: 22, fontWeight: 700 }} />
+                </label>
+                {panel === "pay" && (
+                  <>
+                    <div className="chips" style={{ marginBottom: 14 }}>
+                      <button type="button" className="chip-btn" onClick={() => setAmount(String(debt.balance / 100))}>{t(locale, "debt.payFull")} · {money(debt.balance)}</button>
+                      <button type="button" className="chip-btn" onClick={() => setAmount(String(Math.round(debt.balance / 2) / 100))}>½</button>
+                    </div>
+                    <div className="field" role="group" aria-label={t(locale, "debt.method")}>
+                      {t(locale, "debt.method")}
+                      <div className="chips">
+                        {PAYMENT_METHODS.map((m) => <button type="button" key={m} className="chip-btn" aria-pressed={method === m} onClick={() => setMethod(m)}>{t(locale, `method.${m}`)}</button>)}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+            {error && <p className="error" role="alert">{error}</p>}
+            <button className="btn btn-primary btn-block" disabled={busy}>{panel === "pay" ? t(locale, "action.recordPayment") : panel === "add" ? t(locale, "debt.addMore") : t(locale, "debt.save")}</button>
+          </form>
+        )}
+
+        <div className="section">
+          <div className="page-head" style={{ marginBottom: 4 }}>
+            <h3>{t(locale, "debt.history")}</h3>
+            <button className="btn btn-sm btn-soft" onClick={share}>{t(locale, "debt.share")}</button>
+          </div>
+          <ul className="history">
+            {txs.map((x) => (
+              <li key={x.id}>
+                <span>{t(locale, x.kind === "payment" ? "debt.payment" : "debt.charge")}
+                  {x.method && x.kind === "payment" && <span className="muted"> · {t(locale, `method.${x.method as PaymentMethod}`)}</span>}
+                  <br /><span className="muted">{formatDate(locale, x.occurred_at)}{x.note ? ` · ${x.note}` : ""}</span></span>
+                <span className={`num ${x.kind === "payment" ? "minus" : "plus"}`}>{x.kind === "payment" ? "−" : "+"}{money(x.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {!confirmDelete ? (
+          <button className="btn btn-danger btn-block" onClick={() => setConfirmDelete(true)}>{t(locale, "debt.delete")}</button>
+        ) : (
+          <div className="section" role="alertdialog" aria-labelledby="del-q">
+            <p id="del-q" style={{ marginTop: 0 }}>{t(locale, "debt.deleteConfirm")}</p>
+            <div className="cta-row">
+              <button className="btn btn-danger" disabled={busy} onClick={async () => { await run(() => deleteDebt(db, debt.id), t(locale, "toast.deleted")).catch(() => null); onClose(); }}>{t(locale, "debt.delete")}</button>
+              <button className="btn btn-ghost" onClick={() => setConfirmDelete(false)}>{t(locale, "debt.cancel")}</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

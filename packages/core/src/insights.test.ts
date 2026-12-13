@@ -59,3 +59,16 @@ test("completeLoginFromUrl reads tokens from the link", async () => {
   assert.equal(await completeLoginFromUrl(db, "dyonee://auth-callback"), false);
   await assert.rejects(completeLoginFromUrl(db, "x://y#error=access_denied&error_description=Link+expired"), /Link expired/);
 });
+
+import { debtsToCsv, filterDebts } from "./lists.ts";
+test("filterDebts searches, filters and sorts", () => {
+  const mk = (name: string, balance: number, due: string | null, status = "open", phone: string | null = null) =>
+    ({ balance, due_date: due, status, title: "", created_at: "2026-12-01", contact: { name, phone } });
+  const rows = [mk("Noa", 500, "2026-12-20"), mk("Yousef", 900, "2026-12-01"), mk("Rana", 100, null, "paid", "052-9871122")];
+  const today = new Date("2026-12-13T10:00:00Z");
+  assert.deepEqual(filterDebts(rows, "", "all", "due", today).map((r) => r.contact.name), ["Yousef", "Noa", "Rana"]);
+  assert.deepEqual(filterDebts(rows, "", "overdue", "due", today).map((r) => r.contact.name), ["Yousef"]);
+  assert.deepEqual(filterDebts(rows, "987", "all", "due", today).map((r) => r.contact.name), ["Rana"]);
+  assert.deepEqual(filterDebts(rows, "", "open", "amount", today).map((r) => r.contact.name), ["Yousef", "Noa"]);
+  assert.ok(debtsToCsv(rows, ["a", "b", "c", "d", "e", "f"]).startsWith("﻿a,b,c,d,e,f\r\nNoa,,,5.00"));
+});

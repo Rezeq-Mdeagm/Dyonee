@@ -1,0 +1,32 @@
+"use client";
+
+import { daysOverdue, debtState, formatMoney, t, type DebtRow, type Locale } from "@dyonee/core";
+
+export function stateLabel(locale: Locale, d: DebtRow) {
+  const st = debtState(d);
+  const late = daysOverdue({ dueDate: d.due_date, status: d.status });
+  if (st === "paid") return { st, label: t(locale, "debt.paidInFull") };
+  if (late > 0) return { st, label: t(locale, "home.overdueDays", { count: late }) };
+  if (d.due_date) return { st, label: t(locale, "debt.dueOn", { date: formatDate(locale, d.due_date) }) };
+  return { st, label: t(locale, "debt.noDue") };
+}
+
+export function formatDate(locale: Locale, iso: string) {
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(new Date(iso.slice(0, 10) + "T12:00:00"));
+}
+
+/** One debt in a list: avatar, name, note, state chip and balance. The whole row is a button. */
+export function DebtItem({ d, locale, onOpen }: { d: DebtRow; locale: Locale; onOpen: () => void }) {
+  const { st, label } = stateLabel(locale, d);
+  const name = d.contact?.name ?? "?";
+  return (
+    <button className="row-btn" onClick={onOpen}>
+      <span className="avatar" style={st === "overdue" ? { background: "var(--overdue-bg)", color: "var(--overdue)" } : undefined}>{name.slice(0, 1).toUpperCase()}</span>
+      <span className="row-main">
+        <span className="row-name" style={{ display: "block" }}>{name}</span>
+        <span className="muted" style={{ fontSize: 13 }}>{d.title ? `${d.title} · ` : ""}<span className={`chip ${st}`}>{label}</span></span>
+      </span>
+      <span className="row-amount num">{formatMoney(d.balance, d.currency, locale)}</span>
+    </button>
+  );
+}

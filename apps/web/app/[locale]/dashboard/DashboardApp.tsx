@@ -1,68 +1,170 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
-import { listAccounts, signOut, t, type AccountRow, type Locale } from "@dyonee/core";
+import {
+  appName, listAccountTransactions, listAccounts, listAllDebts, t,
+  type AccountRow, type AccountTxRow, type DebtRow, type Locale,
+} from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
-import { SignIn } from "./SignIn";
+import { IconChart, IconGear, IconHome, IconList, IconPlus, Logo } from "../../components/Icons";
+import { ThemeToggle } from "../../components/ThemeToggle";
 import { Onboarding } from "./Onboarding";
-import { Debts } from "./Debts";
+import { Overview } from "./Overview";
+import { DebtsView } from "./DebtsView";
+import { Insights } from "./Insights";
+import { SettingsView } from "./SettingsView";
+import { AddDebtModal } from "./AddDebtModal";
+import { DebtDrawer } from "./DebtDrawer";
 
-/** Decides what to show: sign-in, account setup, or the debts dashboard. */
+export type View = "overview" | "debts" | "insights" | "settings";
+
+export interface AppCtx {
+  locale: Locale;
+  account: AccountRow;
+  debts: DebtRow[];
+  txs: AccountTxRow[];
+  reload: () => Promise<void>;
+  openDebt: (id: string) => void;
+  openAdd: () => void;
+  toast: (msg: string) => void;
+  go: (v: View) => void;
+}
+
 export function DashboardApp({ locale }: { locale: Locale }) {
+  const router = useRouter();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [accounts, setAccounts] = useState<AccountRow[] | null>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
+  const [debts, setDebts] = useState<DebtRow[] | null>(null);
+  const [txs, setTxs] = useState<AccountTxRow[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<View>("overview");
+  const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [creatingAccount, setCreatingAccount] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => { if (session === null) router.replace(`/${locale}/auth`); }, [session, router, locale]);
 
   const loadAccounts = useCallback(async () => {
     if (!supabase) return;
     try {
       const rows = await listAccounts(supabase);
       setAccounts(rows);
-      setAccountId((cur) => cur ?? rows[0]?.id ?? null);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+      const saved = localStorage.getItem("dyonee-account");
+      setAccountId((cur) => cur ?? (rows.some((r) => r.id === saved) ? saved : rows[0]?.id ?? null));
+    } catch (e) { setError((e as Error).message); }
+  }, []);
+  useEffect(() => { if (session) loadAccounts(); }, [session, loadAccounts]);
+
+  const account = accounts?.find((a) => a.id === accountId) ?? null;
+
+  const reload = useCallback(async () => {
+    if (!supabase || !account) return;
+    try {
+      const since = new Date();
+      since.setMonth(since.getMonth() - 6, 1);
+      const [d, tx] = await Promise.all([listAllDebts(supabase, account.id), listAccountTransactions(supabase, account.id, since.toISOString())]);
+      setDebts(d);
+      setTxs(tx);
+    } catch (e) { setError((e as Error).message); }
+  }, [account]);
+  useEffect(() => { setDebts(null); reload(); }, [reload]);
+
+  const toast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    window.setTimeout(() => setToastMsg(null), 2600);
   }, []);
 
-  useEffect(() => {
-    if (session) loadAccounts();
-    else setAccounts(null);
-  }, [session, loadAccounts]);
-
-  if (!supabase) return <p className="error">{t(locale, "setup.missing")}</p>;
-  if (error) return <p className="error">{t(locale, "common.error", { message: error })}</p>;
-  if (session === undefined) return <p className="muted">{t(locale, "common.loading")}</p>;
-  if (!session) return <SignIn db={supabase} locale={locale} />;
-  if (!accounts) return <p className="muted">{t(locale, "common.loading")}</p>;
-  if (accounts.length === 0 || !accountId) {
-    return <Onboarding db={supabase} locale={locale} onCreated={(id) => { setAccountId(id); loadAccounts(); }} />;
+  if (!supabase) return <div className="shell"><p className="error">{t(locale, "setup.missing")}</p></div>;
+  if (error) return <div className="shell"><p className="error">{t(locale, "common.error", { message: error })}</p></div>;
+  if (!session || !accounts) return <div className="shell"><p className="muted">{t(locale, "common.loading")}</p></div>;
+  if (accounts.length === 0 || !account || creatingAccount) {
+    return (
+      <div className="shell auth-wrap">
+        <Onboarding db={supabase} locale={locale} onCreated={async (id) => {
+          setCreatingAccount(false); setAccountId(id); localStorage.setItem("dyonee-account", id); await loadAccounts();
+        }} onCancel={accounts.length > 0 ? () => setCreatingAccount(false) : undefined} />
+      </div>
+    );
   }
 
-  const account = accounts.find((a) => a.id === accountId) ?? accounts[0]!;
+  const ctx: AppCtx = {
+    locale, account, debts: debts ?? [], txs, reload, toast,
+    openDebt: (id) => setOpenId(id), openAdd: () => setAdding(true), go: setView,
+  };
+  const nav: { id: View; label: string; icon: React.ReactNode }[] = [
+    { id: "overview", label: t(locale, "dash.overview"), icon: <IconHome /> },
+    { id: "debts", label: t(locale, account.kind === "shop" ? "nav.customers" : "nav.debts"), icon: <IconList /> },
+    { id: "insights", label: t(locale, "nav.insights"), icon: <IconChart /> },
+    { id: "settings", label: t(locale, "nav.settings"), icon: <IconGear /> },
+  ];
+
   return (
-    <>
-      <div className="app-head">
-        <div className="actions">
-          {accounts.length > 1 && (
-            <label className="field" style={{ margin: 0 }}>
-              <select aria-label="Account" value={account.id} onChange={(e) => setAccountId(e.target.value)}>
+    <div className="app">
+      <aside className="sidebar">
+        <a href={`/${locale}`} className="logo"><Logo />{appName(locale)}</a>
+        <button className="btn btn-primary btn-block" onClick={() => setAdding(true)}><IconPlus /> {t(locale, "action.addDebt")}</button>
+        <nav className="nav" aria-label={t(locale, "nav.menu")}>
+          {nav.map((n) => <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => setView(n.id)}>{n.icon}{n.label}</button>)}
+        </nav>
+        <div style={{ marginTop: "auto" }} className="section">
+          <b>{account.name}</b>
+          <div className="muted">{t(locale, account.kind === "shop" ? "mode.shop" : "mode.personal")}</div>
+        </div>
+      </aside>
+
+      <main className="main">
+        <div className="page-head">
+          <div>
+            <div className="muted">{greeting(locale)}</div>
+            <h1>{view === "overview" ? account.name : nav.find((n) => n.id === view)!.label}</h1>
+          </div>
+          <div className="topbar-actions">
+            {accounts.length > 1 && (
+              <select className="lang-select" aria-label={t(locale, "settings.accounts")} value={account.id}
+                onChange={(e) => { setAccountId(e.target.value); localStorage.setItem("dyonee-account", e.target.value); }}>
                 {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
-            </label>
-          )}
+            )}
+            <ThemeToggle locale={locale} />
+            <button className="btn btn-primary desktop-only" onClick={() => setAdding(true)}><IconPlus /> {t(locale, "action.addDebt")}</button>
+          </div>
         </div>
-        <button className="btn btn-ghost inline" onClick={() => supabase && signOut(supabase)}>{t(locale, "auth.signOut")}</button>
-      </div>
-      <Debts db={supabase} locale={locale} account={account} />
-    </>
+
+        {!debts ? <p className="muted">{t(locale, "common.loading")}</p> : (
+          <>
+            {view === "overview" && <Overview {...ctx} />}
+            {view === "debts" && <DebtsView {...ctx} />}
+            {view === "insights" && <Insights {...ctx} />}
+            {view === "settings" && <SettingsView {...ctx} db={supabase} email={session.user.email ?? ""} accounts={accounts}
+              onAccountsChanged={loadAccounts} onAddAccount={() => setCreatingAccount(true)} />}
+          </>
+        )}
+      </main>
+
+      <button className="btn btn-primary fab" onClick={() => setAdding(true)}><IconPlus /> {t(locale, "action.addDebt")}</button>
+      <nav className="bottom-nav" aria-label={t(locale, "nav.menu")}>
+        {nav.map((n) => <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => setView(n.id)}>{n.icon}{n.label}</button>)}
+      </nav>
+
+      {adding && <AddDebtModal {...ctx} db={supabase} onClose={(newId) => { setAdding(false); if (newId) { reload(); setOpenId(newId); toast(t(locale, "toast.added")); } }} />}
+      {openId && <DebtDrawer {...ctx} db={supabase} debtId={openId} onClose={() => setOpenId(null)} />}
+      {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+    </div>
   );
+}
+
+function greeting(locale: Locale) {
+  const h = new Date().getHours();
+  return t(locale, h < 12 ? "home.greetMorning" : h < 17 ? "home.greetAfternoon" : "home.greeting");
 }

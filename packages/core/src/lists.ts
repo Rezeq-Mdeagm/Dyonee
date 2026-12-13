@@ -1,0 +1,64 @@
+import { daysOverdue } from "./money.ts";
+import type { Minor } from "./types.ts";
+
+export type DebtFilter = "all" | "overdue" | "soon" | "open" | "paid";
+export type DebtSort = "due" | "amount" | "name" | "recent";
+
+interface Listable {
+  balance: Minor;
+  due_date: string | null;
+  status: string;
+  title: string;
+  created_at: string;
+  contact: { name: string; phone: string | null } | null;
+}
+
+export function debtState(d: Pick<Listable, "due_date" | "status">, today = new Date()): "paid" | "overdue" | "soon" | "ok" {
+  if (d.status === "paid") return "paid";
+  if (daysOverdue({ dueDate: d.due_date, status: d.status as "open" }, today) > 0) return "overdue";
+  if (d.due_date) {
+    const days = (Date.parse(d.due_date) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86_400_000;
+    if (days <= 3) return "soon";
+  }
+  return "ok";
+}
+
+/** Search by name, phone or note; filter by state; sort. Used by web and mobile lists. */
+export function filterDebts<T extends Listable>(rows: T[], query: string, filter: DebtFilter, sort: DebtSort, today = new Date()): T[] {
+  const q = query.trim().toLowerCase();
+  const digits = q.replace(/\D/g, "");
+  const out = rows.filter((d) => {
+    const st = debtState(d, today);
+    if (filter === "paid" && st !== "paid") return false;
+    if (filter === "open" && st === "paid") return false;
+    if (filter === "overdue" && st !== "overdue") return false;
+    if (filter === "soon" && st !== "soon") return false;
+    if (!q) return true;
+    const name = (d.contact?.name ?? "").toLowerCase();
+    const phone = (d.contact?.phone ?? "").replace(/\D/g, "");
+    return name.includes(q) || d.title.toLowerCase().includes(q) || (digits.length >= 3 && phone.includes(digits));
+  });
+  const byName = (a: T, b: T) => (a.contact?.name ?? "").localeCompare(b.contact?.name ?? "");
+  out.sort((a, b) => {
+    if (sort === "amount") return b.balance - a.balance;
+    if (sort === "name") return byName(a, b);
+    if (sort === "recent") return b.created_at.localeCompare(a.created_at);
+    // due: earliest first, no date last, paid at the end
+    if ((a.status === "paid") !== (b.status === "paid")) return a.status === "paid" ? 1 : -1;
+    return (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999");
+  });
+  return out;
+}
+
+/** CSV for Excel. Starts with a BOM so Arabic and Hebrew open correctly. */
+export function debtsToCsv(rows: Listable[], headers: [string, string, string, string, string, string]): string {
+  const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const lines = [headers.map(esc).join(",")];
+  for (const d of rows) {
+    lines.push([d.contact?.name ?? "", d.contact?.phone ?? "", d.title, (d.balance / 100).toFixed(2), d.due_date ?? "", d.status].map(esc).join(","));
+  }
+  return "﻿" + lines.join("\r\n");
+}
+
+/** Quick amount buttons (in minor units) for forms. */
+export const QUICK_AMOUNTS: Minor[] = [2000, 5000, 10000, 20000, 50000];
