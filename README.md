@@ -18,24 +18,28 @@ Mobile app (iOS and Android), website and web dashboard, in **Arabic, Hebrew, En
 
 The app name is set in one place: `packages/core/src/brand.ts` (plus `apps/mobile/app.json` for the store name).
 
-## Set up the database (once)
+## Supabase setup
 
-In your Supabase project, open **SQL Editor**, paste each file below and press **Run**, in this order:
+Database: the files in `supabase/migrations` (already applied to the live project).
 
-1. `supabase/migrations/0001_init.sql`
-2. `supabase/migrations/0002_debt_functions.sql`
+**Authentication → URL Configuration → Redirect URLs** must include:
+`https://dyonee.vercel.app/**`, the Vercel preview URLs, `dyonee://**` (Android app) and `exp://**` (Expo Go).
 
-Sign-in uses an emailed link. In **Authentication → URL Configuration**:
+**Email + password:** Authentication → Sign In / Providers → Email. While Supabase's built-in email is used,
+turn off **Confirm email** so new accounts can sign in right away (turn it back on after custom SMTP is set up).
 
-- **Site URL**: your website address (for now `http://localhost:3000`)
-- **Redirect URLs**: add
-  - `http://localhost:3000/**` (website while developing; add your real domain later, e.g. `https://yourdomain.com/**`)
-  - `dyonee://**` (installed phone app)
-  - `exp://**` (testing in Expo Go)
-
-Before launch, set up custom SMTP (for example Resend) so emails come from your own address and there is no hourly email limit.
+**Google sign-in:**
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project, then **APIs & Services → OAuth consent screen**: External, app name Dyonee, your email. Publish it.
+2. **Credentials → Create credentials → OAuth client ID → Web application**. Authorized redirect URI:
+   `https://imlfrgsbihsfkavurcaq.supabase.co/auth/v1/callback`
+3. Copy the Client ID and Client secret into Supabase → Authentication → Sign In / Providers → **Google**, enable it, save.
 
 Daily push notifications (optional, needs the Supabase CLI): deploy `supabase/functions/daily-notify`, then follow the steps at the top of `supabase/migrations/0003_schedule.sql`.
+
+## Deploys
+
+- **Website:** Vercel deploys every push to `main` automatically.
+- **Android app:** GitHub Actions builds `Dyonee.apk` on every push that changes the app (Actions tab → latest run → Artifacts).
 
 ## Run it
 
@@ -49,6 +53,6 @@ npm test          # shared logic tests
 
 ## Roadmap
 
-Done: email-code sign-in, shop and personal accounts, add debt, record payment, history, WhatsApp/SMS reminder links, insights, daily push notifications.
+Done: email + password and Google sign-in, dark/light mode, search/filters/export, edit/delete, add to existing debt, shop and personal accounts, add debt, record payment, history, WhatsApp/SMS reminder links, insights, daily push notifications.
 
 Next: edit and delete debts, customer list with search, staff accounts for shops, automatic SMS/WhatsApp sending, export to Excel/PDF, app store builds.

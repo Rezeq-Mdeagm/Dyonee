@@ -5,15 +5,45 @@
     "scheme": "dyonee",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
-    "ios": { "supportsTablet": true, "bundleIdentifier": "com.dyonee.app" },
-    "android": { "package": "com.dyonee.app" },
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.dyonee.app"
+    },
+    "android": {
+      "package": "com.dyonee.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#4338CA"
+      },
+      "edgeToEdgeEnabled": true
+    },
     "plugins": [
       "expo-router",
       "expo-localization",
-      ["expo-notifications", { "color": "#4338CA" }]
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "color": "#4338CA"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "backgroundColor": "#F4F5FA",
+          "dark": {
+            "backgroundColor": "#0C0D1A"
+          }
+        }
+      ],
+      "expo-system-ui"
     ],
-    "extra": { "supportsRTL": true },
-    "locales": {}
+    "extra": {
+      "supportsRTL": true
+    },
+    "icon": "./assets/icon.png"
   }
 }

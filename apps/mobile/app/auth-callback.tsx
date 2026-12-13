@@ -6,12 +6,11 @@ import { router } from "expo-router";
 import { completeLoginFromUrl, t } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
-import { C, ui } from "../lib/theme";
 import { Button } from "../components/Button";
 
 /** The email sign-in link opens this screen; it reads the tokens from the link and signs in. */
 export default function AuthCallback() {
-  const { locale } = useApp();
+  const { locale, ui, c } = useApp();
   const url = Linking.useLinkingURL();
   const [error, setError] = useState<string | null>(null);
 
@@ -31,7 +30,7 @@ export default function AuthCallback() {
         </>
       ) : (
         <>
-          <ActivityIndicator color={C.primary} />
+          <ActivityIndicator color={c.primary} />
           <Text style={ui.muted}>{t(locale, "auth.signingIn")}</Text>
         </>
       )}

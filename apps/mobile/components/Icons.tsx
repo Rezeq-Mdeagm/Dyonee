@@ -1,0 +1,15 @@
+import Svg, { Circle, Path } from "react-native-svg";
+
+type P = { color: string; size?: number };
+const S = ({ size = 22, color, children }: P & { children: React.ReactNode }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">{children}</Svg>
+);
+export const IconHome = (p: P) => <S {...p}><Path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></S>;
+export const IconList = (p: P) => <S {...p}><Path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></S>;
+export const IconChart = (p: P) => <S {...p}><Path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></S>;
+export const IconGear = (p: P) => <S {...p}><Circle cx={12} cy={12} r={3} /><Path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" /></S>;
+export const IconPlus = (p: P) => <S {...p}><Path d="M12 5v14M5 12h14" /></S>;
+export const IconSearch = (p: P) => <S {...p}><Circle cx={11} cy={11} r={7} /><Path d="m20 20-3.5-3.5" /></S>;
+export const IconBack = (p: P) => <S {...p}><Path d="m15 18-6-6 6-6" /></S>;
+export const IconSend = (p: P) => <S {...p}><Path d="M22 2 11 13M22 2 15 22l-4-9-9-4 20-7z" /></S>;
+export const IconShare = (p: P) => <S {...p}><Circle cx={18} cy={5} r={3} /><Circle cx={6} cy={12} r={3} /><Circle cx={18} cy={19} r={3} /><Path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></S>;
