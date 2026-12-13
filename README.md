@@ -18,6 +18,17 @@ Mobile app (iOS and Android), website and web dashboard, in **Arabic, Hebrew, En
 
 The app name is set in one place: `packages/core/src/brand.ts` (plus `apps/mobile/app.json` for the store name).
 
+## Set up the database (once)
+
+In your Supabase project, open **SQL Editor**, paste each file below and press **Run**, in this order:
+
+1. `supabase/migrations/0001_init.sql`
+2. `supabase/migrations/0002_debt_functions.sql`
+
+Then in **Authentication → Emails → Magic Link**, add `{{ .Token }}` to the email template so people get the 6-digit sign-in code.
+
+Daily push notifications (optional, needs the Supabase CLI): deploy `supabase/functions/daily-notify`, then follow the steps at the top of `supabase/migrations/0003_schedule.sql`.
+
 ## Run it
 
 ```bash
@@ -30,8 +41,6 @@ npm test          # shared logic tests
 
 ## Roadmap
 
-1. Sign-in (phone or email), create a shop or personal account
-2. Contacts, debts, payments: add, edit, history
-3. Push notifications: due soon, overdue, payment received, daily summary (scheduled Supabase function)
-4. Insights: charts, debt age, top debtors
-5. SMS / WhatsApp reminders to customers, staff accounts for shops
+Done: email-code sign-in, shop and personal accounts, add debt, record payment, history, WhatsApp/SMS reminder links, insights, daily push notifications.
+
+Next: edit and delete debts, customer list with search, staff accounts for shops, automatic SMS/WhatsApp sending, export to Excel/PDF, app store builds.

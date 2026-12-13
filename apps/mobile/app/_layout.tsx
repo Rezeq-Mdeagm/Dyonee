@@ -1,29 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
-import { Stack } from "expo-router";
+import { useEffect } from "react";
+import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import type { Locale } from "@dyonee/core";
-import { applyDirection, deviceLocale } from "../lib/locale";
-import { registerForPush } from "../lib/notifications";
-import { LocaleContext } from "../lib/localeContext";
-
+import * as Notifications from "expo-notifications";
+import { AppProvider } from "../lib/app";
 
 export default function RootLayout() {
-  const [locale, setLocale] = useState<Locale>(deviceLocale);
-
+  // Tapping a notification opens that debt.
   useEffect(() => {
-    applyDirection(locale);
-  }, [locale]);
-
-  useEffect(() => {
-    // TODO: save the token to the devices table once login is in place.
-    registerForPush().catch(() => null);
+    const sub = Notifications.addNotificationResponseReceivedListener((res) => {
+      const debtId = res.notification.request.content.data?.debtId;
+      if (typeof debtId === "string" && debtId) router.push(`/debt/${debtId}`);
+    });
+    return () => sub.remove();
   }, []);
 
-  const value = useMemo(() => ({ locale, setLocale }), [locale]);
   return (
-    <LocaleContext.Provider value={value}>
+    <AppProvider>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#F4F5FA" } }} />
-    </LocaleContext.Provider>
+    </AppProvider>
   );
 }

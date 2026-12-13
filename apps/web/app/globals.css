@@ -43,3 +43,32 @@ th[scope="col"] { font-size: 12px; color: var(--muted); font-weight: 600; }
 .chip.overdue { color: var(--overdue); background: var(--overdue-bg); }
 .chip.soon { color: var(--primary); background: var(--soon-bg); }
 .chip.ok { color: var(--paid); background: var(--paid-bg); }
+
+/* Forms and app screens */
+.auth-card { max-width: 420px; margin: 48px auto; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 14px; font-weight: 600; }
+.field input, .field select { font: inherit; font-weight: 400; min-height: 46px; padding-inline: 12px; border: 1px solid #d5d7e6; border-radius: 12px; background: #fff; }
+.field input:focus, .field select:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+.btn { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
+.btn:disabled { opacity: .6; cursor: default; }
+.btn-ghost.inline { margin-inline-start: 0; }
+.muted { color: var(--muted); font-size: 14px; }
+.error { color: var(--overdue); background: var(--overdue-bg); padding: 10px 12px; border-radius: 12px; font-size: 14px; }
+.choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.choice label { display: flex; gap: 10px; align-items: flex-start; padding: 16px; border: 2px solid #e0e2ee; border-radius: 16px; background: #fff; cursor: pointer; }
+.choice label:has(input:checked) { border-color: var(--primary); }
+.app-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+.app-head h1 { margin: 0; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.layout { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.layout > .main { flex: 999 1 560px; min-width: 0; }
+.layout > .side { flex: 1 1 320px; min-width: 0; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover th, tr.clickable:hover td { background: #f8f8fd; }
+tr.selected th, tr.selected td { background: #eef0ff; }
+.history { list-style: none; padding: 0; margin: 0; }
+.history li { display: flex; justify-content: space-between; padding-block: 10px; border-bottom: 1px solid #eef0f6; font-size: 14px; }
+.plus { color: var(--overdue); font-weight: 700; }
+.minus { color: var(--paid); font-weight: 700; }
+.progress { height: 10px; border-radius: 5px; background: #e6e8f2; overflow: hidden; margin-block: 12px 6px; }
+.progress > div { height: 100%; background: var(--paid); }
