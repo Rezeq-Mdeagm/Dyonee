@@ -25,7 +25,15 @@ In your Supabase project, open **SQL Editor**, paste each file below and press *
 1. `supabase/migrations/0001_init.sql`
 2. `supabase/migrations/0002_debt_functions.sql`
 
-Then in **Authentication → Emails → Magic Link**, add `{{ .Token }}` to the email template so people get the 6-digit sign-in code.
+Sign-in uses an emailed link. In **Authentication → URL Configuration**:
+
+- **Site URL**: your website address (for now `http://localhost:3000`)
+- **Redirect URLs**: add
+  - `http://localhost:3000/**` (website while developing; add your real domain later, e.g. `https://yourdomain.com/**`)
+  - `dyonee://**` (installed phone app)
+  - `exp://**` (testing in Expo Go)
+
+Before launch, set up custom SMTP (for example Resend) so emails come from your own address and there is no hourly email limit.
 
 Daily push notifications (optional, needs the Supabase CLI): deploy `supabase/functions/daily-notify`, then follow the steps at the top of `supabase/migrations/0003_schedule.sql`.
 

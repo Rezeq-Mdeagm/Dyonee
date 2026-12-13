@@ -105,6 +105,11 @@ export const en = {
   "settings.pushOn": "Push notifications are on",
   "settings.pushOff": "Turn on notifications",
   "settings.restart": "Restart the app to switch the layout direction.",
+  "auth.subtitleLink": "We'll email you a sign-in link. No password needed.",
+  "auth.sendLink": "Email me a sign-in link",
+  "auth.linkSent": "Check {email} and tap the sign-in link. You can close this page.",
+  "auth.linkSentPhone": "Check {email} on this phone and tap the link. It will open the app.",
+  "auth.signingIn": "Signing you in…",
 } as const;
 
 export type MessageKey = keyof typeof en;

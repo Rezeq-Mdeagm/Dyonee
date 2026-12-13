@@ -107,4 +107,9 @@ export const ar: Messages = {
   "settings.pushOn": "الإشعارات مفعّلة",
   "settings.pushOff": "تفعيل الإشعارات",
   "settings.restart": "أعد تشغيل التطبيق لتغيير اتجاه الواجهة.",
+  "auth.subtitleLink": "سنرسل لك رابط دخول بالبريد الإلكتروني. لا حاجة لكلمة مرور.",
+  "auth.sendLink": "أرسل لي رابط الدخول",
+  "auth.linkSent": "افتح بريدك {email} واضغط على رابط الدخول.",
+  "auth.linkSentPhone": "افتح بريدك {email} على هذا الهاتف واضغط على الرابط، سيفتح التطبيق.",
+  "auth.signingIn": "جارٍ تسجيل الدخول…",
 };

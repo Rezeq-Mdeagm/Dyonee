@@ -39,7 +39,36 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
   return res.data;
 }
 
-// --- Auth: a 6-digit code by email works the same on web and phone, no links needed.
+// --- Auth: email sign-in link (magic link). The code functions stay for when custom SMTP allows a 6-digit code.
+
+/** Email a sign-in link. redirectTo must be listed in Supabase → Authentication → URL Configuration. */
+export async function sendLoginLink(db: SupabaseClient, email: string, redirectTo: string) {
+  const { error } = await db.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true, emailRedirectTo: redirectTo } });
+  if (error) throw new Error(error.message);
+}
+
+/** Finish sign-in from the link's URL (tokens arrive in the #fragment, or a ?code= with PKCE). */
+export async function completeLoginFromUrl(db: SupabaseClient, url: string): Promise<boolean> {
+  const query = url.includes("?") ? url.split("?")[1]!.split("#")[0]! : "";
+  const hash = url.includes("#") ? url.split("#")[1]! : "";
+  const params = new URLSearchParams(hash || query);
+  const err = params.get("error_description");
+  if (err) throw new Error(err);
+  const access_token = params.get("access_token");
+  const refresh_token = params.get("refresh_token");
+  if (access_token && refresh_token) {
+    const { error } = await db.auth.setSession({ access_token, refresh_token });
+    if (error) throw new Error(error.message);
+    return true;
+  }
+  const code = new URLSearchParams(query).get("code");
+  if (code) {
+    const { error } = await db.auth.exchangeCodeForSession(code);
+    if (error) throw new Error(error.message);
+    return true;
+  }
+  return false;
+}
 
 export async function sendLoginCode(db: SupabaseClient, email: string) {
   const { error } = await db.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });

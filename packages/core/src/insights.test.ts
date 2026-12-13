@@ -49,3 +49,13 @@ test("reminder links use international numbers", () => {
   assert.equal(reminderLinks("050-123-4567", "hi there")?.whatsapp, "https://wa.me/972501234567?text=hi%20there");
   assert.equal(reminderLinks("", "x"), null);
 });
+
+import { completeLoginFromUrl } from "./api.ts";
+test("completeLoginFromUrl reads tokens from the link", async () => {
+  const calls: unknown[] = [];
+  const db = { auth: { setSession: async (s: unknown) => { calls.push(s); return { error: null }; } } } as never;
+  assert.equal(await completeLoginFromUrl(db, "dyonee://auth-callback#access_token=a&refresh_token=r&type=magiclink"), true);
+  assert.deepEqual(calls, [{ access_token: "a", refresh_token: "r" }]);
+  assert.equal(await completeLoginFromUrl(db, "dyonee://auth-callback"), false);
+  await assert.rejects(completeLoginFromUrl(db, "x://y#error=access_denied&error_description=Link+expired"), /Link expired/);
+});

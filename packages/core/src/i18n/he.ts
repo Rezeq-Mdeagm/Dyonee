@@ -107,4 +107,9 @@ export const he: Messages = {
   "settings.pushOn": "התראות פעילות",
   "settings.pushOff": "הפעלת התראות",
   "settings.restart": "יש להפעיל מחדש את האפליקציה כדי לשנות את כיוון התצוגה.",
+  "auth.subtitleLink": "נשלח אליך קישור כניסה במייל. אין צורך בסיסמה.",
+  "auth.sendLink": "שלחו לי קישור כניסה",
+  "auth.linkSent": "בדקו את {email} ולחצו על קישור הכניסה.",
+  "auth.linkSentPhone": "פתחו את {email} בטלפון הזה ולחצו על הקישור. האפליקציה תיפתח.",
+  "auth.signingIn": "מתחברים…",
 };

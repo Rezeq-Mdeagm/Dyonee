@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { appName, sendLoginCode, t, verifyLoginCode } from "@dyonee/core";
+import { appName, sendLoginLink, t } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
+import { authRedirectUrl } from "../lib/authLink";
 import { ui } from "../lib/theme";
 import { Field } from "./Field";
 import { Button } from "./Button";
@@ -12,7 +13,6 @@ import { LanguagePicker } from "./LanguagePicker";
 export function SignIn() {
   const { locale } = useApp();
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,8 +22,8 @@ export function SignIn() {
     setBusy(true);
     setError(null);
     try {
-      if (!sent) { await sendLoginCode(supabase, email); setSent(true); }
-      else await verifyLoginCode(supabase, email, code);
+      await sendLoginLink(supabase, email, authRedirectUrl());
+      setSent(true);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -38,15 +38,19 @@ export function SignIn() {
           <LanguagePicker />
           <Text style={[ui.h1, { fontSize: 32 }]}>{appName(locale)}</Text>
           <Text style={ui.h2}>{t(locale, "auth.title")}</Text>
-          <Text style={ui.muted}>{sent ? t(locale, "auth.codeSent", { email }) : t(locale, "auth.subtitle")}</Text>
-          {!sent ? (
-            <Field label={t(locale, "auth.email")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
+          {sent ? (
+            <>
+              <Text style={[ui.label, { fontWeight: "400", lineHeight: 22 }]} accessibilityLiveRegion="polite">{t(locale, "auth.linkSentPhone", { email })}</Text>
+              <Button ghost title={t(locale, "auth.changeEmail")} onPress={() => setSent(false)} />
+            </>
           ) : (
-            <Field label={t(locale, "auth.code")} value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" maxLength={8} />
+            <>
+              <Text style={ui.muted}>{t(locale, "auth.subtitleLink")}</Text>
+              <Field label={t(locale, "auth.email")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
+              {error && <Text style={ui.error}>{t(locale, "common.error", { message: error })}</Text>}
+              <Button title={t(locale, "auth.sendLink")} onPress={submit} busy={busy} disabled={!email.includes("@")} />
+            </>
           )}
-          {error && <Text style={ui.error}>{t(locale, "common.error", { message: error })}</Text>}
-          <Button title={sent ? t(locale, "auth.verify") : t(locale, "auth.sendCode")} onPress={submit} busy={busy} disabled={sent ? code.length < 6 : !email.includes("@")} />
-          {sent && <Button ghost title={t(locale, "auth.changeEmail")} onPress={() => { setSent(false); setCode(""); }} />}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
