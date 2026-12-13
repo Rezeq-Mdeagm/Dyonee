@@ -2,7 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { appName, formatMoney, isLocale, t } from "@dyonee/core";
 import { SiteHeader } from "../components/SiteHeader";
+import type { Locale } from "@dyonee/core";
 import { IconBell, IconChart, IconGlobe, IconList, IconCheck } from "../components/Icons";
+
+// Example names for the illustration, in each language.
+const SAMPLE_NAMES: Record<Locale, [string, string, string]> = {
+  ar: ["يوسف", "نور", "خالد"],
+  he: ["יוסי", "נועה", "דניאל"],
+  en: ["Yousef", "Noa", "Khaled"],
+  ru: ["Андрей", "Мария", "Олег"],
+};
 
 export default async function Landing({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -39,13 +48,20 @@ export default async function Landing({ params }: { params: Promise<{ locale: st
                 <span className="chip ok">{t(locale, "dash.collectedThisMonth")}: {m(931000)}</span>
               </div>
             </div>
-            {[["Y", "Yousef", 124000, "overdue", t(locale, "home.overdueDays", { count: 6 })], ["N", "Noa", 68000, "soon", t(locale, "home.dueTomorrow")], ["K", "Khaled", 41500, "ok", t(locale, "status.ok")]].map(([i, n, a, st, label]) => (
-              <div className="mock-row" key={String(n)}>
-                <span className="avatar">{i}</span>
+            {SAMPLE_NAMES[locale].map((n, idx) => {
+              const [a, st, label] = [
+                [124000, "overdue", t(locale, "home.overdueDays", { count: 6 })],
+                [68000, "soon", t(locale, "home.dueTomorrow")],
+                [41500, "ok", t(locale, "status.ok")],
+              ][idx]!;
+              return (
+              <div className="mock-row" key={n}>
+                <span className="avatar">{n.slice(0, 1)}</span>
                 <span style={{ flex: 1 }}><b>{n}</b><br /><span className={`chip ${st}`}>{label}</span></span>
                 <b className="num">{m(Number(a))}</b>
               </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
