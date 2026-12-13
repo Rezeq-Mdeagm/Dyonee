@@ -323,3 +323,37 @@ export function passwordChecks(pw: string): Record<PasswordRule, boolean> {
 export function isPasswordOk(pw: string): boolean {
   return Object.values(passwordChecks(pw)).every(Boolean);
 }
+
+// --- Admin (only works for users in the admins table; the database checks it)
+
+export interface AdminUserRow {
+  id: string;
+  email: string;
+  provider: string;
+  created_at: string;
+  last_sign_in_at: string | null;
+  confirmed: boolean;
+  suspended: boolean;
+  is_admin: boolean;
+  accounts: number;
+  customers: number;
+  debts: number;
+  open_debts: number;
+}
+
+export async function isAdmin(db: SupabaseClient): Promise<boolean> {
+  const { data, error } = await db.rpc("is_admin");
+  return !error && data === true;
+}
+
+export async function adminListUsers(db: SupabaseClient): Promise<AdminUserRow[]> {
+  return check(await db.rpc("admin_users")) as AdminUserRow[];
+}
+
+export async function adminSetSuspended(db: SupabaseClient, userId: string, suspended: boolean) {
+  check(await db.rpc("admin_set_suspended", { p_user: userId, p_suspended: suspended }));
+}
+
+export async function adminDeleteUser(db: SupabaseClient, userId: string) {
+  check(await db.rpc("admin_delete_user", { p_user: userId }));
+}

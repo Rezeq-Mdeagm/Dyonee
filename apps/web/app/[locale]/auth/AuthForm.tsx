@@ -62,7 +62,8 @@ export function AuthForm({ locale }: { locale: Locale }) {
         setInfo(t(locale, "auth.resetSent", { email }));
       }
     } catch (err) {
-      setError(t(locale, "common.error", { message: (err as Error).message }));
+      const m = (err as Error).message;
+      setError(/not confirmed/i.test(m) ? t(locale, "auth.notConfirmed") : t(locale, "common.error", { message: m }));
     } finally {
       setBusy(false);
     }
@@ -119,7 +120,7 @@ export function AuthForm({ locale }: { locale: Locale }) {
           </label>
         )}
         {error && <p className="error" role="alert">{error}</p>}
-        {info && <p className="chip ok" role="status" style={{ display: "block", padding: 12, borderRadius: 12, fontSize: 14 }}>{info}</p>}
+        {info && <p className="notice ok" role="status">{info}</p>}
         <button className="btn btn-primary btn-block" disabled={busy}>
           {mode === "signin" ? t(locale, "auth.signIn") : mode === "signup" ? t(locale, "auth.signUp") : t(locale, "auth.sendLink")}
         </button>

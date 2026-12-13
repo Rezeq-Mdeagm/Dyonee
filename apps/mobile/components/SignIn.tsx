@@ -43,7 +43,7 @@ export function SignIn() {
         await sendPasswordReset(db, email, "https://dyonee.vercel.app/" + locale + "/reset");
         setInfo(t(locale, "auth.resetSent", { email }));
       }
-    } catch (e) { setError(t(locale, "common.error", { message: (e as Error).message })); }
+    } catch (e) { const m = (e as Error).message; setError(/not confirmed/i.test(m) ? t(locale, "auth.notConfirmed") : t(locale, "common.error", { message: m })); }
     finally { setBusy(false); }
   }
 

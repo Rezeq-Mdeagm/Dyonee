@@ -53,6 +53,10 @@ h1, h2, h3 { line-height: 1.2; margin: 0; }
 .chip.soon { color: var(--soon); background: var(--soon-bg); }
 .chip.ok { color: var(--paid); background: var(--paid-bg); }
 .chip.paid { color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); }
+/* A message box that wraps onto several lines (unlike .chip, which stays on one line). */
+.notice { display: flex; align-items: flex-start; gap: 8px; padding: 12px 14px; border-radius: 14px; font-size: 14px; font-weight: 600; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; margin: 0 0 14px; }
+.notice.ok { color: var(--paid); background: var(--paid-bg); }
+.notice.soon { color: var(--soon); background: var(--soon-bg); }
 .error { color: var(--overdue); background: var(--overdue-bg); padding: 10px 12px; border-radius: 12px; font-size: 14px; margin: 0 0 12px; }
 .card { background: var(--surface); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
 .card.hero { background: var(--hero); color: var(--hero-ink); }
@@ -159,3 +163,11 @@ input::-ms-reveal, input::-ms-clear { display: none; }
   .drawer { width: 100%; }
   .kpi-value { font-size: 24px; }
 }
+
+/* ---------- Admin ---------- */
+.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.admin-table th { text-align: start; font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.admin-table td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.admin-table tr:last-child td { border-bottom: 0; }
+.admin-table .num { text-align: end; }
+.search input { min-height: 42px; border: 1.5px solid var(--line-strong); border-radius: 12px; padding-inline: 12px; background: var(--surface); color: var(--ink); }

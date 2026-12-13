@@ -121,7 +121,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
         </div>
 
         {remindLeft != null && (
-          <p className="chip soon" role="status" style={{ display: "flex", alignItems: "center", gap: 8, padding: 12, borderRadius: 14, fontSize: 14, marginTop: 0 }}>
+          <p className="notice soon" role="status">
             <IconBell size={18} /> {remindLeft === 0 ? t(locale, "debt.remindToday") : t(locale, "debt.remindSoon", { days: remindLeft })}
           </p>
         )}

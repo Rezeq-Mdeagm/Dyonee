@@ -9,8 +9,8 @@ import { IconLogout } from "../../components/Icons";
 
 const CURRENCIES: CurrencyCode[] = ["ILS", "USD", "EUR", "JOD"];
 
-export function SettingsView({ db, locale, account, accounts, email, toast, onAccountsChanged, onAddAccount, onSignOut }: AppCtx & {
-  db: SupabaseClient; email: string; accounts: AccountRow[]; onAccountsChanged: () => Promise<void>; onAddAccount: () => void; onSignOut: () => void;
+export function SettingsView({ db, locale, account, accounts, email, toast, onAccountsChanged, onAddAccount, onSignOut, admin }: AppCtx & {
+  db: SupabaseClient; email: string; accounts: AccountRow[]; onAccountsChanged: () => Promise<void>; onAddAccount: () => void; onSignOut: () => void; admin?: boolean;
 }) {
   const [name, setName] = useState(account.name);
   const [currency, setCurrency] = useState<CurrencyCode>(account.currency);
@@ -55,6 +55,7 @@ export function SettingsView({ db, locale, account, accounts, email, toast, onAc
 
       <section className="card">
         <p className="muted" style={{ marginTop: 0 }}>{t(locale, "settings.signedInAs", { email })}</p>
+        {admin && <p><a className="btn btn-soft" href={`/${locale}/admin`}>{t(locale, "admin.open")}</a></p>}
         <button className="btn btn-danger" onClick={onSignOut}><IconLogout size={18} /> {t(locale, "auth.signOut")}</button>
       </section>
     </div>
