@@ -2,7 +2,19 @@ import { useEffect } from "react";
 import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as Notifications from "expo-notifications";
-import { AppProvider } from "../lib/app";
+import { AppProvider, useApp } from "../lib/app";
+
+function Shell() {
+  const { dark, c } = useApp();
+  return (
+    <>
+      <StatusBar style={dark ? "light" : "dark"} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: "fade" }}>
+        <Stack.Screen name="add" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+      </Stack>
+    </>
+  );
+}
 
 export default function RootLayout() {
   // Tapping a notification opens that debt.
@@ -16,8 +28,7 @@ export default function RootLayout() {
 
   return (
     <AppProvider>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#F4F5FA" } }} />
+      <Shell />
     </AppProvider>
   );
 }

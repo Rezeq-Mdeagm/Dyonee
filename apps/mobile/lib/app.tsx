@@ -1,22 +1,28 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Platform } from "react-native";
+import { Platform, useColorScheme } from "react-native";
+import * as SecureStore from "expo-secure-store";
+import * as SystemUI from "expo-system-ui";
 import type { Session } from "@supabase/supabase-js";
 import { listAccounts, saveDevice, type AccountRow, type Locale } from "@dyonee/core";
 import { supabase } from "./supabase";
 import { applyDirection, deviceLocale } from "./locale";
 import { registerForPush } from "./notifications";
+import { DARK, LIGHT, makeUi, type Colors, type ThemeChoice, type Ui } from "./theme";
 
 interface AppState {
   locale: Locale;
   setLocale: (l: Locale) => void;
-  /** true when the new language needs a restart to flip the layout direction */
   needsRestart: boolean;
+  themeChoice: ThemeChoice;
+  setThemeChoice: (c: ThemeChoice) => void;
+  dark: boolean;
+  c: Colors;
+  ui: Ui;
   session: Session | null | undefined;
   accounts: AccountRow[] | null;
   account: AccountRow | null;
   setAccountId: (id: string) => void;
   reloadAccounts: () => Promise<void>;
-  /** bumped after any change, so lists reload */
   version: number;
   bump: () => void;
   pushToken: string | null;
@@ -33,20 +39,47 @@ export function useApp(): AppState {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const scheme = useColorScheme();
   const [locale, setLocaleState] = useState<Locale>(deviceLocale);
   const [needsRestart, setNeedsRestart] = useState(false);
+  const [themeChoice, setThemeState] = useState<ThemeChoice>("system");
   const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null);
   const [accounts, setAccounts] = useState<AccountRow[] | null>(null);
-  const [accountId, setAccountId] = useState<string | null>(null);
+  const [accountId, setAccountIdState] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const [pushToken, setPushToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => { applyDirection(locale); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Restore saved preferences.
+  useEffect(() => {
+    (async () => {
+      const [l, th, acc] = await Promise.all([
+        SecureStore.getItemAsync("locale"), SecureStore.getItemAsync("theme"), SecureStore.getItemAsync("account"),
+      ]);
+      if (l === "ar" || l === "he" || l === "en" || l === "ru") { setLocaleState(l); setNeedsRestart(applyDirection(l)); }
+      else applyDirection(locale);
+      if (th === "light" || th === "dark" || th === "system") setThemeState(th);
+      if (acc) setAccountIdState(acc);
+    })().catch(() => null);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const dark = themeChoice === "dark" || (themeChoice === "system" && scheme === "dark");
+  const c = dark ? DARK : LIGHT;
+  const ui = useMemo(() => makeUi(c), [c]);
+  useEffect(() => { SystemUI.setBackgroundColorAsync(c.bg).catch(() => null); }, [c.bg]);
 
   const setLocale = useCallback((l: Locale) => {
     setLocaleState(l);
     setNeedsRestart(applyDirection(l));
+    SecureStore.setItemAsync("locale", l).catch(() => null);
+  }, []);
+  const setThemeChoice = useCallback((t: ThemeChoice) => {
+    setThemeState(t);
+    SecureStore.setItemAsync("theme", t).catch(() => null);
+  }, []);
+  const setAccountId = useCallback((id: string) => {
+    setAccountIdState(id);
+    SecureStore.setItemAsync("account", id).catch(() => null);
   }, []);
 
   useEffect(() => {
@@ -58,13 +91,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const reloadAccounts = useCallback(async () => {
     if (!supabase) return;
-    try {
-      const rows = await listAccounts(supabase);
-      setAccounts(rows);
-      setAccountId((cur) => cur ?? rows[0]?.id ?? null);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    try { setAccounts(await listAccounts(supabase)); } catch (e) { setError((e as Error).message); }
   }, []);
 
   const enablePush = useCallback(async () => {
@@ -75,21 +102,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [locale]);
 
   useEffect(() => {
-    if (session) {
-      reloadAccounts();
-      enablePush().catch(() => null);
-    } else {
-      setAccounts(null);
-      setAccountId(null);
-    }
+    if (session) { reloadAccounts(); enablePush().catch(() => null); }
+    else { setAccounts(null); }
   }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const account = accounts?.find((a) => a.id === accountId) ?? accounts?.[0] ?? null;
+
   const value = useMemo<AppState>(() => ({
-    locale, setLocale, needsRestart, session, accounts,
-    account: accounts?.find((a) => a.id === accountId) ?? accounts?.[0] ?? null,
-    setAccountId, reloadAccounts, version, bump: () => setVersion((v) => v + 1),
-    pushToken, enablePush, error,
-  }), [locale, setLocale, needsRestart, session, accounts, accountId, reloadAccounts, version, pushToken, enablePush, error]);
+    locale, setLocale, needsRestart, themeChoice, setThemeChoice, dark, c, ui, session, accounts, account,
+    setAccountId, reloadAccounts, version, bump: () => setVersion((v) => v + 1), pushToken, enablePush, error,
+  }), [locale, setLocale, needsRestart, themeChoice, setThemeChoice, dark, c, ui, session, accounts, account, setAccountId, reloadAccounts, version, pushToken, enablePush, error]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

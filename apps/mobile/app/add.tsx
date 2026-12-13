@@ -1,17 +1,21 @@
-import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, Text } from "react-native";
+import { useMemo, useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { addDebt, t, toMinor } from "@dyonee/core";
+import { QUICK_AMOUNTS, addDebt, formatMoney, t, toMinor } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
+import { useAccountData } from "../lib/data";
 import { scheduleDueReminder } from "../lib/notifications";
-import { ui } from "../lib/theme";
 import { Field } from "../components/Field";
 import { Button } from "../components/Button";
+import { Chips } from "../components/Chips";
+
+const isoIn = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 export default function AddDebt() {
-  const { account, locale, bump } = useApp();
+  const { account, locale, bump, ui } = useApp();
+  const { debts } = useAccountData();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
@@ -19,46 +23,62 @@ export default function AddDebt() {
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const contacts = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; phone: string | null }>();
+    for (const d of debts ?? []) if (d.contact) map.set(d.contact_id, { id: d.contact_id, name: d.contact.name, phone: d.contact.phone });
+    return [...map.values()];
+  }, [debts]);
+  const match = contacts.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase());
+  const suggestions = name.trim() && !match ? contacts.filter((c) => c.name.toLowerCase().includes(name.trim().toLowerCase())).slice(0, 4) : !name ? contacts.slice(0, 6) : [];
+
   if (!account || !supabase) return null;
   const db = supabase;
+  const acc = account;
 
   async function save() {
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
-    if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) return setError("YYYY-MM-DD");
-    setBusy(true);
-    setError(null);
+    setBusy(true); setError(null);
     try {
       const id = await addDebt(db, {
-        accountId: account!.id, contactName: name, contactPhone: phone,
-        direction: account!.kind === "shop" ? "owed_to_me" : "i_owe",
-        title, amount: minor, dueDate: due || null,
+        accountId: acc.id, contactName: match?.name ?? name, contactPhone: match ? undefined : phone, contactId: match?.id ?? null,
+        direction: acc.kind === "shop" ? "owed_to_me" : "i_owe", title, amount: minor, dueDate: due || null,
       });
-      // In personal mode, also remind this phone before the due date.
-      if (account!.kind === "personal" && due) {
-        await scheduleDueReminder({ id, dueDate: due, currency: account!.currency }, name, minor, locale).catch(() => null);
+      if (acc.kind === "personal" && due) {
+        await scheduleDueReminder({ id, dueDate: due, currency: acc.currency }, name, minor, locale).catch(() => null);
       }
       bump();
       router.replace(`/debt/${id}`);
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
+    } catch (e) { setError((e as Error).message); setBusy(false); }
   }
 
   return (
     <SafeAreaView style={ui.screen}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-          <Text style={ui.h1}>{t(locale, "debt.new")}</Text>
-          <Field label={t(locale, account.kind === "shop" ? "debt.customerName" : "debt.creditorName")} value={name} onChangeText={setName} />
-          <Field label={t(locale, "debt.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-          <Field label={t(locale, "debt.amount")} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
-          <Field label={t(locale, "debt.dueDate")} value={due} onChangeText={setDue} placeholder="2026-12-31" keyboardType="numbers-and-punctuation" />
-          <Field label={t(locale, "debt.note")} value={title} onChangeText={setTitle} />
+        <ScrollView contentContainerStyle={[ui.content, { paddingBottom: 40 }]} keyboardShouldPersistTaps="handled">
+          <View style={ui.row}>
+            <Text style={ui.h1}>{t(locale, "debt.new")}</Text>
+            <Button ghost title={t(locale, "debt.cancel")} onPress={() => router.back()} />
+          </View>
+          <View style={ui.card}>
+            <Field label={t(locale, acc.kind === "shop" ? "debt.customerName" : "debt.creditorName")} value={name} onChangeText={setName} autoFocus
+              hint={match ? `✓ ${match.phone ?? ""}` : undefined} />
+            {suggestions.length > 0 && <Chips options={suggestions.map((c) => ({ value: c.name, label: c.name }))} value={null} onChange={setName} />}
+            {!match && <Field label={t(locale, "debt.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" textContentType="telephoneNumber" />}
+          </View>
+          <View style={ui.card}>
+            <Field big label={t(locale, "debt.amount")} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+            <Chips options={QUICK_AMOUNTS.map((a) => ({ value: String(a / 100), label: formatMoney(a, acc.currency, locale) }))} value={amount} onChange={setAmount} />
+          </View>
+          <View style={ui.card}>
+            <Text style={ui.label}>{t(locale, "debt.dueDate")}</Text>
+            <Chips options={[{ value: "", label: t(locale, "debt.noDue") }, { value: isoIn(7), label: "+7" }, { value: isoIn(14), label: "+14" }, { value: isoIn(30), label: "+30" }]} value={due} onChange={setDue} />
+            <Field label="YYYY-MM-DD" value={due} onChangeText={setDue} placeholder="2027-01-31" keyboardType="numbers-and-punctuation" />
+            <Field label={t(locale, "debt.note")} value={title} onChangeText={setTitle} />
+          </View>
           {error && <Text style={ui.error}>{error}</Text>}
           <Button title={t(locale, "debt.save")} onPress={save} busy={busy} disabled={!name.trim() || !amount} />
-          <Button ghost title={t(locale, "debt.cancel")} onPress={() => router.back()} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
