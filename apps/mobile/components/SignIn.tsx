@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
 import Svg, { Path } from "react-native-svg";
 import {
-  appName, completeLoginFromUrl, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t,
+  PASSWORD_RULES, appName, completeLoginFromUrl, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t,
 } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
@@ -31,6 +31,7 @@ export function SignIn() {
 
   async function submit() {
     setError(null); setInfo(null);
+    if (mode === "signup" && !isPasswordOk(password)) { setError(t(locale, "auth.passwordWeak")); return; }
     if (mode === "signup" && password !== confirm) { setError(t(locale, "auth.passwordMismatch")); return; }
     setBusy(true);
     try {
@@ -57,8 +58,15 @@ export function SignIn() {
     } catch (e) { setError(t(locale, "common.error", { message: (e as Error).message })); }
   }
 
+  // Sign in and Create account are separate forms: switching tabs starts with empty boxes.
+  function switchTab(m: Mode) {
+    if (m === mode) return;
+    setMode(m); setEmail(""); setPassword(""); setConfirm(""); setError(null); setInfo(null);
+  }
+  const checks = passwordChecks(password);
+
   const tab = (m: Mode, label: string) => (
-    <Pressable onPress={() => setMode(m)} accessibilityRole="tab" accessibilityState={{ selected: mode === m }}
+    <Pressable onPress={() => switchTab(m)} accessibilityRole="tab" accessibilityState={{ selected: mode === m }}
       style={{ flex: 1, minHeight: 42, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: mode === m ? c.surface : "transparent" }}>
       <Text style={{ fontWeight: "600", color: mode === m ? c.ink : c.muted }}>{label}</Text>
     </Pressable>
@@ -98,7 +106,14 @@ export function SignIn() {
           <Field label={t(locale, "auth.email")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
           {mode !== "forgot" && (
             <Field label={t(locale, "auth.password")} value={password} onChangeText={setPassword} password autoCapitalize="none"
-              autoComplete={mode === "signup" ? "new-password" : "current-password"} hint={mode === "signup" ? t(locale, "auth.passwordHint") : undefined} />
+              autoComplete={mode === "signup" ? "new-password" : "current-password"} key={`pw-${mode}`} />
+          )}
+          {mode === "signup" && (
+            <View style={{ gap: 4 }} accessibilityLiveRegion="polite">
+              {PASSWORD_RULES.map((r) => (
+                <Text key={r} style={[ui.muted, checks[r] && { color: c.paid }]}>{checks[r] ? "✓" : "○"}  {t(locale, `auth.rule.${r}`)}</Text>
+              ))}
+            </View>
           )}
           {mode === "signup" && (
             <Field label={t(locale, "auth.confirmPassword")} value={confirm} onChangeText={setConfirm} password autoCapitalize="none" autoComplete="new-password" />
@@ -106,7 +121,7 @@ export function SignIn() {
           {error && <Text style={ui.error}>{error}</Text>}
           {info && <Text style={[ui.error, { color: c.paid, backgroundColor: c.paidBg }]}>{info}</Text>}
           <Button title={mode === "signin" ? t(locale, "auth.signIn") : mode === "signup" ? t(locale, "auth.signUp") : t(locale, "auth.sendLink")}
-            onPress={submit} busy={busy} disabled={!email.includes("@") || (mode !== "forgot" && password.length < 6) || (mode === "signup" && confirm.length < 6)} />
+            onPress={submit} busy={busy} disabled={!email.includes("@") || (mode !== "forgot" && password.length < 6) || (mode === "signup" && confirm.length < 8)} />
           <Pressable onPress={() => setMode(mode === "forgot" ? "signin" : "forgot")} style={{ alignSelf: "center", padding: 10 }}>
             <Text style={{ color: c.primary, fontWeight: "600" }}>{mode === "forgot" ? t(locale, "common.back") : t(locale, "auth.forgot")}</Text>
           </Pressable>

@@ -93,6 +93,9 @@ h1, h2, h3 { line-height: 1.2; margin: 0; }
 .pw-wrap button:hover { color: var(--ink); }
 /* Use our own eye button everywhere, not the browser's built-in one. */
 input::-ms-reveal, input::-ms-clear { display: none; }
+.pw-rules { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.pw-rules li.ok { color: var(--paid); }
+.pw-rules span { display: inline-block; width: 1.2em; }
 
 /* ---------- App shell ---------- */
 .app { display: flex; min-height: 100vh; }

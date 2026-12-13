@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  appName, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t, type Locale,
+  PASSWORD_RULES, appName, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t, type Locale,
 } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
 import { GoogleLogo, IconEye, IconEyeOff, Logo } from "../../components/Icons";
@@ -18,6 +18,7 @@ export function AuthForm({ locale }: { locale: Locale }) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPw, setShowPw] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -31,6 +32,15 @@ export function AuthForm({ locale }: { locale: Locale }) {
     return () => data.subscription.unsubscribe();
   }, [router, dashboard]);
 
+  // Sign in and Create account are separate forms: switching tabs starts with empty boxes.
+  function switchTab(m: Mode) {
+    if (m === mode) return;
+    setMode(m);
+    setEmail(""); setPassword(""); setConfirm("");
+    setShowPw(false); setShowConfirm(false);
+    setError(null); setInfo(null);
+  }
+
   if (!supabase) return <p className="error">{t(locale, "setup.missing")}</p>;
   const db = supabase;
 
@@ -38,6 +48,7 @@ export function AuthForm({ locale }: { locale: Locale }) {
     e.preventDefault();
     setError(null);
     setInfo(null);
+    if (mode === "signup" && !isPasswordOk(password)) { setError(t(locale, "auth.passwordWeak")); return; }
     if (mode === "signup" && password !== confirm) { setError(t(locale, "auth.passwordMismatch")); return; }
     setBusy(true);
     try {
@@ -76,8 +87,8 @@ export function AuthForm({ locale }: { locale: Locale }) {
       {mode !== "forgot" && (
         <>
           <div className="tabs" role="tablist">
-            <button role="tab" aria-selected={mode === "signin"} onClick={() => setMode("signin")}>{t(locale, "auth.signIn")}</button>
-            <button role="tab" aria-selected={mode === "signup"} onClick={() => setMode("signup")}>{t(locale, "auth.signUp")}</button>
+            <button role="tab" aria-selected={mode === "signin"} onClick={() => switchTab("signin")}>{t(locale, "auth.signIn")}</button>
+            <button role="tab" aria-selected={mode === "signup"} onClick={() => switchTab("signup")}>{t(locale, "auth.signUp")}</button>
           </div>
           <button type="button" className="btn google-btn btn-block" onClick={google}><GoogleLogo /> {t(locale, "auth.google")}</button>
           <div className="divider">{t(locale, "auth.or")}</div>
@@ -91,19 +102,19 @@ export function AuthForm({ locale }: { locale: Locale }) {
         {mode !== "forgot" && (
           <label className="field">{t(locale, "auth.password")}
             <span className="pw-wrap">
-              <input type={showPw ? "text" : "password"} required minLength={6} dir="ltr"
-                autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
+              <input type={showPw ? "text" : "password"} required minLength={mode === "signup" ? 8 : 6} dir="ltr"
+                aria-describedby={mode === "signup" ? "pw-rules" : undefined} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
               <EyeButton locale={locale} shown={showPw} onToggle={() => setShowPw((v) => !v)} />
             </span>
-            {mode === "signup" && <span className="hint">{t(locale, "auth.passwordHint")}</span>}
+            {mode === "signup" && <PasswordRules id="pw-rules" locale={locale} password={password} />}
           </label>
         )}
         {mode === "signup" && (
           <label className="field">{t(locale, "auth.confirmPassword")}
             <span className="pw-wrap">
-              <input type={showPw ? "text" : "password"} required minLength={6} dir="ltr" autoComplete="new-password"
+              <input type={showConfirm ? "text" : "password"} required minLength={8} dir="ltr" autoComplete="new-password"
                 value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={confirm.length > 0 && confirm !== password} />
-              <EyeButton locale={locale} shown={showPw} onToggle={() => setShowPw((v) => !v)} />
+              <EyeButton locale={locale} shown={showConfirm} onToggle={() => setShowConfirm((v) => !v)} />
             </span>
           </label>
         )}
@@ -129,5 +140,19 @@ export function EyeButton({ locale, shown, onToggle }: { locale: Locale; shown: 
     <button type="button" onClick={onToggle} aria-pressed={shown} aria-label={label} title={label}>
       {shown ? <IconEyeOff size={20} /> : <IconEye size={20} />}
     </button>
+  );
+}
+
+/** Live checklist under a new password: each rule turns green once it is met. */
+export function PasswordRules({ id, locale, password }: { id?: string; locale: Locale; password: string }) {
+  const checks = passwordChecks(password);
+  return (
+    <ul id={id} className="pw-rules" aria-live="polite">
+      {PASSWORD_RULES.map((r) => (
+        <li key={r} className={checks[r] ? "ok" : undefined}>
+          <span aria-hidden="true">{checks[r] ? "✓" : "○"}</span> {t(locale, `auth.rule.${r}`)}
+        </li>
+      ))}
+    </ul>
   );
 }

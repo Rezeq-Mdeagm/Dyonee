@@ -310,3 +310,16 @@ export async function listAllDebts(db: SupabaseClient, accountId: string): Promi
   );
   return rows as unknown as DebtRow[];
 }
+
+// --- Password rule: at least 8 characters, with a letter and a number.
+
+export const PASSWORD_RULES = ["length", "letter", "number"] as const;
+export type PasswordRule = (typeof PASSWORD_RULES)[number];
+
+export function passwordChecks(pw: string): Record<PasswordRule, boolean> {
+  return { length: pw.length >= 8, letter: /\p{L}/u.test(pw), number: /\d/.test(pw) };
+}
+
+export function isPasswordOk(pw: string): boolean {
+  return Object.values(passwordChecks(pw)).every(Boolean);
+}
