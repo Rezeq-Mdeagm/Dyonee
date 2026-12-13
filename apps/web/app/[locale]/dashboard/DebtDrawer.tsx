@@ -98,7 +98,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
         <div className="card hero" style={{ marginBottom: 12 }}>
           <div className="kpi-label">{t(locale, "debt.balance")}{debt.title ? ` · ${debt.title}` : ""}</div>
           <div className="kpi-value num">{debt.status === "paid" ? t(locale, "debt.paidInFull") : money(debt.balance)}</div>
-          <div className="progress" style={{ background: "rgba(255,255,255,.15)" }} role="img" aria-label={`${pct}%`}><div style={{ width: `${pct}%`, background: "#5eead4" }} /></div>
+          <div className="progress" style={{ background: "rgba(255,255,255,.15)" }} role="img" aria-label={`${pct}%`}><div style={{ width: `${pct}%`, background: "var(--hero-accent)" }} /></div>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--hero-muted)" }}>
             <span>{t(locale, "ins.paid")} {money(paid)} / {money(charged)}</span>
             <span className={`chip ${st}`}>{label}</span>

@@ -41,3 +41,8 @@ export function t(locale: Locale, key: MessageKey, vars?: Record<string, string 
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? `{${name}}`));
 }
+
+/** "1 debt" / "3 debts", so a single debt never reads as "1 debts". */
+export function debtCount(locale: Locale, count: number): string {
+  return count === 1 ? t(locale, "list.countOne") : t(locale, "list.count", { count });
+}

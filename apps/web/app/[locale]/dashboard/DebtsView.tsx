@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { debtsToCsv, filterDebts, formatMoney, t, type DebtFilter, type DebtSort } from "@dyonee/core";
+import { debtCount, debtsToCsv, filterDebts, formatMoney, t, type DebtFilter, type DebtSort } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { DebtItem } from "./DebtItem";
 import { IconDownload, IconSearch } from "../../components/Icons";
@@ -44,7 +44,7 @@ export function DebtsView({ locale, account, debts, openDebt }: AppCtx) {
           <button key={f} className="chip-btn" aria-pressed={filter === f} onClick={() => setFilter(f)}>{t(locale, `filter.${f}`)}</button>
         ))}
       </div>
-      <p className="muted" aria-live="polite">{t(locale, "list.count", { count: rows.length })} · {formatMoney(total, account.currency, locale)}</p>
+      <p className="muted" aria-live="polite">{debtCount(locale, rows.length)} · {formatMoney(total, account.currency, locale)}</p>
       {rows.length === 0 ? (
         <div className="card empty"><p className="muted">{debts.length ? t(locale, "list.noResults") : t(locale, "debt.empty")}</p></div>
       ) : (

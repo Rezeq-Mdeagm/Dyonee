@@ -14,7 +14,7 @@ export function generateStaticParams() {
 }
 
 export const viewport: Viewport = {
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f4f5fa" }, { media: "(prefers-color-scheme: dark)", color: "#0c0d1a" }],
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f6f4ee" }, { media: "(prefers-color-scheme: dark)", color: "#0e1311" }],
   width: "device-width",
   initialScale: 1,
 };

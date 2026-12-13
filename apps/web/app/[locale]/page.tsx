@@ -50,9 +50,9 @@ export default async function Landing({ params }: { params: Promise<{ locale: st
         </section>
 
         <section className="features">
-          {features.map((f) => (
-            <div className="card feature" key={f.title}>
-              <div className="ficon">{f.icon}</div>
+          {features.map((f, i) => (
+            <div className="feature" key={f.title}>
+              <div className="ficon">{f.icon}<span className="step">0{i + 1}</span></div>
               <h3>{t(locale, f.title)}</h3>
               <p className="muted" style={{ margin: 0 }}>{t(locale, f.body)}</p>
             </div>

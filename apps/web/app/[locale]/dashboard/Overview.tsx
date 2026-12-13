@@ -1,6 +1,6 @@
 "use client";
 
-import { debtState, formatMoney, monthlySeries, summarize, t } from "@dyonee/core";
+import { debtCount, debtState, formatMoney, monthlySeries, summarize, t } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { DebtItem } from "./DebtItem";
 import { IconPlus } from "../../components/Icons";
@@ -33,12 +33,12 @@ export function Overview({ locale, account, debts, txs, openDebt, openAdd, go }:
         <div className="card hero">
           <div className="kpi-label">{t(locale, shop ? "home.customersOweYou" : "home.youOwe")}</div>
           <div className="kpi-value num">{money(sum.total)}</div>
-          <div className="muted">{t(locale, "list.count", { count: sum.open })}</div>
+          <div className="muted">{debtCount(locale, sum.open)}</div>
         </div>
         <button className="card" style={{ border: 0, textAlign: "start", cursor: "pointer" }} onClick={() => go("debts")}>
           <div className="kpi-label">{t(locale, "home.overdue")}</div>
           <div className="kpi-value num" style={{ color: "var(--overdue)" }}>{money(sum.overdue)}</div>
-          <div className="muted">{t(locale, "list.count", { count: sum.overdueCount })}</div>
+          <div className="muted">{debtCount(locale, sum.overdueCount)}</div>
         </button>
         <div className="card">
           <div className="kpi-label">{t(locale, shop ? "dash.collectedThisMonth" : "ins.paid")}</div>

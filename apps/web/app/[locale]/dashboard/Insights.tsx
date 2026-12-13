@@ -5,6 +5,8 @@ import type { AppCtx } from "./DashboardApp";
 
 const AGE_KEYS = ["current", "d1to30", "d31to60", "d60plus"] as const;
 const AGE_COLORS: Record<(typeof AGE_KEYS)[number], string> = { current: "var(--primary)", d1to30: "var(--bar-2)", d31to60: "var(--amber)", d60plus: "var(--overdue)" };
+const ADDED = "var(--chart-added)";
+const COLLECTED = "var(--chart-collected)";
 
 export function Insights({ locale, account, debts, txs }: AppCtx) {
   const money = (v: number) => formatMoney(v, account.currency, locale);
@@ -17,6 +19,9 @@ export function Insights({ locale, account, debts, txs }: AppCtx) {
   const month = (m: string) => new Intl.DateTimeFormat(locale, { month: "short" }).format(new Date(m + "-15"));
   const ageTotal = AGE_KEYS.reduce((s, k) => s + ages[k], 0);
   const H = 170;
+  // With under two months of activity the chart is mostly empty, so say why instead of looking broken.
+  const activeMonths = series.filter((p) => p.added > 0 || p.collected > 0).length;
+  const bar = (v: number) => (v > 0 ? Math.max(4, (v / max) * (H - 8)) : 0);
   const dot = (c: string) => <span aria-hidden="true" style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: c, marginInlineEnd: 6 }} />;
 
   return (
@@ -29,14 +34,15 @@ export function Insights({ locale, account, debts, txs }: AppCtx) {
       <div className="grid-2">
         <section className="card">
           <h2 style={{ fontSize: 18 }}>{t(locale, "ins.monthly")}</h2>
-          <p className="muted">{dot("var(--primary)")}{t(locale, "ins.added")} &nbsp; {dot("var(--bar-2)")}{t(locale, "ins.collected")}</p>
+          <p className="muted">{dot(ADDED)}{t(locale, "ins.added")} &nbsp; {dot(COLLECTED)}{t(locale, "ins.collected")}</p>
+          {activeMonths < 2 && <p className="muted" style={{ marginTop: -6 }}>{t(locale, "ins.monthlyFew")}</p>}
           {/* Flexbox bars, so the chart mirrors itself in right-to-left languages. */}
           <div role="img" aria-label={series.map((p) => `${month(p.month)}: ${money(p.added)} / ${money(p.collected)}`).join("; ")}
             style={{ display: "flex", alignItems: "flex-end", gap: 10, height: H, borderBottom: "1px solid var(--line-strong)" }}>
             {series.map((p) => (
               <div key={p.month} style={{ flex: 1, display: "flex", justifyContent: "center", alignItems: "flex-end", gap: 4, height: "100%" }}>
-                <div title={money(p.added)} style={{ width: "34%", maxWidth: 22, height: Math.max(3, (p.added / max) * (H - 8)), background: "var(--primary)", borderRadius: "5px 5px 0 0" }} />
-                <div title={money(p.collected)} style={{ width: "34%", maxWidth: 22, height: Math.max(3, (p.collected / max) * (H - 8)), background: "var(--bar-2)", borderRadius: "5px 5px 0 0" }} />
+                <div title={money(p.added)} style={{ width: "34%", maxWidth: 22, height: bar(p.added), background: ADDED, borderRadius: "5px 5px 0 0" }} />
+                <div title={money(p.collected)} style={{ width: "34%", maxWidth: 22, height: bar(p.collected), background: COLLECTED, borderRadius: "5px 5px 0 0" }} />
               </div>
             ))}
           </div>
@@ -70,7 +76,8 @@ export function Insights({ locale, account, debts, txs }: AppCtx) {
                   </div>
                 );
               })}
-              <p className="muted">{t(locale, "ins.topShare", { pct: top.sharePct })}</p>
+              {/* With five or fewer people the share is always 100%, which says nothing. */}
+              {top.top.length >= 5 && top.sharePct < 100 && <p className="muted">{t(locale, "ins.topShare", { pct: top.sharePct })}</p>}
             </>
           )}
         </section>

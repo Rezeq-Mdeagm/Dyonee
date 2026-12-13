@@ -32,5 +32,5 @@ export function GoogleLogo({ size = 20 }: P) {
 /** The Dyonee mark: a bucket of coins with a hand lifting one out (same art as the app icon). */
 export function Logo({ size = 36 }: P) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/logo.png" width={size} height={size} alt="" style={{ borderRadius: size * 0.22 }} />;
+  return <img src="/logo.svg" width={size} height={size} alt="" style={{ borderRadius: size * 0.22 }} />;
 }
