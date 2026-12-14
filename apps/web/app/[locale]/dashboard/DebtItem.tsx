@@ -26,7 +26,7 @@ export function DebtItem({ d, locale, onOpen, onQuick }: { d: DebtRow; locale: L
       <span className="avatar" style={st === "overdue" ? { background: "var(--overdue-bg)", color: "var(--overdue)" } : undefined}>{name.slice(0, 1).toUpperCase()}</span>
       <span className="row-main">
         <span className="row-name" style={{ display: "block" }}>{name}</span>
-        <span className="muted" style={{ fontSize: 13 }}>{d.title ? `${d.title} · ` : ""}<span className={`chip ${st}`}>{label}</span>{remind != null && <span title={remind === 0 ? t(locale, "debt.remindToday") : t(locale, "debt.remindSoon", { days: remind })} style={{ color: "var(--soon)", marginInlineStart: 6, verticalAlign: "middle" }}><IconBell size={14} /></span>}</span>
+        <span className="muted" style={{ fontSize: 13 }}><span className={`chip ${st}`}>{label}</span>{remind != null && <span title={remind === 0 ? t(locale, "debt.remindToday") : t(locale, "debt.remindSoon", { days: remind })} style={{ color: "var(--soon)", marginInlineStart: 6, verticalAlign: "middle" }}><IconBell size={14} /></span>}{d.title ? ` · ${d.title}` : ""}</span>
       </span>
       <span className="row-amount num">{formatMoney(d.balance, d.currency, locale)}</span>
     </button>

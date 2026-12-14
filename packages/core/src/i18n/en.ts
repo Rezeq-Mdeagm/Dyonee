@@ -85,7 +85,7 @@ export const en = {
   "ins.top": "Who owes the most",
   "ins.topShare": "The top 5 hold {pct}% of all open debt.",
   "ins.overdueTip": "{count} debts are overdue, {amount} in total. A reminder now gives the best chance of getting paid.",
-  "ins.allGood": "Nothing is overdue. Nice work!",
+  "ins.allGood": "Nothing is overdue.",
   "ins.glance": "This month so far",
   "ins.glanceShop": "You collected {collected} and added {added} in new debt.",
   "ins.glanceMe": "You paid back {collected} and added {added} in new debt.",

@@ -87,7 +87,7 @@ export const he: Messages = {
   "ins.top": "מי חייב הכי הרבה",
   "ins.topShare": "5 הגדולים מחזיקים {pct}% מכל החובות הפתוחים.",
   "ins.overdueTip": "{count} חובות באיחור, בסך {amount}. תזכורת עכשיו מגדילה את הסיכוי לקבל תשלום.",
-  "ins.allGood": "אין חובות באיחור. כל הכבוד!",
+  "ins.allGood": "אין חובות באיחור.",
   "ins.glance": "החודש עד עכשיו",
   "ins.glanceShop": "גבית {collected} והוספת {added} בחובות חדשים.",
   "ins.glanceMe": "החזרת {collected} והוספת {added} בחובות חדשים.",

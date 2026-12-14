@@ -87,7 +87,7 @@ export const ru: Messages = {
   "ins.top": "Кто должен больше всех",
   "ins.topShare": "На топ-5 приходится {pct}% всех открытых долгов.",
   "ins.overdueTip": "Просрочено долгов: {count}, на сумму {amount}. Напоминание сейчас повышает шанс оплаты.",
-  "ins.allGood": "Просроченных долгов нет. Отлично!",
+  "ins.allGood": "Просроченных долгов нет.",
   "ins.glance": "Этот месяц на сегодня",
   "ins.glanceShop": "Вы получили {collected} и добавили {added} новых долгов.",
   "ins.glanceMe": "Вы вернули {collected} и добавили {added} новых долгов.",

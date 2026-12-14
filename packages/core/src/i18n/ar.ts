@@ -87,7 +87,7 @@ export const ar: Messages = {
   "ins.top": "من عليه أكثر",
   "ins.topShare": "أكبر 5 يشكّلون {pct}% من كل الديون المفتوحة.",
   "ins.overdueTip": "{count} ديون متأخرة بمجموع {amount}. التذكير الآن يزيد فرصة السداد.",
-  "ins.allGood": "لا توجد ديون متأخرة. عمل رائع!",
+  "ins.allGood": "لا توجد ديون متأخرة.",
   "ins.glance": "هذا الشهر حتى الآن",
   "ins.glanceShop": "حصّلت {collected} وأضفت {added} ديوناً جديدة.",
   "ins.glanceMe": "سدّدت {collected} وأضفت {added} ديوناً جديدة.",
