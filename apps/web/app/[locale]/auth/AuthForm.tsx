@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  PASSWORD_RULES, appName, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t, type Locale,
+  PASSWORD_RULES, appName, isAdmin, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t, type Locale,
 } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
 import { GoogleLogo, IconEye, IconEyeOff, Logo } from "../../components/Icons";
@@ -27,10 +27,13 @@ export function AuthForm({ locale }: { locale: Locale }) {
   // Already signed in (or just came back from Google)? Go straight to the app.
   useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => { if (data.session) router.replace(dashboard); });
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => { if (s) router.replace(dashboard); });
+    const db = supabase;
+    // Everyone uses this one sign-in page; the owner's account lands on the admin page.
+    const go = async () => router.replace((await isAdmin(db)) ? `/${locale}/admin` : dashboard);
+    db.auth.getSession().then(({ data }) => { if (data.session) go(); });
+    const { data } = db.auth.onAuthStateChange((_e, s) => { if (s) go(); });
     return () => data.subscription.unsubscribe();
-  }, [router, dashboard]);
+  }, [router, dashboard, locale]);
 
   // Sign in and Create account are separate forms: switching tabs starts with empty boxes.
   function switchTab(m: Mode) {

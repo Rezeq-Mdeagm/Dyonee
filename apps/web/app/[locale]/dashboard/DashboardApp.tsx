@@ -47,7 +47,6 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [creatingAccount, setCreatingAccount] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [admin, setAdmin] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
@@ -68,7 +67,8 @@ export function DashboardApp({ locale }: { locale: Locale }) {
     } catch (e) { setError((e as Error).message); }
   }, []);
   useEffect(() => { if (session) loadAccounts(); }, [session, loadAccounts]);
-  useEffect(() => { if (session && supabase) isAdmin(supabase).then(setAdmin); }, [session]);
+  // The owner's account goes to the admin page instead.
+  useEffect(() => { if (session && supabase) isAdmin(supabase).then((yes) => { if (yes) router.replace(`/${locale}/admin`); }); }, [session, router, locale]);
 
   const account = accounts?.find((a) => a.id === accountId) ?? null;
 
@@ -124,7 +124,6 @@ export function DashboardApp({ locale }: { locale: Locale }) {
         <div style={{ marginTop: "auto" }} className="section">
           <b>{account.name}</b>
           <div className="muted">{t(locale, account.kind === "shop" ? "mode.shop" : "mode.personal")}</div>
-          {admin && <a className="btn btn-sm btn-soft btn-block" style={{ marginTop: 12 }} href={`/${locale}/admin`}>{t(locale, "admin.open")}</a>}
           <button className="btn btn-sm btn-ghost btn-block" style={{ marginTop: 12 }} onClick={() => setSigningOut(true)}><IconLogout size={18} /> {t(locale, "auth.signOut")}</button>
         </div>
       </aside>
@@ -153,7 +152,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
             {view === "debts" && <DebtsView {...ctx} />}
             {view === "insights" && <Insights {...ctx} />}
             {view === "settings" && <SettingsView {...ctx} db={supabase} email={session.user.email ?? ""} accounts={accounts}
-              onAccountsChanged={loadAccounts} onAddAccount={() => setCreatingAccount(true)} onSignOut={() => setSigningOut(true)} admin={admin} />}
+              onAccountsChanged={loadAccounts} onAddAccount={() => setCreatingAccount(true)} onSignOut={() => setSigningOut(true)} />}
           </>
         )}
       </main>

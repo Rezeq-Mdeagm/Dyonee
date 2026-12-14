@@ -1,21 +1,23 @@
 -- Admin page: only users listed in "admins" can call these functions. Everything is checked
 -- inside the database, so no secret key is needed in the website or the app.
 
+-- Admins are listed by email. The account only counts as admin once that email is confirmed.
 create table if not exists admins (
-  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text primary key check (email = lower(email)),
   created_at timestamptz not null default now()
 );
 alter table admins enable row level security;
 -- No policies: nobody can read or change this table through the API.
 
 -- The owner of Dyonee.
-insert into admins (user_id)
-select id from auth.users where email = 'r.123.rezeq@gmail.com'
-on conflict do nothing;
+insert into admins (email) values ('dyonee.app@gmail.com') on conflict do nothing;
 
 create or replace function is_admin() returns boolean
-language sql stable security definer set search_path = public as $$
-  select exists (select 1 from admins where user_id = auth.uid());
+language sql stable security definer set search_path = public, auth as $$
+  select exists (
+    select 1 from auth.users u join admins a on a.email = lower(u.email)
+    where u.id = auth.uid() and u.email_confirmed_at is not null
+  );
 $$;
 
 -- Every user with how much they use the app.
@@ -30,7 +32,7 @@ begin
   if not is_admin() then raise exception 'not_admin'; end if;
   return query
   select u.id, u.email::text, coalesce(u.raw_app_meta_data->>'provider', 'email'), u.created_at, u.last_sign_in_at,
-    u.email_confirmed_at is not null, coalesce(u.banned_until > now(), false), exists (select 1 from admins a where a.user_id = u.id),
+    u.email_confirmed_at is not null, coalesce(u.banned_until > now(), false), exists (select 1 from admins a where a.email = lower(u.email)),
     (select count(*)::int from account_members m where m.user_id = u.id),
     (select count(*)::int from contacts c join account_members m on m.account_id = c.account_id where m.user_id = u.id),
     (select count(*)::int from debts d join account_members m on m.account_id = d.account_id where m.user_id = u.id),

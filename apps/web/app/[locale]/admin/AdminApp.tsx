@@ -6,7 +6,8 @@ import {
   adminDeleteUser, adminListUsers, adminSetSuspended, appName, isAdmin, t, type AdminUserRow, type Locale,
 } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
-import { IconSearch, Logo } from "../../components/Icons";
+import { IconLogout, IconSearch, Logo } from "../../components/Icons";
+import { SignOutDialog } from "../dashboard/SignOutDialog";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { formatDate } from "../dashboard/DebtItem";
 
@@ -18,7 +19,9 @@ type Pending = { kind: "suspend" | "unsuspend" | "delete"; user: AdminUserRow } 
  */
 export function AdminApp({ locale }: { locale: Locale }) {
   const router = useRouter();
-  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const [allowed, setAllowed] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [email, setEmail] = useState("");
   const [users, setUsers] = useState<AdminUserRow[] | null>(null);
   const [q, setQ] = useState("");
   const [pending, setPending] = useState<Pending>(null);
@@ -37,10 +40,15 @@ export function AdminApp({ locale }: { locale: Locale }) {
     const db = supabase;
     db.auth.getSession().then(async ({ data }) => {
       if (!data.session) { router.replace(`/${locale}/auth`); return; }
+      setEmail(data.session.user.email ?? "");
       const ok = await isAdmin(db);
-      setAllowed(ok);
-      if (ok) load();
+      // Anyone else is sent to their own dashboard, without any hint that this page exists.
+      if (!ok) { router.replace(`/${locale}/dashboard`); return; }
+      setAllowed(true);
+      load();
     });
+    const { data } = db.auth.onAuthStateChange((_e, s) => { if (!s) router.replace(`/${locale}/auth`); });
+    return () => data.subscription.unsubscribe();
   }, [router, locale, load]);
 
   const shown = useMemo(() => (users ?? []).filter((u) => u.email.toLowerCase().includes(q.trim().toLowerCase())), [users, q]);
@@ -63,17 +71,7 @@ export function AdminApp({ locale }: { locale: Locale }) {
   }
 
   if (!supabase) return <div className="shell"><p className="error">{t(locale, "setup.missing")}</p></div>;
-  if (allowed === null) return <div className="shell"><p className="muted">{t(locale, "common.loading")}</p></div>;
-  if (!allowed) {
-    return (
-      <div className="shell auth-wrap">
-        <div className="card auth-card">
-          <p>{t(locale, "admin.notAllowed")}</p>
-          <a className="btn btn-primary" href={`/${locale}/dashboard`}>{t(locale, "common.back")}</a>
-        </div>
-      </div>
-    );
-  }
+  if (!allowed) return <div className="shell"><p className="muted">{t(locale, "common.loading")}</p></div>;
 
   const date = (iso: string | null) => (iso ? `${formatDate(locale, iso)} ${iso.slice(0, 4)}` : t(locale, "admin.never"));
 
@@ -81,12 +79,12 @@ export function AdminApp({ locale }: { locale: Locale }) {
     <div className="shell" style={{ paddingBlock: 24 }}>
       <div className="page-head">
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <a href={`/${locale}/dashboard`} className="logo" aria-label={appName(locale)}><Logo /></a>
+          <span className="logo" aria-label={appName(locale)}><Logo /></span>
           <h1>{t(locale, "admin.title")}</h1>
         </div>
         <div className="topbar-actions">
           <ThemeToggle locale={locale} />
-          <a className="btn btn-ghost" href={`/${locale}/dashboard`}>{t(locale, "common.back")}</a>
+          <button className="btn btn-ghost" onClick={() => setSigningOut(true)}><IconLogout size={18} /> {t(locale, "auth.signOut")}</button>
         </div>
       </div>
 
@@ -149,6 +147,7 @@ export function AdminApp({ locale }: { locale: Locale }) {
         )}
       </section>
 
+      {signingOut && <SignOutDialog db={supabase} locale={locale} email={email} onClose={() => setSigningOut(false)} />}
       {pending && (
         <div className="overlay center" onClick={(e) => { if (e.target === e.currentTarget) setPending(null); }}>
           <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="admin-q">
