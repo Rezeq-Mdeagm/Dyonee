@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { debtsToCsv, filterDebts, formatMoney, t, type DebtFilter, type DebtSort } from "@dyonee/core";
+import { debtsToCsv, filterDebts, formatTotals, sumByCurrency, t, type DebtFilter, type DebtSort } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { DebtItem } from "./DebtItem";
 import { IconDownload, IconSearch } from "../../components/Icons";
@@ -14,7 +14,6 @@ export function DebtsView({ locale, account, debts, openDebt, openQuick }: AppCt
   const [filter, setFilter] = useState<DebtFilter>("open");
   const [sort, setSort] = useState<DebtSort>("due");
   const rows = useMemo(() => filterDebts(debts, query, filter, sort), [debts, query, filter, sort]);
-  const total = rows.reduce((s, d) => s + (d.status === "open" ? d.balance : 0), 0);
 
   function exportCsv() {
     const csv = debtsToCsv(rows, [t(locale, "col.name"), t(locale, "debt.phone"), t(locale, "debt.note"), t(locale, "col.balance"), t(locale, "col.due"), t(locale, "col.status")]);
@@ -44,7 +43,7 @@ export function DebtsView({ locale, account, debts, openDebt, openQuick }: AppCt
           <button key={f} className="chip-btn" aria-pressed={filter === f} onClick={() => setFilter(f)}>{t(locale, `filter.${f}`)}</button>
         ))}
       </div>
-      <p className="muted" aria-live="polite">{t(locale, "list.count", { count: rows.length })} · {formatMoney(total, account.currency, locale)}</p>
+      <p className="muted" aria-live="polite">{t(locale, "list.count", { count: rows.length })} · {formatTotals(sumByCurrency(rows.filter((d) => d.status === "open"), (d) => d.balance), locale)}</p>
       {rows.length === 0 ? (
         <div className="card empty"><p className="muted">{debts.length ? t(locale, "list.noResults") : t(locale, "debt.empty")}</p></div>
       ) : (

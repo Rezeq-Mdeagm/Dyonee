@@ -1,20 +1,29 @@
 "use client";
 
-import { debtState, formatMoney, monthlySeries, summarize, t } from "@dyonee/core";
+import { useEffect, useState } from "react";
+import { DUE_SOON_OPTIONS, currenciesIn, daysOverdue, dueWithin, monthlySeries, summarize, sumByCurrency, t } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
+import { Totals } from "./Totals";
 import { DebtItem } from "./DebtItem";
 import { IconPlus } from "../../components/Icons";
 
 export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQuick, go }: AppCtx) {
-  const money = (v: number) => formatMoney(v, account.currency, locale);
   const sum = summarize(debts);
   const shop = account.kind === "shop";
-  const thisMonth = monthlySeries(txs, 1)[0]!;
   const open = debts.filter((d) => d.status === "open");
-  const attention = open
-    .filter((d) => ["overdue", "soon"].includes(debtState(d)))
-    .sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? ""))
-    .slice(0, 5);
+  const late = open.filter((d) => daysOverdue({ dueDate: d.due_date, status: "open" }) > 0);
+  // Money in different currencies is never added together: one line per currency.
+  const owed = sumByCurrency(open, (d) => d.balance);
+  const overdue = sumByCurrency(late, (d) => d.balance);
+  const month = currenciesIn([...debts, ...txs]).map((c) => ({ currency: c, ...monthlySeries(txs.filter((x) => x.currency === c), 1)[0]! }));
+  const collected = month.map((m) => ({ currency: m.currency, amount: m.collected }));
+  const added = month.map((m) => ({ currency: m.currency, amount: m.added }));
+
+  // How far ahead "Due soon" looks, remembered on this device.
+  const [days, setDays] = useState<number>(3);
+  useEffect(() => { const v = Number(localStorage.getItem("dyonee-due-days")); if (DUE_SOON_OPTIONS.includes(v as 3)) setDays(v); }, []);
+  const pickDays = (v: number) => { setDays(v); localStorage.setItem("dyonee-due-days", String(v)); };
+  const due = dueWithin(open, days);
 
   if (debts.length === 0) {
     return (
@@ -32,29 +41,35 @@ export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQ
       <div className="kpis">
         <div className="card hero">
           <div className="kpi-label">{t(locale, shop ? "home.customersOweYou" : "home.youOwe")}</div>
-          <div className="kpi-value num">{money(sum.total)}</div>
+          <Totals className="kpi-value" parts={owed} locale={locale} />
           <div className="muted">{t(locale, "list.count", { count: sum.open })}</div>
         </div>
         <button className="card" style={{ border: 0, textAlign: "start", cursor: "pointer" }} onClick={() => go("debts")}>
           <div className="kpi-label">{t(locale, "home.overdue")}</div>
-          <div className="kpi-value num" style={{ color: "var(--overdue)" }}>{money(sum.overdue)}</div>
+          <Totals className="kpi-value" style={{ color: "var(--overdue)" }} parts={overdue} locale={locale} />
           <div className="muted">{t(locale, "list.count", { count: sum.overdueCount })}</div>
         </button>
         <div className="card">
           <div className="kpi-label">{t(locale, shop ? "dash.collectedThisMonth" : "ins.paid")}</div>
-          <div className="kpi-value num" style={{ color: "var(--paid)" }}>{money(thisMonth.collected)}</div>
-          <div className="muted">{t(locale, "ins.added")}: {money(thisMonth.added)}</div>
+          <Totals className="kpi-value" style={{ color: "var(--paid)" }} parts={collected} locale={locale} />
+          <div className="muted" style={{ display: "flex", gap: 6 }}>{t(locale, "ins.added")}: <Totals parts={added} locale={locale} /></div>
         </div>
       </div>
 
       <div className="grid-2">
         <section className="card">
-          <div className="page-head" style={{ marginBottom: 12 }}>
+          <div className="page-head" style={{ marginBottom: 8 }}>
             <h2 style={{ fontSize: 18 }}>{t(locale, "home.dueSoon")}</h2>
             <button className="btn btn-sm btn-soft" onClick={() => go("debts")}>{t(locale, "home.seeAll")}</button>
           </div>
-          {attention.length === 0 ? <p className="muted">{t(locale, "ins.allGood")}</p> : (
-            <div className="list">{attention.map((d) => <DebtItem key={d.id} d={d} locale={locale} onOpen={() => openDebt(d.id)} onQuick={(k) => openQuick(d.id, k)} />)}</div>
+          <div className="chips" role="group" aria-label={t(locale, "home.dueSoon")} style={{ marginBottom: 6 }}>
+            {DUE_SOON_OPTIONS.map((n) => (
+              <button key={n} type="button" className="chip-btn" aria-pressed={days === n} onClick={() => pickDays(n)}>{t(locale, "home.days", { count: n })}</button>
+            ))}
+          </div>
+          <p className="muted" style={{ marginTop: 0 }}>{t(locale, "home.dueSoonHelp", { count: days })}</p>
+          {due.length === 0 ? <p className="muted">{t(locale, "ins.allGood")}</p> : (
+            <div className="list">{due.slice(0, 8).map((d) => <DebtItem key={d.id} d={d} locale={locale} onOpen={() => openDebt(d.id)} onQuick={(k) => openQuick(d.id, k)} />)}</div>
           )}
         </section>
         <section className="card">

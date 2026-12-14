@@ -1,7 +1,9 @@
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ageBuckets, formatMoney, insightSummary, t, topContacts, type InsightDebt } from "@dyonee/core";
+import { useState } from "react";
+import { ageBuckets, currenciesIn, formatMoney, insightSummary, t, topContacts, type CurrencyCode, type InsightDebt } from "@dyonee/core";
+import { Chips } from "../components/Chips";
 import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
 import { Gate } from "../components/Gate";
@@ -13,9 +15,15 @@ export default function InsightsScreen() {
 
 function Insights() {
   const { account, locale, ui, c } = useApp();
-  const { debts, txs } = useAccountData(true);
-  if (!debts) return <SafeAreaView style={[ui.screen, { justifyContent: "center" }]}><ActivityIndicator color={c.primary} /></SafeAreaView>;
-  const money = (v: number) => formatMoney(v, account!.currency, locale);
+  const { debts: allDebts, txs: allTxs } = useAccountData(true);
+  const [picked, setPicked] = useState<CurrencyCode | null>(null);
+  if (!allDebts) return <SafeAreaView style={[ui.screen, { justifyContent: "center" }]}><ActivityIndicator color={c.primary} /></SafeAreaView>;
+  // Different currencies are never added together: pick which one to look at.
+  const used = currenciesIn([...allDebts, ...allTxs]);
+  const cur = picked && used.includes(picked) ? picked : used[0]!;
+  const debts = allDebts.filter((d) => d.currency === cur);
+  const txs = allTxs.filter((x) => x.currency === cur);
+  const money = (v: number) => formatMoney(v, cur, locale);
   const open = debts.filter((d) => d.status === "open");
   const s = insightSummary(debts, txs);
   const series = s.series;
@@ -56,6 +64,12 @@ function Insights() {
     <SafeAreaView style={ui.screen} edges={["top"]}>
       <ScrollView contentContainerStyle={ui.content}>
         <Text style={ui.h1}>{t(locale, "nav.insights")}</Text>
+        {used.length > 1 && (
+          <View style={{ gap: 6 }}>
+            <Text style={ui.muted}>{t(locale, "ins.currency")}</Text>
+            <Chips options={used.map((u) => ({ value: u, label: u }))} value={cur} onChange={setPicked} />
+          </View>
+        )}
         <View style={ui.card}>
           <Text style={ui.muted}>{t(locale, "ins.glance")}</Text>
           <Text style={[ui.h1, { marginBottom: 0 }]}>{money(s.thisMonth.collected)}</Text>

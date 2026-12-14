@@ -28,3 +28,22 @@ test("i18n has every key in every language and marks RTL", () => {
   assert.equal(t("ar", "home.dueSoon"), "مستحقة قريباً");
   assert.equal(t("ru", "home.overdueDays", { count: 6 }), "Просрочено на 6 дн.");
 });
+
+import { formatTotals, sumByCurrency, currenciesIn } from "./money.ts";
+import { dueWithin } from "./lists.ts";
+
+test("totals stay per currency and are never converted", () => {
+  const rows = [{ currency: "USD" as const, b: 500 }, { currency: "ILS" as const, b: 1000 }, { currency: "USD" as const, b: 250 }];
+  assert.deepEqual(sumByCurrency(rows, (r) => r.b), [{ currency: "ILS", amount: 1000 }, { currency: "USD", amount: 750 }]);
+  assert.equal(formatTotals(sumByCurrency(rows, (r) => r.b), "en"), "₪10 · $7.50");
+  assert.equal(formatTotals([], "en"), "₪0");
+  assert.deepEqual(currenciesIn([]), ["ILS"]);
+});
+
+test("dueWithin keeps late debts and those due inside the window", () => {
+  const today = new Date(2026, 11, 14, 12);
+  const mk = (id: string, due: string | null, balance = 100, status = "open") => ({ id, due_date: due, balance, status });
+  const rows = [mk("late", "2026-12-01"), mk("in3", "2026-12-17"), mk("in10", "2026-12-24"), mk("none", null), mk("paid", "2026-12-15", 0, "paid")];
+  assert.deepEqual(dueWithin(rows, 3, today).map((d) => d.id), ["late", "in3"]);
+  assert.deepEqual(dueWithin(rows, 14, today).map((d) => d.id), ["late", "in3", "in10"]);
+});

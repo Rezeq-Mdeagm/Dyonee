@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, Share, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { filterDebts, formatMoney, t, type DebtFilter, type DebtSort } from "@dyonee/core";
+import { filterDebts, formatMoney, formatTotals, sumByCurrency, t, type DebtFilter, type DebtSort } from "@dyonee/core";
 import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
 import { Gate } from "../components/Gate";
@@ -24,12 +24,12 @@ function DebtsList() {
   const [filter, setFilter] = useState<DebtFilter>("open");
   const [sort, setSort] = useState<DebtSort>("due");
   const rows = useMemo(() => filterDebts(debts ?? [], query, filter, sort), [debts, query, filter, sort]);
-  const total = rows.reduce((s, d) => s + (d.status === "open" ? d.balance : 0), 0);
-  const money = (v: number) => formatMoney(v, account!.currency, locale);
+  // One total per currency; different currencies are never added together.
+  const total = formatTotals(sumByCurrency(rows.filter((d) => d.status === "open"), (d) => d.balance), locale);
 
   async function shareList() {
-    const text = rows.map((d) => `${d.contact?.name ?? ""}: ${money(d.balance)}${d.due_date ? ` (${d.due_date})` : ""}`).join("\n");
-    await Share.share({ message: `${account!.name}\n${text}\n= ${money(total)}` });
+    const text = rows.map((d) => `${d.contact?.name ?? ""}: ${formatMoney(d.balance, d.currency, locale)}${d.due_date ? ` (${d.due_date})` : ""}`).join("\n");
+    await Share.share({ message: `${account!.name}\n${text}\n= ${total}` });
   }
 
   return (
@@ -46,7 +46,7 @@ function DebtsList() {
         </View>
         <Chips scroll options={FILTERS.map((f) => ({ value: f, label: t(locale, `filter.${f}`) }))} value={filter} onChange={setFilter} />
         <Chips scroll options={SORTS.map((s) => ({ value: s, label: `↕ ${t(locale, `sort.${s}`)}` }))} value={sort} onChange={setSort} />
-        <Text style={ui.muted}>{t(locale, "list.count", { count: rows.length })} · {money(total)}</Text>
+        <Text style={ui.muted}>{t(locale, "list.count", { count: rows.length })} · {total}</Text>
       </View>
       {!debts ? <ActivityIndicator color={c.primary} /> : (
         <FlatList data={rows} keyExtractor={(d) => d.id} renderItem={({ item }) => <DebtItem d={item} />}

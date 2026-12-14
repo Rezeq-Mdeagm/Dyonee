@@ -1,4 +1,4 @@
-import type { CurrencyCode, Debt, Locale, Minor, Transaction } from "./types.ts";
+import { CURRENCIES, DEFAULT_CURRENCY, type CurrencyCode, type Debt, type Locale, type Minor, type Transaction } from "./types.ts";
 
 /** Turn a typed amount like "12.5" into minor units (1250). Returns null if invalid. */
 export function toMinor(input: string): Minor | null {
@@ -49,4 +49,31 @@ export function formatDateTime(locale: Locale, iso: string): string {
   return new Intl.DateTimeFormat(locale, {
     day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
   }).format(new Date(iso));
+}
+
+export interface CurrencyAmount { currency: CurrencyCode; amount: Minor }
+
+/** Add up amounts per currency, in the usual currency order (ILS first). Different currencies are never mixed or converted. */
+export function sumByCurrency<T extends { currency: CurrencyCode }>(rows: T[], value: (r: T) => Minor): CurrencyAmount[] {
+  const m = new Map<CurrencyCode, Minor>();
+  for (const r of rows) m.set(r.currency, (m.get(r.currency) ?? 0) + value(r));
+  return CURRENCIES.filter((c) => m.has(c)).map((c) => ({ currency: c, amount: m.get(c)! }));
+}
+
+/** Currencies that appear in these rows, ILS first. ILS alone when there are none. */
+export function currenciesIn(rows: { currency: CurrencyCode }[]): CurrencyCode[] {
+  const used = CURRENCIES.filter((c) => rows.some((r) => r.currency === c));
+  return used.length ? used : [DEFAULT_CURRENCY];
+}
+
+/** "₪1,200 · $300"; leaves out zero amounts, and shows ₪0 (or the given currency) when everything is zero. */
+export function formatTotals(parts: CurrencyAmount[], locale: string, zeroCurrency: CurrencyCode = DEFAULT_CURRENCY): string {
+  const nonZero = parts.filter((p) => p.amount !== 0);
+  if (nonZero.length === 0) return formatMoney(0, parts[0]?.currency ?? zeroCurrency, locale);
+  return nonZero.map((p) => formatMoney(p.amount, p.currency, locale)).join(" · ");
+}
+
+/** "₪", "$", "€", "£"; the code itself (like "JOD") when there is no short sign. */
+export function currencySymbol(c: CurrencyCode, locale = "en"): string {
+  return new Intl.NumberFormat(locale, { style: "currency", currency: c, currencyDisplay: "narrowSymbol" }).formatToParts(0).find((p) => p.type === "currency")?.value ?? c;
 }

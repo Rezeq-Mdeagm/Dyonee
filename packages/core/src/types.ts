@@ -5,7 +5,10 @@ export type AccountKind = "shop" | "personal";
 export type DebtDirection = "owed_to_me" | "i_owe";
 export type DebtStatus = "open" | "paid" | "cancelled";
 export type TransactionKind = "charge" | "payment" | "adjustment";
-export type CurrencyCode = "ILS" | "USD" | "EUR" | "JOD";
+export type CurrencyCode = "ILS" | "USD" | "EUR" | "GBP" | "JOD";
+/** Currencies a debt can be in, ILS first (the default). */
+export const CURRENCIES: CurrencyCode[] = ["ILS", "USD", "EUR", "GBP", "JOD"];
+export const DEFAULT_CURRENCY: CurrencyCode = "ILS";
 
 /** Money is always an integer number of minor units (agorot for ILS). */
 export type Minor = number;

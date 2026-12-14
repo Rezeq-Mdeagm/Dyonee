@@ -1,14 +1,21 @@
 "use client";
 
-import { ageBuckets, formatMoney, insightSummary, t, topContacts, type InsightDebt } from "@dyonee/core";
+import { useState } from "react";
+import { ageBuckets, currenciesIn, formatMoney, insightSummary, t, topContacts, type CurrencyCode, type InsightDebt } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 
 const AGE_KEYS = ["current", "d1to30", "d31to60", "d60plus"] as const;
 const AGE_COLORS: Record<(typeof AGE_KEYS)[number], string> = { current: "var(--primary)", d1to30: "var(--bar-2)", d31to60: "var(--amber)", d60plus: "var(--overdue)" };
 const LIST_MAX = 5;
 
-export function Insights({ locale, account, debts, txs, openDebt }: AppCtx) {
-  const money = (v: number) => formatMoney(v, account.currency, locale);
+export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDebt }: AppCtx) {
+  // Different currencies are never added together: pick which one to look at.
+  const used = currenciesIn([...allDebts, ...allTxs]);
+  const [picked, setPicked] = useState<CurrencyCode>(used[0]!);
+  const cur = used.includes(picked) ? picked : used[0]!;
+  const debts = allDebts.filter((d) => d.currency === cur);
+  const txs = allTxs.filter((x) => x.currency === cur);
+  const money = (v: number) => formatMoney(v, cur, locale);
   const shop = account.kind === "shop";
   const s = insightSummary(debts, txs);
   const open = debts.filter((d) => d.status === "open");
@@ -45,6 +52,12 @@ export function Insights({ locale, account, debts, txs, openDebt }: AppCtx) {
 
   return (
     <>
+      {used.length > 1 && (
+        <div className="chips" role="group" aria-label={t(locale, "ins.currency")} style={{ marginBottom: 14, alignItems: "center" }}>
+          <span className="muted">{t(locale, "ins.currency")}</span>
+          {used.map((c) => <button key={c} type="button" className="chip-btn" aria-pressed={c === cur} onClick={() => setPicked(c)}>{c}</button>)}
+        </div>
+      )}
       <div className="kpis">
         <div className="card hero">
           <div className="kpi-label">{t(locale, "ins.glance")}</div>

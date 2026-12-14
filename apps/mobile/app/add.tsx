@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { QUICK_AMOUNTS, addDebt, formatMoney, t, toMinor } from "@dyonee/core";
+import { currencySymbol, CURRENCIES, DEFAULT_CURRENCY, QUICK_AMOUNTS, addDebt, formatMoney, t, toMinor, type CurrencyCode } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
@@ -18,6 +18,7 @@ export default function AddDebt() {
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
   const [email, setEmail] = useState("");
+  const [currency, setCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
   const [title, setTitle] = useState("");
   const [schedule, setSchedule] = useState<Schedule>(NO_SCHEDULE);
   const [busy, setBusy] = useState(false);
@@ -42,7 +43,7 @@ export default function AddDebt() {
     try {
       const id = await addDebt(db, {
         accountId: acc.id, contactName: match?.name ?? name, contactPhone: match ? undefined : phone, contactEmail: match ? undefined : email, contactId: match?.id ?? null,
-        direction: acc.kind === "shop" ? "owed_to_me" : "i_owe", title, amount: minor, ...fromSchedule(schedule),
+        direction: acc.kind === "shop" ? "owed_to_me" : "i_owe", title, amount: minor, currency, ...fromSchedule(schedule),
       });
       bump();
       router.replace(`/debt/${id}`);
@@ -65,8 +66,10 @@ export default function AddDebt() {
             {!match && <Field label={t(locale, "debt.email")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />}
           </View>
           <View style={ui.card}>
-            <Field big label={t(locale, "debt.amount")} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
-            <Chips options={QUICK_AMOUNTS.map((a) => ({ value: String(a / 100), label: formatMoney(a, acc.currency, locale) }))} value={amount} onChange={setAmount} />
+            <Text style={ui.label}>{t(locale, "settings.currency")}</Text>
+            <Chips options={CURRENCIES.map((cur) => ({ value: cur, label: cur }))} value={currency} onChange={setCurrency} />
+            <Field big label={t(locale, "debt.amount", { cur: currencySymbol(currency) })} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+            <Chips options={QUICK_AMOUNTS.map((a) => ({ value: String(a / 100), label: formatMoney(a, currency, locale) }))} value={amount} onChange={setAmount} />
           </View>
           <View style={ui.card}>
             <Field label={t(locale, "debt.note")} value={title} onChangeText={setTitle} />

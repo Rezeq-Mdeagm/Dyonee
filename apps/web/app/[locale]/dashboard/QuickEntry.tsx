@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { PAYMENT_METHODS, addCharge, formatMoney, recordPayment, t, toMinor, type PaymentMethod } from "@dyonee/core";
+import { currencySymbol, PAYMENT_METHODS, addCharge, formatMoney, recordPayment, t, toMinor, type PaymentMethod } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { IconClose, IconSearch } from "../../components/Icons";
 
@@ -22,7 +22,7 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
   const [methodDetail, setMethodDetail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const money = (v: number) => formatMoney(v, account.currency, locale);
+  const money = (v: number, c = debt?.currency) => formatMoney(v, c ?? "ILS", locale);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -89,7 +89,7 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
                         <span className="avatar">{(d.contact?.name ?? "?").slice(0, 1).toUpperCase()}</span>
                         <span className="row-main"><span className="row-name" style={{ display: "block" }}>{d.contact?.name}</span>
                           <span className="muted" style={{ fontSize: 13 }}>{d.title}</span></span>
-                        <span className="row-amount num">{money(d.balance)}</span>
+                        <span className="row-amount num">{money(d.balance, d.currency)}</span>
                       </button>
                     ))}
                   </div>
@@ -103,7 +103,7 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
                   <button type="button" role="tab" aria-selected={effectiveKind === "add"} onClick={() => setKind("add")}>{t(locale, "quick.addDebt")}</button>
                   <button type="button" role="tab" aria-selected={effectiveKind === "pay"} disabled={!canPay} onClick={() => setKind("pay")}>{t(locale, "quick.payment")}</button>
                 </div>
-                <label className="field">{t(locale, effectiveKind === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount")}
+                <label className="field">{t(locale, effectiveKind === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount", { cur: currencySymbol(debt.currency) })}
                   <input required autoFocus inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: 22, fontWeight: 700 }} />
                 </label>
                 {effectiveKind === "pay" && (

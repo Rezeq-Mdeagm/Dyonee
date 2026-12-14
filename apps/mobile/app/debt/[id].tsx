@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, I18nManager, Linking, Pressable, ScrollView, Share, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
-import {
-  PAYMENT_METHODS, addCharge, formatDateTime, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
-  type DebtRow, type PaymentMethod, type TxRow,
+import { currencySymbol,
+  CURRENCIES, PAYMENT_METHODS, addCharge, formatDateTime, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
+  type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import { supabase } from "../../lib/supabase";
 import { useApp } from "../../lib/app";
@@ -28,6 +28,7 @@ export default function DebtScreen() {
   const [edit, setEdit] = useState({ name: "", phone: "", email: "", title: "" });
   const [methodDetail, setMethodDetail] = useState("");
   const [schedule, setSchedule] = useState<Schedule>(NO_SCHEDULE);
+  const [currency, setCurrency] = useState<CurrencyCode>("ILS");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -39,6 +40,7 @@ export default function DebtScreen() {
       setData(d);
       setEdit({ name: d.debt.contact?.name ?? "", phone: d.debt.contact?.phone ?? "", email: d.debt.contact?.email ?? "", title: d.debt.title });
       setSchedule(toSchedule(d.debt));
+      setCurrency(d.debt.currency);
       if (d.debt.status === "paid") setPanel((p) => (p === "pay" ? "add" : p));
     } catch (e) { setError((e as Error).message); }
   }, [id]);
@@ -70,7 +72,7 @@ export default function DebtScreen() {
   }
 
   function submit() {
-    if (panel === "edit") return run(() => updateDebt(db, debt.id, { title: edit.title, contactName: edit.name, contactPhone: edit.phone, contactEmail: edit.email, ...fromSchedule(schedule) }), t(locale, "toast.saved"));
+    if (panel === "edit") return run(() => updateDebt(db, debt.id, { title: edit.title, contactName: edit.name, contactPhone: edit.phone, contactEmail: edit.email, currency, ...fromSchedule(schedule) }), t(locale, "toast.saved"));
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
     if (panel === "pay") return run(() => recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined), t(locale, "toast.payment"));
@@ -154,11 +156,13 @@ export default function DebtScreen() {
               <Field label={t(locale, "debt.phone")} value={edit.phone} onChangeText={(v) => setEdit({ ...edit, phone: v })} keyboardType="phone-pad" />
               <Field label={t(locale, "debt.email")} value={edit.email} onChangeText={(v) => setEdit({ ...edit, email: v })} keyboardType="email-address" autoCapitalize="none" />
               <Field label={t(locale, "debt.note")} value={edit.title} onChangeText={(v) => setEdit({ ...edit, title: v })} />
+              <Text style={ui.label}>{t(locale, "settings.currency")}</Text>
+              <Chips options={CURRENCIES.map((cur) => ({ value: cur, label: cur }))} value={currency} onChange={setCurrency} />
               <ScheduleFields value={schedule} onChange={setSchedule} />
             </>
           ) : (
             <>
-              <Field big label={t(locale, panel === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount")} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+              <Field big label={t(locale, panel === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount", { cur: currencySymbol(debt.currency) })} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
               {panel === "pay" && (
                 <>
                   <Chips options={[{ value: String(debt.balance / 100), label: `${t(locale, "debt.payFull")} · ${money(debt.balance)}` }, { value: String(Math.round(debt.balance / 2) / 100), label: "½" }]} value={amount} onChange={setAmount} />

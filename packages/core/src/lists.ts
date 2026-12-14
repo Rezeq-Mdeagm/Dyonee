@@ -62,3 +62,14 @@ export function debtsToCsv(rows: Listable[], headers: [string, string, string, s
 
 /** Quick amount buttons (in minor units) for forms. */
 export const QUICK_AMOUNTS: Minor[] = [2000, 5000, 10000, 20000, 50000];
+
+/** Choices for the "Due soon" window on the home screen. */
+export const DUE_SOON_OPTIONS = [3, 7, 14, 30] as const;
+
+/** Open debts that are late, or due within the next `days` days: late ones first, then by due date. */
+export function dueWithin<T extends Pick<Listable, "due_date" | "status"> & { balance: number }>(rows: T[], days: number, today = new Date()): T[] {
+  const now = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return rows
+    .filter((d) => d.status === "open" && d.balance > 0 && d.due_date && (Date.parse(d.due_date) - now) / 86_400_000 <= days)
+    .sort((a, b) => a.due_date!.localeCompare(b.due_date!));
+}

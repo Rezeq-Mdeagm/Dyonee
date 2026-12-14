@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
-import { PAYMENT_METHODS, addCharge, formatMoney, recordPayment, t, toMinor, type PaymentMethod } from "@dyonee/core";
+import { currencySymbol, PAYMENT_METHODS, addCharge, formatMoney, recordPayment, t, toMinor, type PaymentMethod } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
@@ -36,9 +36,9 @@ export default function QuickEntry() {
   }, [debts, q]);
   if (!account || !supabase) return null;
   const db = supabase;
-  const money = (v: number) => formatMoney(v, account.currency, locale);
   const debt = (debts ?? []).find((d) => d.id === debtId) ?? null;
   const canPay = !!debt && debt.balance > 0;
+  const money = (v: number, cur = debt?.currency) => formatMoney(v, cur ?? "ILS", locale);
   const k: Kind = canPay ? kind : "add";
 
   async function save() {
@@ -61,7 +61,7 @@ export default function QuickEntry() {
         <Text style={ui.label}>{d.contact?.name}</Text>
         {d.title ? <Text style={ui.muted} numberOfLines={1}>{d.title}</Text> : null}
       </View>
-      <Text style={{ fontWeight: "700", color: c.ink }}>{money(d.balance)}</Text>
+      <Text style={{ fontWeight: "700", color: c.ink }}>{money(d.balance, d.currency)}</Text>
     </Pressable>
   );
 
@@ -78,7 +78,7 @@ export default function QuickEntry() {
               {row(debt, true)}
               <View style={ui.card}>
                 <Chips options={[{ value: "add" as Kind, label: t(locale, "quick.addDebt") }, ...(canPay ? [{ value: "pay" as Kind, label: t(locale, "quick.payment") }] : [])]} value={k} onChange={setKind} />
-                <Field big autoFocus label={t(locale, k === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount")} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+                <Field big autoFocus label={t(locale, k === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount", { cur: currencySymbol(debt.currency) })} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
                 {k === "pay" && <Chips options={[{ value: String(debt.balance / 100), label: `${t(locale, "debt.payFull")} · ${money(debt.balance)}` }]} value={amount} onChange={setAmount} />}
                 <Field label={t(locale, "tx.note")} value={note} onChangeText={setNote} placeholder={t(locale, "tx.notePlaceholder")} maxLength={200} />
                 {k === "pay" && (

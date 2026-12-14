@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AccountKind, CurrencyCode, DebtDirection, DebtStatus, Locale, Minor, TransactionKind } from "./types.ts";
+import { DEFAULT_CURRENCY, type AccountKind, type CurrencyCode, type DebtDirection, type DebtStatus, type Locale, type Minor, type TransactionKind } from "./types.ts";
 
 /** Data access shared by the web and mobile apps. Row-level security limits every call to the user's own accounts. */
 
@@ -143,6 +143,8 @@ export interface NewDebt {
   contactId?: string | null;
   repeatDay?: number | null;
   remindDays?: number | null;
+  /** ILS when left out */
+  currency?: CurrencyCode;
 }
 
 export async function addDebt(db: SupabaseClient, d: NewDebt): Promise<string> {
@@ -159,6 +161,7 @@ export async function addDebt(db: SupabaseClient, d: NewDebt): Promise<string> {
       p_repeat_day: d.repeatDay ?? null,
       p_remind_days: d.remindDays ?? null,
       p_contact_email: d.contactEmail ?? null,
+      p_currency: d.currency ?? DEFAULT_CURRENCY,
     }),
   ) as string;
 }
@@ -195,6 +198,8 @@ export interface AccountTxRow {
   kind: TransactionKind;
   amount: Minor;
   occurred_at: string;
+  /** the currency of the debt it belongs to */
+  currency: CurrencyCode;
 }
 
 /** Transactions of one account since a date, for the insights charts. */
@@ -202,12 +207,12 @@ export async function listAccountTransactions(db: SupabaseClient, accountId: str
   const rows = check(
     await db
       .from("transactions")
-      .select("kind, amount, occurred_at, debt:debts!inner(account_id)")
+      .select("kind, amount, occurred_at, debt:debts!inner(account_id, currency)")
       .eq("debt.account_id", accountId)
       .gte("occurred_at", sinceIso)
       .order("occurred_at"),
-  ) as unknown as (AccountTxRow & { debt: unknown })[];
-  return rows.map(({ kind, amount, occurred_at }) => ({ kind, amount, occurred_at }));
+  ) as unknown as (Omit<AccountTxRow, "currency"> & { debt: { currency: CurrencyCode } | null })[];
+  return rows.map(({ kind, amount, occurred_at, debt }) => ({ kind, amount, occurred_at, currency: debt?.currency ?? DEFAULT_CURRENCY }));
 }
 
 /** Save this device's push token so the server can send notifications. */
@@ -268,13 +273,14 @@ export async function updateDebt(
   debtId: string,
   fields: {
     title: string; dueDate: string | null; contactName: string; contactPhone: string; contactEmail?: string;
-    repeatDay: number | null; remindDays: number | null;
+    repeatDay: number | null; remindDays: number | null; currency?: CurrencyCode;
   },
 ) {
   check(await db.rpc("update_debt", {
     p_debt_id: debtId, p_title: fields.title, p_due_date: fields.dueDate || null,
     p_contact_name: fields.contactName, p_contact_phone: fields.contactPhone,
     p_repeat_day: fields.repeatDay, p_remind_days: fields.remindDays, p_contact_email: fields.contactEmail ?? null,
+    p_currency: fields.currency ?? null,
   }));
 }
 

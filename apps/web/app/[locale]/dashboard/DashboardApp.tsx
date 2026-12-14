@@ -11,6 +11,8 @@ import { supabase } from "../../../lib/supabase";
 import { IconBolt, IconChart, IconGear, IconHome, IconList, IconLogout, IconPlus, Logo } from "../../components/Icons";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { Onboarding } from "./Onboarding";
+import { AccountSwitcher } from "./AccountSwitcher";
+import { LanguageSelect } from "../../components/LanguageSelect";
 import { Overview } from "./Overview";
 import { DebtsView } from "./DebtsView";
 import { Insights } from "./Insights";
@@ -134,6 +136,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
           {nav.map((n) => <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => setView(n.id)}>{n.icon}{n.label}</button>)}
         </nav>
         <div style={{ marginTop: "auto" }} className="section">
+          <div className="muted" style={{ fontSize: 12 }}>{t(locale, "acct.label")}</div>
           <b>{account.name}</b>
           <div className="muted">{t(locale, account.kind === "shop" ? "mode.shop" : "mode.personal")}</div>
           <button className="btn btn-sm btn-ghost btn-block" style={{ marginTop: 12 }} onClick={() => setSigningOut(true)}><IconLogout size={18} /> {t(locale, "auth.signOut")}</button>
@@ -147,12 +150,10 @@ export function DashboardApp({ locale }: { locale: Locale }) {
             <h1>{view === "overview" ? account.name : nav.find((n) => n.id === view)!.label}</h1>
           </div>
           <div className="topbar-actions">
-            {accounts.length > 1 && (
-              <select className="lang-select" aria-label={t(locale, "settings.accounts")} value={account.id}
-                onChange={(e) => { setAccountId(e.target.value); localStorage.setItem("dyonee-account", e.target.value); }}>
-                {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
-            )}
+            <AccountSwitcher locale={locale} accounts={accounts} current={account}
+              onPick={(id) => { setAccountId(id); localStorage.setItem("dyonee-account", id); setView("overview"); }}
+              onAdd={() => setCreatingAccount(true)} />
+            <LanguageSelect locale={locale} />
             <ThemeToggle locale={locale} />
             <button className="btn btn-soft" onClick={() => setQuick({})} aria-label={t(locale, "quick.open")} title={t(locale, "quick.open")}><IconBolt /> <span className="desktop-only">{t(locale, "quick.open")}</span></button>
             <button className="btn btn-primary desktop-only" onClick={() => setAdding(true)}><IconPlus /> {t(locale, "action.addDebt")}</button>

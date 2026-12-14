@@ -2,9 +2,10 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { QUICK_AMOUNTS, addDebt, formatMoney, t, toMinor } from "@dyonee/core";
+import { currencySymbol, DEFAULT_CURRENCY, QUICK_AMOUNTS, addDebt, formatMoney, t, toMinor, type CurrencyCode } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { IconClose } from "../../components/Icons";
+import { CurrencyPicker } from "./Totals";
 import { NO_SCHEDULE, ScheduleFields, fromSchedule, type Schedule } from "./ScheduleFields";
 
 export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & { db: SupabaseClient; onClose: (newId: string | null) => void }) {
@@ -14,6 +15,7 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
   const [title, setTitle] = useState("");
   const [schedule, setSchedule] = useState<Schedule>(NO_SCHEDULE);
   const [email, setEmail] = useState("");
+  const [currency, setCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,7 +38,7 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
       const id = await addDebt(db, {
         accountId: account.id, contactName: match?.name ?? name, contactPhone: match ? undefined : phone, contactEmail: match ? undefined : email,
         contactId: match?.id ?? null, direction: account.kind === "shop" ? "owed_to_me" : "i_owe",
-        title, amount: minor, ...fromSchedule(schedule),
+        title, amount: minor, currency, ...fromSchedule(schedule),
       });
       onClose(id);
     } catch (err) {
@@ -71,11 +73,12 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
           )}
         </div>
         <div className="section">
-          <label className="field">{t(locale, "debt.amount")}
+          <CurrencyPicker label={t(locale, "settings.currency")} value={currency} onChange={setCurrency} />
+          <label className="field">{t(locale, "debt.amount", { cur: currencySymbol(currency) })}
             <input required inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: 22, fontWeight: 700 }} />
           </label>
           <div className="chips">
-            {QUICK_AMOUNTS.map((a) => <button type="button" key={a} className="chip-btn" onClick={() => setAmount(String(a / 100))}>{formatMoney(a, account.currency, locale)}</button>)}
+            {QUICK_AMOUNTS.map((a) => <button type="button" key={a} className="chip-btn" onClick={() => setAmount(String(a / 100))}>{formatMoney(a, currency, locale)}</button>)}
           </div>
         </div>
         <div className="section">

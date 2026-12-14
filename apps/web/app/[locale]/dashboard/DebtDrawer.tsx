@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import {
-  PAYMENT_METHODS, addCharge, formatDateTime, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
-  type DebtRow, type PaymentMethod, type TxRow,
+import { currencySymbol,
+  DEFAULT_CURRENCY, PAYMENT_METHODS, addCharge, formatDateTime, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
+  type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { stateLabel, formatDate } from "./DebtItem";
 import { IconBell, IconClose, IconSend, IconUndo } from "../../components/Icons";
+import { CurrencyPicker } from "./Totals";
 import { NO_SCHEDULE, ScheduleFields, fromSchedule, remindLabel, toSchedule, type Schedule } from "./ScheduleFields";
 
 type Panel = "pay" | "add" | "edit" | null;
@@ -26,7 +27,9 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const money = (v: number) => formatMoney(v, account.currency, locale);
+  const [currency, setCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
+  // Each debt has its own currency; its payments are in that currency too.
+  const money = (v: number) => formatMoney(v, data?.debt.currency ?? DEFAULT_CURRENCY, locale);
 
   const load = useCallback(async () => {
     try {
@@ -34,6 +37,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
       setData(d);
       setEdit({ name: d.debt.contact?.name ?? "", phone: d.debt.contact?.phone ?? "", email: d.debt.contact?.email ?? "", title: d.debt.title });
       setSchedule(toSchedule(d.debt));
+      setCurrency(d.debt.currency);
       if (d.debt.status === "paid") setPanel((p) => (p === "pay" ? "add" : p));
     } catch (e) { setError((e as Error).message); }
   }, [db, debtId]);
@@ -83,7 +87,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
   function submit(e: FormEvent) {
     e.preventDefault();
     if (panel === "edit") {
-      return run(() => updateDebt(db, debt.id, { title: edit.title, contactName: edit.name, contactPhone: edit.phone, contactEmail: edit.email, ...fromSchedule(schedule) }), t(locale, "toast.saved"));
+      return run(() => updateDebt(db, debt.id, { title: edit.title, contactName: edit.name, contactPhone: edit.phone, contactEmail: edit.email, currency, ...fromSchedule(schedule) }), t(locale, "toast.saved"));
     }
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
@@ -149,12 +153,13 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
                 <label className="field">{t(locale, "debt.phone")}<input type="tel" dir="ltr" value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></label>
                 <label className="field">{t(locale, "debt.email")}<input type="email" dir="ltr" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} /></label>
                 <label className="field">{t(locale, "debt.note")}<input value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></label>
+                <CurrencyPicker label={t(locale, "settings.currency")} value={currency} onChange={setCurrency} />
                 <ScheduleFields locale={locale} value={schedule} onChange={setSchedule} />
                 <div style={{ height: 14 }} />
               </>
             ) : (
               <>
-                <label className="field">{t(locale, panel === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount")}
+                <label className="field">{t(locale, panel === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount", { cur: currencySymbol(debt.currency) })}
                   <input required autoFocus inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: 22, fontWeight: 700 }} />
                 </label>
                 {panel === "pay" && (
