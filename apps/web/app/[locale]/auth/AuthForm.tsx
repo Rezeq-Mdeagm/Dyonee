@@ -102,6 +102,11 @@ export function AuthForm({ locale }: { locale: Locale }) {
             <button role="tab" aria-selected={mode === "signin"} onClick={() => switchTab("signin")}>{t(locale, "auth.signIn")}</button>
             <button role="tab" aria-selected={mode === "signup"} onClick={() => switchTab("signup")}>{t(locale, "auth.signUp")}</button>
           </div>
+          {/* One "Remember me" for every way of signing in, Google included. */}
+          <label className="check-row" style={{ marginBottom: 12 }}>
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            {t(locale, "auth.remember")}
+          </label>
           <button type="button" className="btn google-btn btn-block" onClick={google}><GoogleLogo /> {t(locale, "auth.google")}</button>
           <div className="divider">{t(locale, "auth.or")}</div>
         </>
@@ -128,12 +133,6 @@ export function AuthForm({ locale }: { locale: Locale }) {
                 value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={confirm.length > 0 && confirm !== password} />
               <EyeButton locale={locale} shown={showConfirm} onToggle={() => setShowConfirm((v) => !v)} />
             </span>
-          </label>
-        )}
-        {mode !== "forgot" && (
-          <label className="check-row">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-            {t(locale, "auth.remember")}
           </label>
         )}
         {error && <p className="error" role="alert">{error}</p>}

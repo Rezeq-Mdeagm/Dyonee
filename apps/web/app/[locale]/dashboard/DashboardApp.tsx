@@ -24,6 +24,7 @@ import { SignOutDialog } from "./SignOutDialog";
 import { QuickEntry, type QuickKind } from "./QuickEntry";
 
 export type View = "overview" | "debts" | "insights" | "settings";
+const VIEWS: View[] = ["overview", "debts", "insights", "settings"];
 
 export interface AppCtx {
   locale: Locale;
@@ -49,7 +50,21 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   const [debts, setDebts] = useState<DebtRow[] | null>(null);
   const [txs, setTxs] = useState<AccountTxRow[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<View>("overview");
+  // The open tab lives in the address (#customers etc.), so switching language or reloading keeps you on it.
+  const [view, setViewState] = useState<View>("overview");
+  useEffect(() => {
+    const fromHash = () => {
+      const h = window.location.hash.slice(1);
+      if (VIEWS.includes(h as View)) setViewState(h as View);
+    };
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    return () => window.removeEventListener("hashchange", fromHash);
+  }, []);
+  const setView = useCallback((v: View) => {
+    setViewState(v);
+    history.replaceState(null, "", v === "overview" ? window.location.pathname + window.location.search : `#${v}`);
+  }, []);
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);

@@ -32,7 +32,7 @@ export function SettingsView({ db, locale, account, accounts, email, toast, onAc
         <ThemePicker locale={locale} />
         <h2 style={{ fontSize: 18, marginBlock: 22 }}>{t(locale, "settings.language")}</h2>
         <div className="chips">
-          {LOCALES.map((l) => <a key={l} lang={l} className="chip-btn" aria-pressed={l === locale} style={{ display: "inline-flex", alignItems: "center" }} href={`/${l}/dashboard`}>{LOCALE_LABELS[l]}</a>)}
+          {LOCALES.map((l) => <a key={l} lang={l} className="chip-btn" aria-pressed={l === locale} style={{ display: "inline-flex", alignItems: "center" }} href={`/${l}/dashboard#settings`}>{LOCALE_LABELS[l]}</a>)}
         </div>
       </section>
 
