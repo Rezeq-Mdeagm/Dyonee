@@ -3,8 +3,57 @@
 //   {"mode":"due"}  from the daily job: send everyone whose backup is due. Safe to call again; nothing due, nothing sent.
 // Needs two secrets in Supabase → Edge Functions → Secrets: BREVO_API_KEY and BACKUP_FROM_EMAIL (a sender verified in Brevo).
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { backupCsv, backupFileName, loadBackupData } from "../../../packages/core/src/backup.ts";
-import { isLocale } from "../../../packages/core/src/i18n/index.ts";
+
+// Self-contained (no shared imports) so it deploys as one small file. Same layout as backupCsv in packages/core.
+type Lang = "ar" | "he" | "en" | "ru";
+const WORDS: Record<Lang, string[]> = {
+  // customer, phone, email, note, currency, balance, due, status, date, type, amount, method, payment note, added, payment, undo, paid, open
+  en: ["Customer", "Phone", "Email", "What for", "Currency", "Balance", "Due", "Status", "Date", "Type", "Amount", "Method", "Note", "Debt added", "Payment", "Undo", "Paid in full", "Open"],
+  ar: ["الزبون", "الهاتف", "البريد", "مقابل ماذا", "العملة", "الرصيد", "الاستحقاق", "الحالة", "التاريخ", "النوع", "المبلغ", "طريقة الدفع", "ملاحظة", "دين مضاف", "دفعة", "تراجع", "مدفوع بالكامل", "مفتوح"],
+  he: ["לקוח", "טלפון", "אימייל", "עבור מה", "מטבע", "יתרה", "תאריך יעד", "סטטוס", "תאריך", "סוג", "סכום", "אמצעי תשלום", "הערה", "חוב נוסף", "תשלום", "ביטול", "שולם במלואו", "פתוח"],
+  ru: ["Клиент", "Телефон", "Email", "За что", "Валюта", "Баланс", "Срок", "Статус", "Дата", "Тип", "Сумма", "Способ", "Заметка", "Долг добавлен", "Оплата", "Отмена", "Оплачено", "Открыт"],
+};
+interface Debt { id: string; title: string; currency: string; due_date: string | null; status: string; balance: number; contact: { name: string; phone: string | null; email: string | null } | null }
+interface Tx { debt_id: string; kind: string; amount: number; method: string | null; method_detail: string | null; note: string | null; occurred_at: string; reverses: string | null }
+
+async function loadBackupData(db: SupabaseClient, accountId: string) {
+  const d = await db.from("debt_balances").select("id, title, currency, due_date, status, balance, contact:contacts(name, phone, email)").eq("account_id", accountId).order("created_at");
+  if (d.error) throw d.error;
+  const debts = (d.data ?? []) as unknown as Debt[];
+  const txs: Tx[] = [];
+  const ids = debts.map((x) => x.id);
+  for (let i = 0; i < ids.length; i += 200) {
+    const r = await db.from("transactions").select("debt_id, kind, amount, method, method_detail, note, occurred_at, reverses").in("debt_id", ids.slice(i, i + 200)).order("occurred_at");
+    if (r.error) throw r.error;
+    txs.push(...((r.data ?? []) as Tx[]));
+  }
+  return { debts, txs };
+}
+
+function backupCsv(lang: Lang, accountName: string, debts: Debt[], txs: Tx[], now: Date): string {
+  const w = WORDS[lang];
+  const esc = (v: string | number) => { const s = String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const money = (m: number) => (m / 100).toFixed(2);
+  const byId = new Map(debts.map((d) => [d.id, d]));
+  const rows: (string | number)[][] = [
+    [`Dyonee · ${accountName}`, now.toISOString().slice(0, 16).replace("T", " ")], [],
+    [w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7]],
+    ...debts.map((d) => [d.contact?.name ?? "", d.contact?.phone ?? "", d.contact?.email ?? "", d.title, d.currency, money(d.balance), d.due_date ?? "", d.status === "paid" ? w[16] : d.status === "open" ? w[17] : d.status]),
+    [],
+    [w[8], w[0], w[3], w[9], w[10], w[4], w[11], w[12]],
+    ...txs.map((x) => {
+      const d = byId.get(x.debt_id);
+      return [x.occurred_at.slice(0, 16).replace("T", " "), d?.contact?.name ?? "", d?.title ?? "", x.reverses ? w[15] : x.kind === "payment" ? w[14] : w[13],
+        money(x.kind === "payment" ? -x.amount : x.amount), d?.currency ?? "", x.kind === "payment" ? (x.method === "other" && x.method_detail ? x.method_detail : x.method ?? "") : "", x.note ?? ""];
+    }),
+  ];
+  return "\uFEFF" + rows.map((r) => r.map(esc).join(",")).join("\r\n");
+}
+
+function backupFileName(accountName: string, now: Date) {
+  const safe = accountName.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 40) || "account";
+  return `Dyonee backup - ${safe} - ${now.toISOString().slice(0, 10)}.csv`;
+}
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -29,8 +78,8 @@ async function sendFor(db: SupabaseClient, userId: string, to: string): Promise<
   const attachment = [];
   for (const a of accounts) {
     const { debts, txs } = await loadBackupData(db, a.id);
-    const locale = isLocale(a.locale) ? a.locale : "en";
-    attachment.push({ name: backupFileName(a.name, now), content: base64(backupCsv(locale, a.name, debts, txs, now)) });
+    const lang: Lang = (["ar", "he", "en", "ru"] as const).find((l) => l === a.locale) ?? "en";
+    attachment.push({ name: backupFileName(a.name, now), content: base64(backupCsv(lang, a.name, debts, txs, now)) });
   }
   const day = now.toISOString().slice(0, 10);
   const html = `<div style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5">
