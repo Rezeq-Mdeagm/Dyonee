@@ -119,6 +119,8 @@ export function DashboardApp({ locale }: { locale: Locale }) {
     locale, account, debts: debts ?? [], txs, reload, toast,
     openDebt: (id) => setOpenId(id), openAdd: () => setAdding(true), openQuick: (debtId, kind) => setQuick({ debtId, kind }), go: setView,
   };
+  // "Owed to me" accounts add a customer; "I owe" accounts add a debt.
+  const addLabel = t(locale, account.kind === "shop" ? "action.addCustomer" : "action.addDebt");
   const nav: { id: View; label: string; icon: React.ReactNode }[] = [
     { id: "overview", label: t(locale, "dash.overview"), icon: <IconHome /> },
     { id: "debts", label: t(locale, account.kind === "shop" ? "nav.customers" : "nav.debts"), icon: <IconList /> },
@@ -130,7 +132,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
     <div className="app">
       <aside className="sidebar">
         <a href={`/${locale}`} className="logo"><Logo />{appName(locale)}</a>
-        <button className="btn btn-primary btn-block" onClick={() => setAdding(true)}><IconPlus /> {t(locale, "action.addDebt")}</button>
+        <button className="btn btn-primary btn-block" onClick={() => setAdding(true)}><IconPlus /> {addLabel}</button>
         <button className="btn btn-soft btn-block" onClick={() => setQuick({})}><IconBolt /> {t(locale, "quick.open")}</button>
         <nav className="nav" aria-label={t(locale, "nav.menu")}>
           {nav.map((n) => <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => setView(n.id)}>{n.icon}{n.label}</button>)}
@@ -156,7 +158,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
             <LanguageSelect locale={locale} />
             <ThemeToggle locale={locale} />
             <button className="btn btn-soft" onClick={() => setQuick({})} aria-label={t(locale, "quick.open")} title={t(locale, "quick.open")}><IconBolt /> <span className="desktop-only">{t(locale, "quick.open")}</span></button>
-            <button className="btn btn-primary desktop-only" onClick={() => setAdding(true)}><IconPlus /> {t(locale, "action.addDebt")}</button>
+            <button className="btn btn-primary desktop-only" onClick={() => setAdding(true)}><IconPlus /> {addLabel}</button>
           </div>
         </div>
 
@@ -171,7 +173,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
         )}
       </main>
 
-      <button className="btn btn-primary fab" onClick={() => setAdding(true)}><IconPlus /> {t(locale, "action.addDebt")}</button>
+      <button className="btn btn-primary fab" onClick={() => setAdding(true)}><IconPlus /> {addLabel}</button>
       <nav className="bottom-nav" aria-label={t(locale, "nav.menu")}>
         {nav.map((n) => <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => setView(n.id)}>{n.icon}{n.label}</button>)}
       </nav>

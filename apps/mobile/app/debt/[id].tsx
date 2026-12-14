@@ -136,7 +136,7 @@ export default function DebtScreen() {
 
         <View style={ui.hero}>
           <Text style={{ color: c.heroMuted, fontSize: 13, textAlign: "left" }}>{t(locale, "debt.balance")} · {label}</Text>
-          <Text style={{ fontSize: 38, fontWeight: "700", color: c.heroInk, textAlign: "left" }}>{debt.status === "paid" ? t(locale, "debt.paidInFull") : money(debt.balance)}</Text>
+          <Text style={{ fontSize: 38, fontWeight: "700", color: debt.status === "paid" ? "#5EEAD4" : "#F87171", textAlign: "left" }}>{debt.status === "paid" ? t(locale, "debt.paidInFull") : money(debt.balance)}</Text>
           <View style={{ height: 10, borderRadius: 5, backgroundColor: "rgba(255,255,255,0.15)", overflow: "hidden" }} accessibilityLabel={`${Math.round(pct)}%`}>
             <View style={{ width: `${pct}%`, height: "100%", backgroundColor: "#5EEAD4" }} />
           </View>
@@ -226,7 +226,7 @@ export default function DebtScreen() {
                     <IconUndo color={c.muted} size={14} /><Text style={{ fontSize: 12, fontWeight: "600", color: c.muted }}>{t(locale, "tx.undo")}</Text>
                   </Pressable>
                 )}
-                <Text style={[{ fontWeight: "700", color: x.kind === "payment" ? c.paid : c.overdue }, strike]}>{x.kind === "payment" ? "−" : "+"}{money(x.amount)}</Text>
+                <Text style={[{ fontWeight: "700", color: x.kind === "payment" ? c.paid : c.debt }, strike]}>{x.kind === "payment" ? "−" : "+"}{money(x.amount)}</Text>
               </View>
             );
           })}

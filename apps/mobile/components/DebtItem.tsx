@@ -29,9 +29,9 @@ export function DebtItem({ d }: { d: DebtRow }) {
   );
   // Quick buttons beside the row: add to this debt, or record a payment, without opening it.
   return (
-    <View style={{ flexDirection: "row", gap: 6, alignItems: "stretch", opacity: closed ? 0.55 : 1 }}>
+    <View style={{ flexDirection: "row", gap: 6, alignItems: "stretch" }}>
     <Pressable accessibilityRole="button" onPress={() => router.push(`/debt/${d.id}`)}
-      style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: closed ? "transparent" : c.surface, borderRadius: 18, padding: 14, minHeight: 68, borderWidth: 1, borderColor: c.line, borderStartWidth: closed ? 1 : 4, borderStartColor: closed ? c.line : st === "overdue" ? c.overdue : c.primary, opacity: pressed ? 0.8 : 1 })}>
+      style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: closed ? "transparent" : c.surface, borderRadius: 18, padding: 14, minHeight: 68, borderWidth: 1, borderColor: c.line, opacity: pressed ? 0.8 : closed ? 0.55 : 1 })}>
       <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
         <Text style={{ fontWeight: "700", color, fontSize: 16 }}>{name.slice(0, 1).toUpperCase()}</Text>
       </View>
@@ -42,10 +42,10 @@ export function DebtItem({ d }: { d: DebtRow }) {
           {d.title ? <Text style={{ fontSize: 12, color: c.muted, flexShrink: 1 }} numberOfLines={1}>{d.title}</Text> : null}
         </View>
       </View>
-      <Text style={{ fontSize: 16, fontWeight: "700", color: c.ink }}>{formatMoney(d.balance, d.currency, locale)}</Text>
+      <Text style={{ fontSize: 16, fontWeight: "700", color: closed ? c.ink : c.debt }}>{formatMoney(d.balance, d.currency, locale)}</Text>
     </Pressable>
       <View style={{ gap: 6 }}>
-        {qb("add", "+", c.primary)}
+        {qb("add", "+", c.debt)}
         {d.balance > 0 && qb("pay", "−", c.paid)}
       </View>
     </View>

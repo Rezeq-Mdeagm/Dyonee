@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import * as SecureStore from "expo-secure-store";
+import { useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -36,8 +35,7 @@ function Home() {
   const overdue = sumByCurrency(open.filter((d) => daysOverdue({ dueDate: d.due_date, status: "open" }) > 0), (d) => d.balance);
   const collected = currenciesIn([...all, ...txs]).map((cur) => ({ currency: cur, amount: monthlySeries(txs.filter((x) => x.currency === cur), 1)[0]!.collected }));
   const [days, setDays] = useState<number>(3);
-  useEffect(() => { SecureStore.getItemAsync("dyonee_due_days").then((v) => { if (DUE_SOON_OPTIONS.includes(Number(v) as 3)) setDays(Number(v)); }); }, []);
-  const pickDays = (v: number) => { setDays(v); SecureStore.setItemAsync("dyonee_due_days", String(v)); };
+  const pickDays = (v: number) => setDays(v); // always starts at 3 days
   const attention = dueWithin(open, days).slice(0, 8);
   const recent = all.filter((d) => !attention.includes(d)).slice(0, 5);
   const [showLang, setShowLang] = useState(false);
@@ -94,18 +92,18 @@ function Home() {
         <View style={ui.hero}>
           <Text style={{ color: c.heroMuted, fontSize: 13, textAlign: "left" }}>{t(locale, shop ? "home.customersOweYou" : "home.youOwe")}</Text>
           {(owedLines.length ? owedLines : owed.slice(0, 1)).map((p) => (
-            <Text key={p.currency} style={{ color: c.heroInk, fontSize: owedLines.length > 1 ? 28 : 40, fontWeight: "700", textAlign: "left" }}>{formatMoney(p.amount, p.currency, locale)}</Text>
+            <Text key={p.currency} style={{ color: "#F87171", fontSize: owedLines.length > 1 ? 28 : 40, fontWeight: "700", textAlign: "left" }}>{formatMoney(p.amount, p.currency, locale)}</Text>
           ))}
-          {owed.length === 0 && <Text style={{ color: c.heroInk, fontSize: 40, fontWeight: "700", textAlign: "left" }}>{formatMoney(0, "ILS", locale)}</Text>}
+          {owed.length === 0 && <Text style={{ color: "#F87171", fontSize: 40, fontWeight: "700", textAlign: "left" }}>{formatMoney(0, "ILS", locale)}</Text>}
           <View style={ui.row}>
             <Stat label={t(locale, "home.overdue")} value={`${formatTotals(overdue, locale)} · ${sum.overdueCount}`} warn onPress={() => router.replace("/debts")} />
-            <Stat label={t(locale, shop ? "dash.collectedThisMonth" : "ins.paid")} value={formatTotals(collected, locale)} />
+            <Stat label={t(locale, shop ? "dash.collectedThisMonth" : "ins.paid")} value={formatTotals(collected, locale)} good />
           </View>
         </View>
 
         {debts && debts.length > 0 && (
           <View style={{ flexDirection: "row", gap: 10 }}>
-            <Button flex title={`+ ${t(locale, "action.addDebt")}`} onPress={() => router.push("/add")} />
+            <Button flex title={`+ ${t(locale, shop ? "action.addCustomer" : "action.addDebt")}`} onPress={() => router.push("/add")} />
             <Button flex kind="soft" title={`⚡ ${t(locale, "quick.open")}`} onPress={() => router.push("/quick")} />
           </View>
         )}
@@ -115,7 +113,7 @@ function Home() {
           <View style={[ui.card, { alignItems: "center", paddingVertical: 32 }]}>
             <Text style={[ui.h2, { textAlign: "center" }]}>{t(locale, "debt.empty")}</Text>
             <Text style={[ui.muted, { textAlign: "center" }]}>{t(locale, shop ? "onb.shopDesc" : "onb.personalDesc")}</Text>
-            <Button title={`+ ${t(locale, "action.addDebt")}`} onPress={() => router.push("/add")} />
+            <Button title={`+ ${t(locale, shop ? "action.addCustomer" : "action.addDebt")}`} onPress={() => router.push("/add")} />
           </View>
         ) : (
           <>
@@ -136,12 +134,12 @@ function Home() {
   );
 }
 
-function Stat({ label, value, warn, onPress }: { label: string; value: string; warn?: boolean; onPress?: () => void }) {
+function Stat({ label, value, warn, good, onPress }: { label: string; value: string; warn?: boolean; good?: boolean; onPress?: () => void }) {
   const { c } = useApp();
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={{ flex: 1, backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 14, padding: 12 }}>
       <Text style={{ fontSize: 11, color: warn ? "#FDBA8C" : c.heroMuted, textAlign: "left" }}>{label}</Text>
-      <Text style={{ fontSize: 15, fontWeight: "600", color: c.heroInk, marginTop: 2, textAlign: "left" }} numberOfLines={2}>{value}</Text>
+      <Text style={{ fontSize: 15, fontWeight: "600", color: good ? "#5EEAD4" : c.heroInk, marginTop: 2, textAlign: "left" }} numberOfLines={2}>{value}</Text>
     </Pressable>
   );
 }

@@ -13,7 +13,7 @@ export function TabBar() {
   const tabs = [
     { href: "/", label: t(locale, "nav.home"), Icon: IconHome },
     { href: "/debts", label: t(locale, account?.kind === "personal" ? "nav.debts" : "nav.customers"), Icon: IconList },
-    { href: "add", label: t(locale, "action.addDebt"), Icon: IconPlus },
+    { href: "add", label: t(locale, account?.kind === "personal" ? "action.addDebt" : "action.addCustomer"), Icon: IconPlus },
     { href: "/insights", label: t(locale, "nav.insights"), Icon: IconChart },
     { href: "/settings", label: t(locale, "nav.settings"), Icon: IconGear },
   ] as const;

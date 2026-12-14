@@ -7,14 +7,14 @@ export const LIGHT = {
   ink: "#12142B", muted: "#5B6178", primary: "#4338CA", primaryInk: "#FFFFFF", primarySoft: "#E6E7FD",
   hero: "#12142B", heroInk: "#FFFFFF", heroMuted: "#C7CAE0",
   overdue: "#9A3412", overdueBg: "#FDE2CF", paid: "#0F766E", paidBg: "#CDEFE7", soon: "#4338CA", soonBg: "#DCDDFB",
-  bar2: "#9FB0F9", amber: "#D97706",
+  bar2: "#9FB0F9", amber: "#D97706", debt: "#DC2626",
 };
 export const DARK: typeof LIGHT = {
   bg: "#0C0D1A", surface: "#161829", surface2: "#1D2035", line: "#272A42", lineStrong: "#3A3E5C",
   ink: "#ECEEFB", muted: "#A3A8C3", primary: "#8B93FF", primaryInk: "#0C0D1A", primarySoft: "#262A52",
   hero: "#23264A", heroInk: "#FFFFFF", heroMuted: "#C7CAE0",
   overdue: "#FDBA8C", overdueBg: "#3D2216", paid: "#5EEAD4", paidBg: "#12332F", soon: "#A5B4FC", soonBg: "#262A52",
-  bar2: "#4B55B8", amber: "#FBBF24",
+  bar2: "#4B55B8", amber: "#FBBF24", debt: "#F87171",
 };
 export type Colors = typeof LIGHT;
 

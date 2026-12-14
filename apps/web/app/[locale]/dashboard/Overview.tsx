@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { DUE_SOON_OPTIONS, currenciesIn, daysOverdue, dueWithin, monthlySeries, summarize, sumByCurrency, t } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { Totals } from "./Totals";
@@ -19,10 +19,9 @@ export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQ
   const collected = month.map((m) => ({ currency: m.currency, amount: m.collected }));
   const added = month.map((m) => ({ currency: m.currency, amount: m.added }));
 
-  // How far ahead "Due soon" looks, remembered on this device.
+  // How far ahead "Due soon" looks. Always starts at 3 days.
   const [days, setDays] = useState<number>(3);
-  useEffect(() => { const v = Number(localStorage.getItem("dyonee-due-days")); if (DUE_SOON_OPTIONS.includes(v as 3)) setDays(v); }, []);
-  const pickDays = (v: number) => { setDays(v); localStorage.setItem("dyonee-due-days", String(v)); };
+  const pickDays = (v: number) => setDays(v);
   const due = dueWithin(open, days);
 
   if (debts.length === 0) {
@@ -31,7 +30,7 @@ export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQ
         <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 7h16l-1.5 12.5a2 2 0 0 1-2 1.5h-9a2 2 0 0 1-2-1.5z" /><path d="M7 7a5 5 0 0 1 10 0" /></svg>
         <h2>{t(locale, "debt.empty")}</h2>
         <p className="muted">{t(locale, shop ? "onb.shopDesc" : "onb.personalDesc")}</p>
-        <button className="btn btn-primary" onClick={openAdd}><IconPlus /> {t(locale, "action.addDebt")}</button>
+        <button className="btn btn-primary" onClick={openAdd}><IconPlus /> {t(locale, shop ? "action.addCustomer" : "action.addDebt")}</button>
       </div>
     );
   }
@@ -39,9 +38,9 @@ export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQ
   return (
     <>
       <div className="kpis">
-        <div className="card hero">
+        <div className="card">
           <div className="kpi-label">{t(locale, shop ? "home.customersOweYou" : "home.youOwe")}</div>
-          <Totals className="kpi-value" parts={owed} locale={locale} />
+          <Totals className="kpi-value" style={{ color: "var(--debt)" }} parts={owed} locale={locale} />
           <div className="muted">{t(locale, "list.count", { count: sum.open })}</div>
         </div>
         <button className="card" style={{ border: 0, textAlign: "start", cursor: "pointer" }} onClick={() => go("debts")}>

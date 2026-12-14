@@ -54,7 +54,7 @@ function Insights() {
   );
   const max = Math.max(1, ...series.flatMap((p) => [p.added, p.collected]));
   const ages = ageBuckets(open);
-  const AGE = [["current", c.primary], ["d1to30", c.bar2], ["d31to60", c.amber], ["d60plus", c.overdue]] as const;
+  const AGE = [["current", c.amber], ["d1to30", "#F87171"], ["d31to60", c.debt], ["d60plus", "#7F1D1D"]] as const;
   const ageTotal = AGE.reduce((s, [k]) => s + ages[k], 0);
   const top = topContacts(open);
   const month = (m: string) => new Intl.DateTimeFormat(locale, { month: "short" }).format(new Date(m + "-15"));
@@ -107,14 +107,14 @@ function Insights() {
           <Text style={ui.h2}>{t(locale, "ins.monthly")}</Text>
           <Text style={ui.muted}>{t(locale, "ins.monthlyHelp")}</Text>
           <View style={{ flexDirection: "row", gap: 14 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>{dot(c.primary)}<Text style={ui.muted}>{t(locale, "ins.added")}</Text></View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>{dot(c.bar2)}<Text style={ui.muted}>{t(locale, "ins.collected")}</Text></View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>{dot(c.debt)}<Text style={ui.muted}>{t(locale, "ins.added")}</Text></View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>{dot(c.paid)}<Text style={ui.muted}>{t(locale, "ins.collected")}</Text></View>
           </View>
           <View style={{ flexDirection: "row", alignItems: "flex-end", height: 150, gap: 8, borderBottomWidth: 1, borderColor: c.lineStrong }}>
             {series.map((p) => (
               <View key={p.month} style={{ flex: 1, flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: 3 }}>
-                <View style={{ width: 12, height: Math.max(3, (p.added / max) * 140), backgroundColor: c.primary, borderTopLeftRadius: 4, borderTopRightRadius: 4 }} />
-                <View style={{ width: 12, height: Math.max(3, (p.collected / max) * 140), backgroundColor: c.bar2, borderTopLeftRadius: 4, borderTopRightRadius: 4 }} />
+                <View style={{ width: 12, height: Math.max(3, (p.added / max) * 140), backgroundColor: c.debt, borderTopLeftRadius: 4, borderTopRightRadius: 4 }} />
+                <View style={{ width: 12, height: Math.max(3, (p.collected / max) * 140), backgroundColor: c.paid, borderTopLeftRadius: 4, borderTopRightRadius: 4 }} />
               </View>
             ))}
           </View>
@@ -148,7 +148,7 @@ function Insights() {
             <View key={p.name} style={{ gap: 6 }}>
               <View style={ui.row}><Text style={ui.text}>{p.name}</Text><Text style={ui.label}>{money(p.balance)} · {s.total > 0 ? Math.round((p.balance / s.total) * 100) : 0}%</Text></View>
               <View style={{ height: 8, borderRadius: 4, backgroundColor: c.line, overflow: "hidden" }}>
-                <View style={{ height: "100%", width: `${(p.balance / top.top[0]!.balance) * 100}%`, backgroundColor: c.primary }} />
+                <View style={{ height: "100%", width: `${(p.balance / top.top[0]!.balance) * 100}%`, backgroundColor: c.debt }} />
               </View>
             </View>
           ))}

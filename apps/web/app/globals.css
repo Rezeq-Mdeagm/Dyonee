@@ -5,6 +5,8 @@
   --hero: #12142b; --hero-ink: #ffffff; --hero-muted: #c7cae0;
   --overdue: #9a3412; --overdue-bg: #fde2cf; --paid: #0f766e; --paid-bg: #cdefe7; --soon: #4338ca; --soon-bg: #dcddfb;
   --bar-2: #9fb0f9; --amber: #d97706;
+  /* red = money owed (debts), green (--paid) = money paid back, everywhere */
+  --debt: #dc2626; --debt-bg: #fee2e2;
   --shadow: 0 1px 2px rgba(18,20,43,.06), 0 8px 24px rgba(18,20,43,.06);
   --radius: 20px;
   color-scheme: light;
@@ -15,6 +17,7 @@
   --hero: #23264a; --hero-ink: #ffffff; --hero-muted: #c7cae0;
   --overdue: #fdba8c; --overdue-bg: #3d2216; --paid: #5eead4; --paid-bg: #12332f; --soon: #a5b4fc; --soon-bg: #262a52;
   --bar-2: #4b55b8; --amber: #fbbf24;
+  --debt: #f87171; --debt-bg: #3b1518;
   --shadow: 0 1px 2px rgba(0,0,0,.4);
   color-scheme: dark;
 }
@@ -124,14 +127,15 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .row-btn:hover { border-color: var(--line-strong); }
 .row-main { flex: 1; min-width: 0; }
 .row-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row-amount { font-weight: 700; text-align: end; }
+.row-amount { font-weight: 700; text-align: end; color: var(--debt); }
+.is-closed .row-amount { color: inherit; }
 .empty { text-align: center; padding: 40px 16px; }
 .empty svg { color: var(--primary); margin-bottom: 8px; }
 
 .history { list-style: none; padding: 0; margin: 0; }
 .history li { display: flex; justify-content: space-between; gap: 8px; padding-block: 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
 .history li:last-child { border-bottom: 0; }
-.plus { color: var(--overdue); font-weight: 700; }
+.plus { color: var(--debt); font-weight: 700; }
 .minus { color: var(--paid); font-weight: 700; }
 .progress { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; margin-block: 12px 6px; }
 .progress > div { height: 100%; background: var(--paid); border-radius: 5px; }
@@ -176,7 +180,7 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .row-wrap { display: flex; align-items: stretch; gap: 6px; }
 .row-wrap .row-btn { flex: 1; min-width: 0; }
 .row-quick { display: flex; flex-direction: column; gap: 6px; }
-.quick-btn { flex: 1; min-width: 44px; min-height: 31px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--primary); font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.quick-btn { flex: 1; min-width: 44px; min-height: 31px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--debt); font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .quick-btn.pay { color: var(--paid); }
 .quick-btn:hover { border-color: var(--line-strong); }
 /* Insights: who to remind first / due this week */
@@ -201,8 +205,5 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .acct-add { color: var(--primary); font-weight: 600; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; margin-top: 4px; }
 @media (max-width: 640px) { .acct-text { max-width: 120px; } .acct-menu { inset-inline-start: auto; inset-inline-end: 0; } }
 /* Customers: open ones stand out, settled ones are dimmed */
-.row-btn.is-open { border-inline-start: 4px solid var(--primary); }
-.row-btn.is-late { border-inline-start-color: var(--overdue); }
 .row-btn.is-closed { opacity: .55; background: transparent; box-shadow: none; }
 .row-btn.is-closed:hover, .row-btn.is-closed:focus-visible { opacity: .85; }
-.row-wrap.is-closed .quick-btn { opacity: .55; }

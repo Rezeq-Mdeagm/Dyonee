@@ -5,7 +5,7 @@ import { ageBuckets, currenciesIn, formatMoney, insightSummary, t, topContacts, 
 import type { AppCtx } from "./DashboardApp";
 
 const AGE_KEYS = ["current", "d1to30", "d31to60", "d60plus"] as const;
-const AGE_COLORS: Record<(typeof AGE_KEYS)[number], string> = { current: "var(--primary)", d1to30: "var(--bar-2)", d31to60: "var(--amber)", d60plus: "var(--overdue)" };
+const AGE_COLORS: Record<(typeof AGE_KEYS)[number], string> = { current: "var(--amber)", d1to30: "#f87171", d31to60: "var(--debt)", d60plus: "#7f1d1d" };
 const LIST_MAX = 5;
 
 export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDebt }: AppCtx) {
@@ -59,15 +59,15 @@ export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDe
         </div>
       )}
       <div className="kpis">
-        <div className="card hero">
+        <div className="card">
           <div className="kpi-label">{t(locale, "ins.glance")}</div>
-          <div className="kpi-value num">{money(s.thisMonth.collected)}</div>
+          <div className="kpi-value num" style={{ color: "var(--paid)" }}>{money(s.thisMonth.collected)}</div>
           <div className="muted">{t(locale, shop ? "ins.glanceShop" : "ins.glanceMe", { collected: money(s.thisMonth.collected), added: money(s.thisMonth.added) })}</div>
           <div className="muted" style={{ marginTop: 4, fontWeight: 600 }}>{vs}</div>
         </div>
         <div className="card">
           <div className="kpi-label">{t(locale, "ins.owedNow")}</div>
-          <div className="kpi-value num">{money(s.total)}</div>
+          <div className="kpi-value num" style={{ color: "var(--debt)" }}>{money(s.total)}</div>
           <div className="muted">{t(locale, "ins.owedBody", { count: s.customers })}</div>
         </div>
         <div className="card">
@@ -99,14 +99,14 @@ export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDe
         <section className="card">
           <h2 style={{ fontSize: 18 }}>{t(locale, "ins.monthly")}</h2>
           <p className="muted" style={{ marginTop: 0 }}>{t(locale, "ins.monthlyHelp")}</p>
-          <p className="muted">{dot("var(--primary)")}{t(locale, "ins.added")} &nbsp; {dot("var(--bar-2)")}{t(locale, "ins.collected")}</p>
+          <p className="muted">{dot("var(--debt)")}{t(locale, "ins.added")} &nbsp; {dot("var(--paid)")}{t(locale, "ins.collected")}</p>
           {/* Flexbox bars, so the chart mirrors itself in right-to-left languages. */}
           <div role="img" aria-label={s.series.map((p) => `${month(p.month)}: ${money(p.added)} / ${money(p.collected)}`).join("; ")}
             style={{ display: "flex", alignItems: "flex-end", gap: 10, height: H, borderBottom: "1px solid var(--line-strong)" }}>
             {s.series.map((p) => (
               <div key={p.month} style={{ flex: 1, display: "flex", justifyContent: "center", alignItems: "flex-end", gap: 4, height: "100%" }}>
-                <div title={`${t(locale, "ins.added")}: ${money(p.added)}`} style={{ width: "34%", maxWidth: 22, height: Math.max(3, (p.added / max) * (H - 8)), background: "var(--primary)", borderRadius: "5px 5px 0 0" }} />
-                <div title={`${t(locale, "ins.collected")}: ${money(p.collected)}`} style={{ width: "34%", maxWidth: 22, height: Math.max(3, (p.collected / max) * (H - 8)), background: "var(--bar-2)", borderRadius: "5px 5px 0 0" }} />
+                <div title={`${t(locale, "ins.added")}: ${money(p.added)}`} style={{ width: "34%", maxWidth: 22, height: Math.max(3, (p.added / max) * (H - 8)), background: "var(--debt)", borderRadius: "5px 5px 0 0" }} />
+                <div title={`${t(locale, "ins.collected")}: ${money(p.collected)}`} style={{ width: "34%", maxWidth: 22, height: Math.max(3, (p.collected / max) * (H - 8)), background: "var(--paid)", borderRadius: "5px 5px 0 0" }} />
               </div>
             ))}
           </div>
@@ -143,7 +143,7 @@ export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDe
                       <span>{c.name}</span>
                       <span><b className="num">{money(c.balance)}</b> <span className="muted num">· {pct}%</span></span>
                     </div>
-                    <div className="progress" style={{ marginBlock: 6 }}><div style={{ width: `${pct}%`, background: "var(--primary)" }} /></div>
+                    <div className="progress" style={{ marginBlock: 6 }}><div style={{ width: `${pct}%`, background: "var(--debt)" }} /></div>
                   </div>
                 );
               })}
