@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { t, updateAccount } from "@dyonee/core";
+import { deleteAccount, t, updateAccount, type AccountRow } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { IconLogout } from "../components/Icons";
 import { useApp } from "../lib/app";
@@ -23,6 +23,17 @@ function Settings() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [saved, setSaved] = useState(false);
+
+  function askRemove(a: AccountRow) {
+    Alert.alert(t(locale, "acct.removeQ", { name: a.name }), t(locale, "acct.removeBody"), [
+      { text: t(locale, "debt.cancel"), style: "cancel" },
+      { text: t(locale, "acct.removeYes"), style: "destructive", onPress: async () => {
+        if (!supabase) return;
+        try { await deleteAccount(supabase, a.id); await reloadAccounts(); }
+        catch (e) { Alert.alert(t(locale, "common.error", { message: (e as Error).message })); }
+      } },
+    ]);
+  }
 
   async function save() {
     if (!supabase || !renaming || !name.trim()) return;
@@ -65,6 +76,10 @@ function Settings() {
               <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { setRenaming(a.id); setName(a.name); }}
                 style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: c.primarySoft }}>
                 <Text style={{ color: c.primary, fontWeight: "600" }}>{t(locale, "acct.rename")}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => askRemove(a)}
+                style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: c.overdueBg }}>
+                <Text style={{ color: c.overdue, fontWeight: "600" }}>{t(locale, "acct.remove")}</Text>
               </Pressable>
             </View>
           ))}

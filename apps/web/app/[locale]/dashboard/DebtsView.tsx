@@ -6,14 +6,15 @@ import type { AppCtx } from "./DashboardApp";
 import { DebtItem } from "./DebtItem";
 import { IconDownload, IconSearch } from "../../components/Icons";
 
-const FILTERS: DebtFilter[] = ["open", "overdue", "soon", "paid", "all"];
+const FILTERS: DebtFilter[] = ["all", "open", "overdue", "soon", "paid"];
 const SORTS: DebtSort[] = ["due", "amount", "name", "recent"];
 
 export function DebtsView({ locale, account, debts, openDebt, openQuick }: AppCtx) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<DebtFilter>("open");
+  const [filter, setFilter] = useState<DebtFilter>("all");
   const [sort, setSort] = useState<DebtSort>("due");
-  const rows = useMemo(() => filterDebts(debts, query, filter, sort), [debts, query, filter, sort]);
+  // Everyone is shown by default: open ones first and highlighted, settled ones after and dimmed.
+  const rows = useMemo(() => [...filterDebts(debts, query, filter, sort)].sort((a, b) => Number(a.status === "paid") - Number(b.status === "paid")), [debts, query, filter, sort]);
 
   function exportCsv() {
     const csv = debtsToCsv(rows, [t(locale, "col.name"), t(locale, "debt.phone"), t(locale, "debt.note"), t(locale, "col.balance"), t(locale, "col.due"), t(locale, "col.status")]);

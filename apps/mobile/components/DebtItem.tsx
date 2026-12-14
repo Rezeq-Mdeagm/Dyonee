@@ -15,6 +15,8 @@ export function stateInfo(locale: Locale, d: DebtRow) {
 export function DebtItem({ d }: { d: DebtRow }) {
   const { c, locale } = useApp();
   const { st, label } = stateInfo(locale, d);
+  // Settled customers are dimmed so the open ones stand out.
+  const closed = st === "paid";
   const color = st === "overdue" ? c.overdue : st === "soon" ? c.soon : st === "paid" ? c.muted : c.paid;
   const bg = st === "overdue" ? c.overdueBg : st === "soon" ? c.soonBg : st === "paid" ? c.surface2 : c.paidBg;
   const name = d.contact?.name ?? "?";
@@ -27,9 +29,9 @@ export function DebtItem({ d }: { d: DebtRow }) {
   );
   // Quick buttons beside the row: add to this debt, or record a payment, without opening it.
   return (
-    <View style={{ flexDirection: "row", gap: 6, alignItems: "stretch" }}>
+    <View style={{ flexDirection: "row", gap: 6, alignItems: "stretch", opacity: closed ? 0.55 : 1 }}>
     <Pressable accessibilityRole="button" onPress={() => router.push(`/debt/${d.id}`)}
-      style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.surface, borderRadius: 18, padding: 14, minHeight: 68, borderWidth: 1, borderColor: c.line, opacity: pressed ? 0.8 : 1 })}>
+      style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: closed ? "transparent" : c.surface, borderRadius: 18, padding: 14, minHeight: 68, borderWidth: 1, borderColor: c.line, borderStartWidth: closed ? 1 : 4, borderStartColor: closed ? c.line : st === "overdue" ? c.overdue : c.primary, opacity: pressed ? 0.8 : 1 })}>
       <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
         <Text style={{ fontWeight: "700", color, fontSize: 16 }}>{name.slice(0, 1).toUpperCase()}</Text>
       </View>

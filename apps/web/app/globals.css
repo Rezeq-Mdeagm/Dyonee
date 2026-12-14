@@ -200,3 +200,9 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .acct-item .ins-name + .muted { display: block; }
 .acct-add { color: var(--primary); font-weight: 600; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; margin-top: 4px; }
 @media (max-width: 640px) { .acct-text { max-width: 120px; } .acct-menu { inset-inline-start: auto; inset-inline-end: 0; } }
+/* Customers: open ones stand out, settled ones are dimmed */
+.row-btn.is-open { border-inline-start: 4px solid var(--primary); }
+.row-btn.is-late { border-inline-start-color: var(--overdue); }
+.row-btn.is-closed { opacity: .55; background: transparent; box-shadow: none; }
+.row-btn.is-closed:hover, .row-btn.is-closed:focus-visible { opacity: .85; }
+.row-wrap.is-closed .quick-btn { opacity: .55; }

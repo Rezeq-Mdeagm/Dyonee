@@ -10,7 +10,7 @@ import { DebtItem } from "../components/DebtItem";
 import { Chips } from "../components/Chips";
 import { IconSearch, IconShare } from "../components/Icons";
 
-const FILTERS: DebtFilter[] = ["open", "overdue", "soon", "paid", "all"];
+const FILTERS: DebtFilter[] = ["all", "open", "overdue", "soon", "paid"];
 const SORTS: DebtSort[] = ["due", "amount", "name", "recent"];
 
 export default function Debts() {
@@ -21,9 +21,10 @@ function DebtsList() {
   const { locale, account, ui, c } = useApp();
   const { debts } = useAccountData();
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<DebtFilter>("open");
+  const [filter, setFilter] = useState<DebtFilter>("all");
   const [sort, setSort] = useState<DebtSort>("due");
-  const rows = useMemo(() => filterDebts(debts ?? [], query, filter, sort), [debts, query, filter, sort]);
+  // Everyone is shown by default: open ones first, settled ones after (dimmed).
+  const rows = useMemo(() => [...filterDebts(debts ?? [], query, filter, sort)].sort((a, b) => Number(a.status === "paid") - Number(b.status === "paid")), [debts, query, filter, sort]);
   // One total per currency; different currencies are never added together.
   const total = formatTotals(sumByCurrency(rows.filter((d) => d.status === "open"), (d) => d.balance), locale);
 

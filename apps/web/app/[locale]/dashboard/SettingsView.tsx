@@ -2,15 +2,17 @@
 
 import { useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { LOCALES, LOCALE_LABELS, t, updateAccount, type AccountRow } from "@dyonee/core";
+import { LOCALES, LOCALE_LABELS, deleteAccount, t, updateAccount, type AccountRow } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { ThemePicker } from "../../components/ThemeToggle";
 import { IconLogout } from "../../components/Icons";
+import { ConfirmDialog } from "./ConfirmDialog";
 
 export function SettingsView({ db, locale, account, accounts, email, toast, onAccountsChanged, onAddAccount, onSignOut }: AppCtx & {
   db: SupabaseClient; email: string; accounts: AccountRow[]; onAccountsChanged: () => Promise<void>; onAddAccount: () => void; onSignOut: () => void;
 }) {
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<AccountRow | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -50,11 +52,23 @@ export function SettingsView({ db, locale, account, accounts, email, toast, onAc
                 <b>{a.name}</b>{a.id === account.id && <span className="muted"> · {t(locale, "acct.current")}</span>}
                 <br /><span className="muted">{t(locale, a.kind === "shop" ? "mode.shop" : "mode.personal")}</span>
               </span>
-              <button className="btn btn-sm btn-soft" onClick={() => { setRenaming(a.id); setName(a.name); }}>{t(locale, "acct.rename")}</button>
+              <span style={{ display: "flex", gap: 6 }}>
+                <button className="btn btn-sm btn-soft" onClick={() => { setRenaming(a.id); setName(a.name); }}>{t(locale, "acct.rename")}</button>
+                <button className="btn btn-sm btn-ghost" style={{ color: "var(--overdue)" }} onClick={() => setRemoving(a)}>{t(locale, "acct.remove")}</button>
+              </span>
             </li>
           ))}
         </ul>
         <button className="btn btn-soft" style={{ marginTop: 12 }} onClick={onAddAccount}>{t(locale, "settings.addAccount")}</button>
+        {removing && (
+          <ConfirmDialog title={t(locale, "acct.removeQ", { name: removing.name })} body={t(locale, "acct.removeBody")}
+            confirmLabel={t(locale, "acct.removeYes")} cancelLabel={t(locale, "debt.cancel")} onCancel={() => setRemoving(null)}
+            onConfirm={async () => {
+              await deleteAccount(db, removing.id);
+              if (localStorage.getItem("dyonee-account") === removing.id) localStorage.removeItem("dyonee-account");
+              setRemoving(null); toast(t(locale, "acct.removed")); await onAccountsChanged();
+            }} />
+        )}
       </section>
 
       <section className="card">

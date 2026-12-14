@@ -22,7 +22,7 @@ export function DebtItem({ d, locale, onOpen, onQuick }: { d: DebtRow; locale: L
   const name = d.contact?.name ?? "?";
   const remind = reminderDaysLeft(d);
   const row = (
-    <button className="row-btn" onClick={onOpen}>
+    <button className={`row-btn ${st === "paid" ? "is-closed" : st === "overdue" ? "is-open is-late" : "is-open"}`} onClick={onOpen}>
       <span className="avatar" style={st === "overdue" ? { background: "var(--overdue-bg)", color: "var(--overdue)" } : undefined}>{name.slice(0, 1).toUpperCase()}</span>
       <span className="row-main">
         <span className="row-name" style={{ display: "block" }}>{name}</span>
@@ -34,7 +34,7 @@ export function DebtItem({ d, locale, onOpen, onQuick }: { d: DebtRow; locale: L
   if (!onQuick) return row;
   // Quick buttons beside the row: add to this debt, or record a payment, without opening it.
   return (
-    <div className="row-wrap">
+    <div className={`row-wrap${st === "paid" ? " is-closed" : ""}`}>
       {row}
       <div className="row-quick">
         <button type="button" className="quick-btn" onClick={() => onQuick("add")} aria-label={`${t(locale, "quick.addDebt")} · ${name}`} title={t(locale, "quick.addDebt")}><IconPlus size={18} /></button>

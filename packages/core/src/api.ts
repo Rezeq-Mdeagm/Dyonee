@@ -311,6 +311,16 @@ export async function deleteDebt(db: SupabaseClient, debtId: string) {
   check(await db.from("debts").delete().eq("id", debtId));
 }
 
+/** Remove a customer together with all of their debts and history. */
+export async function deleteContact(db: SupabaseClient, contactId: string) {
+  check(await db.from("contacts").delete().eq("id", contactId));
+}
+
+/** Remove a whole account with its customers, debts and history (owner only). */
+export async function deleteAccount(db: SupabaseClient, accountId: string) {
+  check(await db.rpc("delete_account", { p_account_id: accountId }));
+}
+
 export async function updateAccount(db: SupabaseClient, accountId: string, fields: Partial<Pick<AccountRow, "name" | "currency" | "locale">>) {
   check(await db.from("accounts").update(fields).eq("id", accountId));
 }

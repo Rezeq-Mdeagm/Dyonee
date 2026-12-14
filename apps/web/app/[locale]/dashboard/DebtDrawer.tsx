@@ -3,18 +3,19 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { currencySymbol,
-  DEFAULT_CURRENCY, PAYMENT_METHODS, addCharge, formatDateTime, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
+  DEFAULT_CURRENCY, PAYMENT_METHODS, addCharge, formatDateTime, deleteContact, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { stateLabel, formatDate } from "./DebtItem";
 import { IconBell, IconClose, IconSend, IconUndo } from "../../components/Icons";
 import { CurrencyPicker } from "./Totals";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { NO_SCHEDULE, ScheduleFields, fromSchedule, remindLabel, toSchedule, type Schedule } from "./ScheduleFields";
 
 type Panel = "pay" | "add" | "edit" | null;
 
-export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast }: AppCtx & { db: SupabaseClient; debtId: string; onClose: () => void }) {
+export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload, toast }: AppCtx & { db: SupabaseClient; debtId: string; onClose: () => void }) {
   const [data, setData] = useState<{ debt: DebtRow; txs: TxRow[] } | null>(null);
   const [panel, setPanel] = useState<Panel>("add");
   const [amount, setAmount] = useState("");
@@ -25,6 +26,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
   const [methodDetail, setMethodDetail] = useState("");
   const [undoId, setUndoId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [removeCustomer, setRemoveCustomer] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [currency, setCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
@@ -247,6 +249,15 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
               <button className="btn btn-ghost" onClick={() => setConfirmDelete(false)}>{t(locale, "debt.cancel")}</button>
             </div>
           </div>
+        )}
+        <button className="btn btn-ghost btn-block" style={{ marginTop: 8, color: "var(--overdue)" }} onClick={() => setRemoveCustomer(true)}>{t(locale, "cust.remove")}</button>
+        {removeCustomer && (
+          <ConfirmDialog
+            title={t(locale, "cust.removeQ", { name: debt.contact?.name ?? "" })}
+            body={t(locale, "cust.removeBody", { name: debt.contact?.name ?? "", count: Math.max(1, debts.filter((x) => x.contact_id === debt.contact_id).length) })}
+            confirmLabel={t(locale, "acct.removeYes")} cancelLabel={t(locale, "debt.cancel")}
+            onCancel={() => setRemoveCustomer(false)}
+            onConfirm={async () => { await deleteContact(db, debt.contact_id); toast(t(locale, "cust.removed")); await reload(); onClose(); }} />
         )}
       </div>
     </div>

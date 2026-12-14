@@ -3,11 +3,12 @@ import { ActivityIndicator, Alert, I18nManager, Linking, Pressable, ScrollView, 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { currencySymbol,
-  CURRENCIES, PAYMENT_METHODS, addCharge, formatDateTime, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
+  CURRENCIES, PAYMENT_METHODS, addCharge, formatDateTime, deleteContact, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import { supabase } from "../../lib/supabase";
 import { useApp } from "../../lib/app";
+import { useAccountData } from "../../lib/data";
 import { Field } from "../../components/Field";
 import { Button } from "../../components/Button";
 import { Chips } from "../../components/Chips";
@@ -20,6 +21,7 @@ type Panel = "pay" | "add" | "edit";
 export default function DebtScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { account, locale, bump, ui, c } = useApp();
+  const { debts: all } = useAccountData();
   const [data, setData] = useState<{ debt: DebtRow; txs: TxRow[] } | null>(null);
   const [panel, setPanel] = useState<Panel>("add");
   const [amount, setAmount] = useState("");
@@ -83,6 +85,14 @@ export default function DebtScreen() {
     Alert.alert(t(locale, "debt.delete"), t(locale, "debt.deleteConfirm"), [
       { text: t(locale, "debt.cancel"), style: "cancel" },
       { text: t(locale, "debt.delete"), style: "destructive", onPress: async () => { await deleteDebt(db, debt.id); bump(); router.back(); } },
+    ]);
+  }
+
+  function askRemoveCustomer() {
+    const name = debt.contact?.name ?? "";
+    Alert.alert(t(locale, "cust.removeQ", { name }), t(locale, "cust.removeBody", { name, count: Math.max(1, (all ?? []).filter((x) => x.contact_id === debt.contact_id).length) }), [
+      { text: t(locale, "debt.cancel"), style: "cancel" },
+      { text: t(locale, "acct.removeYes"), style: "destructive", onPress: async () => { await deleteContact(db, debt.contact_id); bump(); router.back(); } },
     ]);
   }
 
@@ -222,6 +232,7 @@ export default function DebtScreen() {
           })}
         </View>
         <Button kind="danger" title={t(locale, "debt.delete")} onPress={askDelete} />
+        <Button ghost title={t(locale, "cust.remove")} onPress={askRemoveCustomer} />
       </ScrollView>
     </SafeAreaView>
   );

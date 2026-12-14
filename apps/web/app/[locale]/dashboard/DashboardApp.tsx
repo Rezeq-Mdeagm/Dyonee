@@ -70,7 +70,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
       const rows = await listAccounts(supabase);
       setAccounts(rows);
       const saved = localStorage.getItem("dyonee-account");
-      setAccountId((cur) => cur ?? (rows.some((r) => r.id === saved) ? saved : rows[0]?.id ?? null));
+      setAccountId((cur) => (cur && rows.some((r) => r.id === cur) ? cur : rows.some((r) => r.id === saved) ? saved : rows[0]?.id ?? null));
     } catch (e) { setError((e as Error).message); }
   }, []);
   useEffect(() => { if (session) loadAccounts(); }, [session, loadAccounts]);
