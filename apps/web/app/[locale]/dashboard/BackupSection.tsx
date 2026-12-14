@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  BACKUP_FREQUENCIES, backupCsv, backupFileName, emailBackupNow, errorText, formatDateTime, getBackupSettings, loadBackupData, saveBackupSettings, t,
+  BACKUP_FREQUENCIES, BACKUP_HOURS, hourLabel, backupCsv, backupFileName, emailBackupNow, errorText, formatDateTime, getBackupSettings, loadBackupData, saveBackupSettings, t,
   type AccountRow, type BackupFrequency, type Locale,
 } from "@dyonee/core";
 import { IconDownload } from "../../components/Icons";
@@ -13,11 +13,12 @@ export function BackupSection({ db, locale, account, email, toast }: { db: Supab
   const [freq, setFreq] = useState<BackupFrequency>("off");
   const [to, setTo] = useState(email);
   const [last, setLast] = useState<string | null>(null);
+  const [hour, setHour] = useState(8);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    getBackupSettings(db).then((s) => { setFreq(s.frequency); setTo(s.email ?? email); setLast(s.last_sent_at); }).catch(() => null);
+    getBackupSettings(db).then((s) => { setFreq(s.frequency); setTo(s.email ?? email); setLast(s.last_sent_at); setHour(s.send_hour ?? 8); }).catch(() => null);
   }, [db, email]);
 
   async function download() {
@@ -34,15 +35,15 @@ export function BackupSection({ db, locale, account, email, toast }: { db: Supab
     finally { setBusy(null); }
   }
 
-  async function save(f: BackupFrequency, address = to) {
-    setFreq(f); setError(null);
-    try { await saveBackupSettings(db, f, address); toast(t(locale, "toast.saved")); } catch (e) { setError(errorText(locale, e)); }
+  async function save(f: BackupFrequency, address = to, h = hour) {
+    setFreq(f); setHour(h); setError(null);
+    try { await saveBackupSettings(db, f, address, h); toast(t(locale, "toast.saved")); } catch (e) { setError(errorText(locale, e)); }
   }
 
   async function sendNow() {
     setBusy("email"); setError(null);
     try {
-      await saveBackupSettings(db, freq, to);
+      await saveBackupSettings(db, freq, to, hour);
       const sentTo = await emailBackupNow(db);
       setLast(new Date().toISOString());
       toast(t(locale, "backup.sent", { email: sentTo }));
@@ -60,6 +61,14 @@ export function BackupSection({ db, locale, account, email, toast }: { db: Supab
       <div className="chips" role="group" aria-label={t(locale, "backup.auto")} style={{ marginBottom: 12 }}>
         {BACKUP_FREQUENCIES.map((f) => <button type="button" key={f} className="chip-btn" aria-pressed={freq === f} onClick={() => save(f)}>{t(locale, `backup.${f}`)}</button>)}
       </div>
+      {freq !== "off" && (
+        <>
+          <div className="muted" style={{ fontSize: 14, marginBottom: 6 }}>{t(locale, "backup.time")}</div>
+          <div className="chips" role="group" aria-label={t(locale, "backup.time")} style={{ marginBottom: 12 }}>
+            {BACKUP_HOURS.map((h) => <button type="button" key={h} className="chip-btn" aria-pressed={hour === h} onClick={() => save(freq, to, h)}>{hourLabel(locale, h)}</button>)}
+          </div>
+        </>
+      )}
       <label className="field">{t(locale, "backup.sendTo")}
         <input type="email" dir="ltr" value={to} onChange={(e) => setTo(e.target.value)} onBlur={() => { if (to.trim() && freq !== "off") save(freq, to); }} />
       </label>

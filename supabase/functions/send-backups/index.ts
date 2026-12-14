@@ -63,6 +63,11 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 const DAYS: Record<string, number> = { daily: 1, weekly: 7, monthly: 30 };
 
+function localHour(tz: string | null): number {
+  try { return Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: tz || "Asia/Jerusalem" }).format(new Date())); }
+  catch { return Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Asia/Jerusalem" }).format(new Date())); }
+}
+
 function base64(text: string): string {
   const bytes = new TextEncoder().encode(text);
   let bin = "";
@@ -121,11 +126,12 @@ Deno.serve(async (req) => {
     return json({ email: to });
   }
 
-  // Daily job: everyone whose backup is due (a couple of hours early is fine, so the time of day doesn't drift).
-  const { data: due } = await db.from("backup_settings").select("user_id, frequency, email, last_sent_at").neq("frequency", "off");
+  // Hourly job: everyone whose chosen hour it is now (in their time zone) and whose backup is due.
+  const { data: due } = await db.from("backup_settings").select("user_id, frequency, email, last_sent_at, send_hour, tz").neq("frequency", "off");
   let sent = 0;
   for (const s of due ?? []) {
     const gap = DAYS[s.frequency] ?? 1;
+    if (localHour(s.tz) !== (s.send_hour ?? 8)) continue;
     if (s.last_sent_at && Date.now() - Date.parse(s.last_sent_at) < gap * 86_400_000 - 3 * 3_600_000) continue;
     const { data: u } = await db.auth.admin.getUserById(s.user_id);
     const user = u?.user;

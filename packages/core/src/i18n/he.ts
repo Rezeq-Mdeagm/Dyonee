@@ -234,6 +234,7 @@ export const he: Messages = {
   "settings.addAccount": "הוספת חשבון נוסף",
   "settings.save": "שמירת שינויים",
   "settings.signedInAs": "מחובר בתור {email}",
+  "backup.time": "באיזו שעה",
   "inv.declined": "ההזמנה נדחתה",
   "inv.joined": "הצטרפת ל{account}",
   "inv.decline": "דחייה",

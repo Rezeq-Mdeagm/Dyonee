@@ -234,6 +234,7 @@ export const ar: Messages = {
   "settings.addAccount": "إضافة حساب آخر",
   "settings.save": "حفظ التغييرات",
   "settings.signedInAs": "مسجّل الدخول كـ {email}",
+  "backup.time": "في أي ساعة",
   "inv.declined": "تم رفض الدعوة",
   "inv.joined": "انضممت إلى {account}",
   "inv.decline": "رفض",

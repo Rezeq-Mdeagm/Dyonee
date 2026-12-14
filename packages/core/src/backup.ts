@@ -77,20 +77,27 @@ export function backupFileName(accountName: string, now = new Date()) {
 // --- Automatic email backups
 
 export type BackupFrequency = "off" | "daily" | "weekly" | "monthly";
+/** Hours offered for the automatic backup, in the person's own time zone. */
+export const BACKUP_HOURS = [6, 8, 10, 12, 14, 16, 18, 20, 22];
+export function hourLabel(locale: string, hour: number) {
+  const d = new Date(2026, 0, 1, hour, 0);
+  return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(d);
+}
 export const BACKUP_FREQUENCIES: BackupFrequency[] = ["off", "daily", "weekly", "monthly"];
 
-export interface BackupSettings { frequency: BackupFrequency; email: string | null; last_sent_at: string | null }
+export interface BackupSettings { frequency: BackupFrequency; email: string | null; last_sent_at: string | null; send_hour: number }
 
 export async function getBackupSettings(db: SupabaseClient): Promise<BackupSettings> {
-  const r = await db.from("backup_settings").select("frequency, email, last_sent_at").maybeSingle();
+  const r = await db.from("backup_settings").select("frequency, email, last_sent_at, send_hour").maybeSingle();
   if (r.error) throw new Error(r.error.message);
-  return (r.data as BackupSettings | null) ?? { frequency: "off", email: null, last_sent_at: null };
+  return (r.data as BackupSettings | null) ?? { frequency: "off", email: null, last_sent_at: null, send_hour: 8 };
 }
 
-export async function saveBackupSettings(db: SupabaseClient, frequency: BackupFrequency, email: string) {
+export async function saveBackupSettings(db: SupabaseClient, frequency: BackupFrequency, email: string, sendHour = 8) {
   const { data } = await db.auth.getUser();
   if (!data.user) throw new Error("not signed in");
-  const r = await db.from("backup_settings").upsert({ user_id: data.user.id, frequency, email: email.trim().toLowerCase() || null, updated_at: new Date().toISOString() });
+  const r = await db.from("backup_settings").upsert({ user_id: data.user.id, frequency, email: email.trim().toLowerCase() || null, send_hour: sendHour,
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Jerusalem", updated_at: new Date().toISOString() });
   if (r.error) throw new Error(r.error.message);
 }
 

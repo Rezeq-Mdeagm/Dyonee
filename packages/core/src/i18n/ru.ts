@@ -234,6 +234,7 @@ export const ru: Messages = {
   "settings.addAccount": "Добавить аккаунт",
   "settings.save": "Сохранить",
   "settings.signedInAs": "Вы вошли как {email}",
+  "backup.time": "Во сколько",
   "inv.declined": "Приглашение отклонено",
   "inv.joined": "Вы присоединились к {account}",
   "inv.decline": "Отклонить",

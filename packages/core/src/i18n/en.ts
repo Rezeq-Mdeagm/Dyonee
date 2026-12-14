@@ -232,6 +232,7 @@ export const en = {
   "settings.addAccount": "Add another account",
   "settings.save": "Save changes",
   "settings.signedInAs": "Signed in as {email}",
+  "backup.time": "What time",
   "inv.declined": "Invite declined",
   "inv.joined": "You joined {account}",
   "inv.decline": "Decline",
