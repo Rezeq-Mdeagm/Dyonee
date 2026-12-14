@@ -3,18 +3,19 @@ import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as Notifications from "expo-notifications";
 import { AppProvider, useApp } from "../lib/app";
+import { LockGate } from "../lib/lock";
 
 function Shell() {
   const { dark, c } = useApp();
   return (
-    <>
+    <LockGate>
       <StatusBar style={dark ? "light" : "dark"} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: "fade" }}>
         <Stack.Screen name="add" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="quick" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="sign-out" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
       </Stack>
-    </>
+    </LockGate>
   );
 }
 

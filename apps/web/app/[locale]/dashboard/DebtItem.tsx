@@ -1,7 +1,8 @@
 "use client";
 
-import { daysOverdue, daysUntil, debtState, formatMoney, reminderDaysLeft, t, type DebtRow, type Locale } from "@dyonee/core";
+import { balanceText, daysOverdue, daysUntil, debtState, reminderDaysLeft, t, type DebtRow, type Locale } from "@dyonee/core";
 import { IconBell, IconPlus } from "../../components/Icons";
+import { Avatar } from "./Avatar";
 
 export function stateLabel(locale: Locale, d: DebtRow) {
   const st = debtState(d);
@@ -30,12 +31,12 @@ export function DebtItem({ d, locale, onOpen, onQuick }: { d: DebtRow; locale: L
   const remind = reminderDaysLeft(d);
   const row = (
     <button className={`row-btn ${st === "paid" ? "is-closed" : st === "overdue" ? "is-open is-late" : "is-open"}`} onClick={onOpen}>
-      <span className="avatar" style={st === "overdue" ? { background: "var(--overdue-bg)", color: "var(--overdue)" } : undefined}>{name.slice(0, 1).toUpperCase()}</span>
+      <Avatar name={name} photo={d.contact?.photo_path} style={st === "overdue" ? { background: "var(--overdue-bg)", color: "var(--overdue)" } : undefined} />
       <span className="row-main">
         <span className="row-name" style={{ display: "block" }}>{name}</span>
         <span className="muted" style={{ fontSize: 13 }}><span className={`chip ${st}`}>{label}</span>{remind != null && <span title={remind === 0 ? t(locale, "debt.remindToday") : t(locale, "debt.remindSoon", { days: remind })} style={{ color: "var(--soon)", marginInlineStart: 6, verticalAlign: "middle" }}><IconBell size={14} /></span>}{d.title ? ` · ${d.title}` : ""}</span>
       </span>
-      <span className="row-amount num">{formatMoney(d.balance, d.currency, locale)}</span>
+      <span className={`row-amount num${d.balance < 0 ? " credit" : ""}`}>{balanceText(locale, d.balance, d.currency)}</span>
     </button>
   );
   if (!onQuick) return row;

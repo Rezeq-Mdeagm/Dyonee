@@ -22,7 +22,7 @@ function greeting(locale: Parameters<typeof t>[0]) {
 }
 
 function Home() {
-  const { account, accounts, setAccountId, locale, ui, c } = useApp();
+  const { account, accounts, setAccountId, locale, ui, c, canEdit } = useApp();
   const { debts, txs, error, reload } = useAccountData(true);
   const [refreshing, setRefreshing] = useState(false);
   const acc = account!;
@@ -78,7 +78,7 @@ function Home() {
                 style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12, backgroundColor: a.id === acc.id ? c.primarySoft : "transparent" }}>
                 <View style={{ flex: 1 }}>
                   <Text style={ui.label}>{a.name}</Text>
-                  <Text style={ui.muted}>{t(locale, a.kind === "shop" ? "mode.shop" : "mode.personal")}</Text>
+                  <Text style={ui.muted}>{t(locale, a.kind === "shop" ? "mode.shop" : "mode.personal")}{a.role !== "owner" ? ` · ${t(locale, a.role === "viewer" ? "share.viewOnlyBadge" : "share.staff")}` : ""}</Text>
                 </View>
                 {a.id === acc.id && <Text style={{ color: c.primary, fontWeight: "700" }}>✓</Text>}
               </Pressable>
@@ -101,7 +101,8 @@ function Home() {
           </View>
         </View>
 
-        {debts && debts.length > 0 && (
+        {!canEdit && <Text style={[ui.error, { color: c.primary, backgroundColor: c.primarySoft, fontWeight: "600" }]}>👁 {t(locale, "share.viewOnlyNote")}</Text>}
+        {canEdit && debts && debts.length > 0 && (
           <View style={{ flexDirection: "row", gap: 10 }}>
             <Button flex title={`+ ${t(locale, shop ? "action.addCustomer" : "action.addDebt")}`} onPress={() => router.push("/add")} />
             <Button flex kind="soft" title={`⚡ ${t(locale, "quick.open")}`} onPress={() => router.push("/quick")} />
@@ -113,7 +114,7 @@ function Home() {
           <View style={[ui.card, { alignItems: "center", paddingVertical: 32 }]}>
             <Text style={[ui.h2, { textAlign: "center" }]}>{t(locale, "debt.empty")}</Text>
             <Text style={[ui.muted, { textAlign: "center" }]}>{t(locale, shop ? "onb.shopDesc" : "onb.personalDesc")}</Text>
-            <Button title={`+ ${t(locale, shop ? "action.addCustomer" : "action.addDebt")}`} onPress={() => router.push("/add")} />
+            {canEdit && <Button title={`+ ${t(locale, shop ? "action.addCustomer" : "action.addDebt")}`} onPress={() => router.push("/add")} />}
           </View>
         ) : (
           <>

@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
-import { currencySymbol, PAYMENT_METHODS, addCharge, formatMoney, recordPayment, t, toMinor, type PaymentMethod } from "@dyonee/core";
+import { errorText, currencySymbol, PAYMENT_METHODS, addCharge, formatMoney, recordPayment, t, toMinor, type PaymentMethod } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
@@ -41,17 +41,30 @@ export default function QuickEntry() {
   const money = (v: number, cur = debt?.currency) => formatMoney(v, cur ?? "ILS", locale);
   const k: Kind = canPay ? kind : "add";
 
-  async function save() {
+  function save() {
     if (!debt) return;
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
+    if (k === "pay" && minor > debt.balance) {
+      const name = debt.contact?.name ?? "";
+      const extra = money(minor - debt.balance);
+      return Alert.alert(t(locale, "pay.overTitle", { name }), t(locale, "pay.overBody", { name, balance: money(debt.balance), amount: money(minor), extra }), [
+        { text: t(locale, "pay.overFix"), style: "cancel" },
+        { text: t(locale, "pay.overYes", { extra }), onPress: () => { send(minor); } },
+      ]);
+    }
+    return send(minor);
+  }
+
+  async function send(minor: number) {
+    if (!debt) return;
     setBusy(true); setError(null);
     try {
       if (k === "pay") await recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined);
       else await addCharge(db, debt.id, minor, note.trim() || undefined);
       bump();
       router.back();
-    } catch (e) { setError((e as Error).message); setBusy(false); }
+    } catch (e) { setError(errorText(locale, e)); setBusy(false); }
   }
 
   const row = (d: NonNullable<typeof debt>, selected: boolean) => (

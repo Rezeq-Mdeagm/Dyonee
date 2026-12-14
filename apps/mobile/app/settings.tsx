@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { deleteAccount, t, updateAccount, type AccountRow } from "@dyonee/core";
@@ -13,6 +13,9 @@ import { Chips } from "../components/Chips";
 import { Field } from "../components/Field";
 import { LanguagePicker } from "../components/LanguagePicker";
 import type { ThemeChoice } from "../lib/theme";
+import { useLock } from "../lib/lock";
+import { PeopleCard } from "../components/PeopleCard";
+import { BackupCard } from "../components/BackupCard";
 
 export default function SettingsScreen() {
   return <Gate><Settings /></Gate>;
@@ -23,6 +26,7 @@ function Settings() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [saved, setSaved] = useState(false);
+  const lock = useLock();
 
   function askRemove(a: AccountRow) {
     Alert.alert(t(locale, "acct.removeQ", { name: a.name }), t(locale, "acct.removeBody"), [
@@ -71,8 +75,9 @@ function Settings() {
             <View key={a.id} style={ui.row}>
               <View style={{ flex: 1 }}>
                 <Text style={ui.label}>{a.name}{a.id === account!.id ? ` · ${t(locale, "acct.current")}` : ""}</Text>
-                <Text style={ui.muted}>{t(locale, a.kind === "shop" ? "mode.shop" : "mode.personal")}</Text>
+                <Text style={ui.muted}>{t(locale, a.kind === "shop" ? "mode.shop" : "mode.personal")}{a.role !== "owner" ? ` · ${t(locale, a.role === "viewer" ? "share.viewOnlyBadge" : "share.staff")}` : ""}</Text>
               </View>
+              {a.role === "owner" && <>
               <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { setRenaming(a.id); setName(a.name); }}
                 style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: c.primarySoft }}>
                 <Text style={{ color: c.primary, fontWeight: "600" }}>{t(locale, "acct.rename")}</Text>
@@ -81,10 +86,25 @@ function Settings() {
                 style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: c.overdueBg }}>
                 <Text style={{ color: c.overdue, fontWeight: "600" }}>{t(locale, "acct.remove")}</Text>
               </Pressable>
+              </>}
             </View>
           ))}
           <Button kind="soft" title={t(locale, "settings.addAccount")} onPress={() => router.push("/new-account")} />
         </View>
+
+        <PeopleCard />
+
+        <View style={ui.card}>
+          <Text style={ui.h2}>🔒 {t(locale, "lock.title")}</Text>
+          <View style={ui.row}>
+            <Text style={[ui.label, { flex: 1 }]}>{t(locale, "lock.toggle")}</Text>
+            <Switch value={lock.enabled} accessibilityLabel={t(locale, "lock.toggle")} trackColor={{ true: c.primary }}
+              onValueChange={async (on) => { const res = await lock.setEnabled(on); if (res === "none") Alert.alert(t(locale, "lock.title"), t(locale, "lock.unavailable")); }} />
+          </View>
+          <Text style={ui.muted}>{t(locale, "lock.help")}</Text>
+        </View>
+
+        <BackupCard />
 
         <View style={ui.card}>
           <Text style={ui.h2}>{t(locale, "settings.notifications")}</Text>

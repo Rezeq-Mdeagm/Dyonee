@@ -41,3 +41,9 @@ export function t(locale: Locale, key: MessageKey, vars?: Record<string, string 
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? `{${name}}`));
 }
+
+/** An error's message in the user's language when it is one of ours (a message key), otherwise as it came. */
+export function errorText(locale: Locale, e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e);
+  return m in en ? t(locale, m as MessageKey) : m;
+}

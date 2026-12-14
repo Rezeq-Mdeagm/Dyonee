@@ -7,7 +7,7 @@ import { Totals } from "./Totals";
 import { DebtItem } from "./DebtItem";
 import { IconPlus } from "../../components/Icons";
 
-export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQuick, go }: AppCtx) {
+export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQuick, go, canEdit }: AppCtx) {
   const sum = summarize(debts);
   const shop = account.kind === "shop";
   const open = debts.filter((d) => d.status === "open");
@@ -30,7 +30,7 @@ export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQ
         <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 7h16l-1.5 12.5a2 2 0 0 1-2 1.5h-9a2 2 0 0 1-2-1.5z" /><path d="M7 7a5 5 0 0 1 10 0" /></svg>
         <h2>{t(locale, "debt.empty")}</h2>
         <p className="muted">{t(locale, shop ? "onb.shopDesc" : "onb.personalDesc")}</p>
-        <button className="btn btn-primary" onClick={openAdd}><IconPlus /> {t(locale, shop ? "action.addCustomer" : "action.addDebt")}</button>
+        {canEdit && <button className="btn btn-primary" onClick={openAdd}><IconPlus /> {t(locale, shop ? "action.addCustomer" : "action.addDebt")}</button>}
       </div>
     );
   }
@@ -68,7 +68,7 @@ export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQ
           </div>
           <p className="muted" style={{ marginTop: 0 }}>{t(locale, "home.dueSoonHelp", { count: days })}</p>
           {due.length === 0 ? <p className="muted">{t(locale, "ins.allGood")}</p> : (
-            <div className="list">{due.slice(0, 8).map((d) => <DebtItem key={d.id} d={d} locale={locale} onOpen={() => openDebt(d.id)} onQuick={(k) => openQuick(d.id, k)} />)}</div>
+            <div className="list">{due.slice(0, 8).map((d) => <DebtItem key={d.id} d={d} locale={locale} onOpen={() => openDebt(d.id)} onQuick={canEdit ? (k) => openQuick(d.id, k) : undefined} />)}</div>
           )}
         </section>
         <section className="card">
@@ -77,7 +77,7 @@ export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQ
           </div>
           <div className="list">
             {[...debts].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5).map((d) => (
-              <DebtItem key={d.id} d={d} locale={locale} onOpen={() => openDebt(d.id)} onQuick={(k) => openQuick(d.id, k)} />
+              <DebtItem key={d.id} d={d} locale={locale} onOpen={() => openDebt(d.id)} onQuick={canEdit ? (k) => openQuick(d.id, k) : undefined} />
             ))}
           </div>
         </section>

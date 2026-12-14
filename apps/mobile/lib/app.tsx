@@ -3,7 +3,7 @@ import { Platform, useColorScheme } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import * as SystemUI from "expo-system-ui";
 import type { Session } from "@supabase/supabase-js";
-import { isSuspended, listAccounts, saveDevice, signOut, type AccountRow, type Locale } from "@dyonee/core";
+import { canEditRole, isSuspended, listAccounts, saveDevice, signOut, type AccountRow, type Locale } from "@dyonee/core";
 import { supabase } from "./supabase";
 import { applyDirection, deviceLocale } from "./locale";
 import { registerForPush } from "./notifications";
@@ -30,6 +30,8 @@ interface AppState {
   error: string | null;
   /** set when the account was signed out because it is suspended */
   suspendedNotice: boolean;
+  /** false for view-only members: hide every button that changes data */
+  canEdit: boolean;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -123,6 +125,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AppState>(() => ({
     locale, setLocale, needsRestart, themeChoice, setThemeChoice, dark, c, ui, session, accounts, account,
     setAccountId, reloadAccounts, version, bump: () => setVersion((v) => v + 1), pushToken, enablePush, error, suspendedNotice,
+    canEdit: canEditRole(account?.role),
   }), [locale, setLocale, needsRestart, themeChoice, setThemeChoice, dark, c, ui, session, accounts, account, setAccountId, reloadAccounts, version, pushToken, enablePush, error, suspendedNotice]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

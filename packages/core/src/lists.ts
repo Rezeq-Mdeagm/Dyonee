@@ -1,5 +1,6 @@
-import { daysOverdue } from "./money.ts";
-import type { Minor } from "./types.ts";
+import { daysOverdue, formatMoney } from "./money.ts";
+import { t } from "./i18n/index.ts";
+import type { CurrencyCode, Locale, Minor } from "./types.ts";
 
 export type DebtFilter = "all" | "overdue" | "soon" | "open" | "paid";
 export type DebtSort = "due" | "amount" | "name" | "recent";
@@ -78,4 +79,9 @@ export function dueWithin<T extends Pick<Listable, "due_date" | "status"> & { ba
 export function rowsToCsv(headers: string[], rows: (string | number)[][]): string {
   const esc = (v: string | number) => { const s = String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   return "\uFEFF" + [headers, ...rows].map((r) => r.map(esc).join(",")).join("\r\n");
+}
+
+/** "₪120" for what is owed, or "Credit ₪50" when the customer paid more than they owed. */
+export function balanceText(locale: Locale, balance: number, currency: CurrencyCode): string {
+  return balance < 0 ? t(locale, "debt.credit", { amount: formatMoney(-balance, currency, locale) }) : formatMoney(balance, currency, locale);
 }

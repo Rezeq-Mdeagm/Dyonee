@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { currencySymbol, PAYMENT_METHODS, addCharge, formatMoney, recordPayment, t, toMinor, type PaymentMethod } from "@dyonee/core";
+import { errorText, currencySymbol, PAYMENT_METHODS, addCharge, formatMoney, recordPayment, t, toMinor, type PaymentMethod } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { IconClose, IconSearch } from "../../components/Icons";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { Avatar } from "./Avatar";
 
 export type QuickKind = "add" | "pay";
 type Kind = QuickKind;
@@ -22,6 +24,7 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
   const [methodDetail, setMethodDetail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [overpay, setOverpay] = useState<number | null>(null);
   const money = (v: number, c = debt?.currency) => formatMoney(v, c ?? "ILS", locale);
 
   useEffect(() => {
@@ -42,11 +45,17 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
   const canPay = !!debt && debt.balance > 0;
   const effectiveKind: Kind = canPay ? kind : "add";
 
-  async function submit(e: FormEvent) {
+  function submit(e: FormEvent) {
     e.preventDefault();
     if (!debt) return;
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
+    if (effectiveKind === "pay" && minor > debt.balance) return setOverpay(minor);
+    return save(minor);
+  }
+
+  async function save(minor: number) {
+    if (!debt) return;
     setBusy(true); setError(null);
     try {
       if (effectiveKind === "pay") await recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined);
@@ -54,7 +63,7 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
       await reload();
       toast(t(locale, "quick.done", { name: debt.contact?.name ?? "" }));
       onClose();
-    } catch (err) { setError((err as Error).message); setBusy(false); }
+    } catch (err) { setError(errorText(locale, err)); setBusy(false); }
   }
 
   return (
@@ -72,7 +81,7 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
               {t(locale, "quick.customer")}
               {debt ? (
                 <button type="button" className="row-btn" onClick={() => setDebtId(null)} style={{ border: "1.5px solid var(--primary)", borderRadius: 14 }}>
-                  <span className="avatar">{(debt.contact?.name ?? "?").slice(0, 1).toUpperCase()}</span>
+                  <Avatar name={debt.contact?.name ?? "?"} photo={debt.contact?.photo_path} />
                   <span className="row-main"><span className="row-name" style={{ display: "block" }}>{debt.contact?.name}</span>
                     <span className="muted" style={{ fontSize: 13 }}>{debt.title}</span></span>
                   <span className="row-amount num">{money(debt.balance)}</span>
@@ -86,7 +95,7 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
                   <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
                     {list.map((d) => (
                       <button type="button" key={d.id} className="row-btn" onClick={() => { setDebtId(d.id); setError(null); }}>
-                        <span className="avatar">{(d.contact?.name ?? "?").slice(0, 1).toUpperCase()}</span>
+                        <Avatar name={d.contact?.name ?? "?"} photo={d.contact?.photo_path} />
                         <span className="row-main"><span className="row-name" style={{ display: "block" }}>{d.contact?.name}</span>
                           <span className="muted" style={{ fontSize: 13 }}>{d.title}</span></span>
                         <span className="row-amount num">{money(d.balance, d.currency)}</span>
@@ -134,6 +143,13 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
           </>
         )}
       </form>
+      {overpay != null && debt && (
+        <ConfirmDialog locale={locale} tone="primary" icon="💰"
+          title={t(locale, "pay.overTitle", { name: debt.contact?.name ?? "" })}
+          body={t(locale, "pay.overBody", { name: debt.contact?.name ?? "", balance: money(debt.balance), amount: money(overpay), extra: money(overpay - debt.balance) })}
+          confirmLabel={t(locale, "pay.overYes", { extra: money(overpay - debt.balance) })} cancelLabel={t(locale, "pay.overFix")}
+          onCancel={() => setOverpay(null)} onConfirm={async () => { const m = overpay; setOverpay(null); await save(m); }} />
+      )}
     </div>
   );
 }

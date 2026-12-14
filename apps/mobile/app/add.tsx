@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { currencySymbol, CURRENCIES, DEFAULT_CURRENCY, QUICK_AMOUNTS, addDebt, formatMoney, t, toMinor, type CurrencyCode } from "@dyonee/core";
+import { Contact, requestPermissionsAsync } from "expo-contacts";
+import { errorText, currencySymbol, CURRENCIES, DEFAULT_CURRENCY, QUICK_AMOUNTS, addCharge, addDebt, formatMoney, t, toMinor, type CurrencyCode } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
@@ -36,9 +37,10 @@ export default function AddDebt() {
   const db = supabase;
   const acc = account;
 
-  async function save() {
-    const minor = toMinor(amount);
-    if (!minor) return setError(t(locale, "common.invalidAmount"));
+  const openDebt = match ? (debts ?? []).find((d) => d.contact_id === match.id && (d.status === "open" || d.balance < 0) && d.currency === currency) : undefined;
+
+  async function createNew() {
+    const minor = toMinor(amount)!;
     setBusy(true); setError(null);
     try {
       const id = await addDebt(db, {
@@ -47,7 +49,53 @@ export default function AddDebt() {
       });
       bump();
       router.replace(`/debt/${id}`);
-    } catch (e) { setError((e as Error).message); setBusy(false); }
+    } catch (e) { setError(errorText(locale, e)); setBusy(false); }
+  }
+
+  async function addToOpen(debtId: string) {
+    setBusy(true); setError(null);
+    try {
+      await addCharge(db, debtId, toMinor(amount)!, title || undefined);
+      bump();
+      router.replace(`/debt/${debtId}`);
+    } catch (e) { setError(errorText(locale, e)); setBusy(false); }
+  }
+
+  // Fill name, phone and email from the phone's contact list.
+  async function pickContact() {
+    try {
+      const perm = await requestPermissionsAsync();
+      if (!perm.granted) return Alert.alert(t(locale, "contacts.pick"), t(locale, "contacts.denied"));
+      const picked = await Contact.presentPicker();
+      if (!picked) return;
+      const [full, phones, emails] = await Promise.all([picked.getFullName(), picked.getPhones(), picked.getEmails()]);
+      if (full) setName(full);
+      const num = phones[0]?.number?.replace(/[^\d+]/g, "");
+      if (num) setPhone(num);
+      const mail = emails[0]?.address;
+      if (mail) setEmail(mail);
+    } catch (e) { setError(errorText(locale, e)); }
+  }
+
+  function save() {
+    const minor = toMinor(amount);
+    if (!minor) return setError(t(locale, "common.invalidAmount"));
+    if (!match) return createNew();
+    const money = (v: number) => formatMoney(v, currency, locale);
+    const cancel = { text: t(locale, "debt.cancel"), style: "cancel" as const };
+    if (openDebt) {
+      Alert.alert(
+        t(locale, "add.existsTitle", { name: match.name }),
+        t(locale, "add.existsBody", { name: match.name, amount: money(minor), total: money(openDebt.balance + minor) }),
+        [cancel, { text: t(locale, "add.addAsSeparate"), onPress: createNew }, { text: t(locale, "add.addToExisting", { name: match.name }), onPress: () => addToOpen(openDebt.id) }],
+      );
+    } else {
+      Alert.alert(
+        t(locale, "add.existsTitle", { name: match.name }),
+        t(locale, "add.existsBodyNew", { name: match.name, amount: money(minor) }),
+        [cancel, { text: t(locale, "add.addForThem"), onPress: createNew }],
+      );
+    }
   }
 
   return (
@@ -61,6 +109,7 @@ export default function AddDebt() {
           <View style={ui.card}>
             <Field label={t(locale, acc.kind === "shop" ? "debt.customerName" : "debt.creditorName")} value={name} onChangeText={setName} autoFocus
               hint={match ? `✓ ${match.phone ?? ""}` : undefined} />
+            <Button kind="soft" title={`📇 ${t(locale, "contacts.pick")}`} onPress={pickContact} />
             {suggestions.length > 0 && <Chips options={suggestions.map((c) => ({ value: c.name, label: c.name }))} value={null} onChange={setName} />}
             {!match && <Field label={t(locale, "debt.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" textContentType="telephoneNumber" />}
             {!match && <Field label={t(locale, "debt.email")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />}

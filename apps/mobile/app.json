@@ -16,7 +16,14 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#4338CA"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "READ_CONTACTS"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.WRITE_CONTACTS"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -39,7 +46,22 @@
           }
         }
       ],
-      "expo-system-ui"
+      "expo-system-ui",
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Dyonee uses your photos to add a picture of a customer.",
+          "cameraPermission": "Dyonee uses the camera to take a picture of a customer.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Dyonee uses Face ID to lock the app."
+        }
+      ]
     ],
     "extra": {
       "supportsRTL": true

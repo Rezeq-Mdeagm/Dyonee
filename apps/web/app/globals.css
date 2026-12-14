@@ -60,6 +60,8 @@ h1, h2, h3 { line-height: 1.2; margin: 0; }
 .notice { display: flex; align-items: flex-start; gap: 8px; padding: 12px 14px; border-radius: 14px; font-size: 14px; font-weight: 600; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; margin: 0 0 14px; }
 .notice.ok { color: var(--paid); background: var(--paid-bg); }
 .notice.soon { color: var(--soon); background: var(--soon-bg); }
+.notice.info { color: var(--primary); background: var(--primary-soft); }
+.row-amount.credit, .credit-text { color: var(--paid) !important; }
 .error { color: var(--overdue); background: var(--overdue-bg); padding: 10px 12px; border-radius: 12px; font-size: 14px; margin: 0 0 12px; }
 .card { background: var(--surface); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
 .card.hero { background: var(--hero); color: var(--hero-ink); }
@@ -207,3 +209,20 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 /* Customers: open ones stand out, settled ones are dimmed */
 .row-btn.is-closed { opacity: .55; background: transparent; box-shadow: none; }
 .row-btn.is-closed:hover, .row-btn.is-closed:focus-visible { opacity: .85; }
+
+/* Customer photo in the drawer header: tap to change. */
+.photo-btn { position: relative; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; flex-shrink: 0; }
+.photo-btn:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.photo-badge { position: absolute; inset-block-end: -2px; inset-inline-end: -2px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: var(--surface); border: 1.5px solid var(--line-strong); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.link-btn { padding: 0; border: 0; background: none; color: var(--primary); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+
+/* People with access (Settings). */
+.people { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.people li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); flex-wrap: wrap; }
+.people .who { flex: 1; min-width: 160px; overflow-wrap: anywhere; }
+.people select { min-height: 38px; border-radius: 10px; border: 1.5px solid var(--line-strong); background: var(--surface); color: var(--ink); padding-inline: 8px; font: inherit; }
+.role-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.role-pick button { text-align: start; padding: 12px; border-radius: 14px; border: 1.5px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.role-pick button[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); }
+.role-pick b { display: block; margin-bottom: 2px; }
+.role-pick span { font-size: 13px; color: var(--muted); }

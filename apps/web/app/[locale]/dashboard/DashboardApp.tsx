@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import {
-  appName, isAdmin, isSuspended, signOut, listAccountTransactions, listAccounts, listAllDebts, t,
+  appName, canEditRole, isAdmin, isSuspended, signOut, listAccountTransactions, listAccounts, listAllDebts, t,
   type AccountRow, type AccountTxRow, type DebtRow, type Locale,
 } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
@@ -36,6 +36,8 @@ export interface AppCtx {
   openQuick: (debtId: string, kind: QuickKind) => void;
   toast: (msg: string) => void;
   go: (v: View) => void;
+  /** false for view-only members: hide every button that changes data */
+  canEdit: boolean;
 }
 
 export function DashboardApp({ locale }: { locale: Locale }) {
@@ -116,7 +118,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   }
 
   const ctx: AppCtx = {
-    locale, account, debts: debts ?? [], txs, reload, toast,
+    locale, account, debts: debts ?? [], txs, reload, toast, canEdit: canEditRole(account.role),
     openDebt: (id) => setOpenId(id), openAdd: () => setAdding(true), openQuick: (debtId, kind) => setQuick({ debtId, kind }), go: setView,
   };
   // "Owed to me" accounts add a customer; "I owe" accounts add a debt.
@@ -132,8 +134,8 @@ export function DashboardApp({ locale }: { locale: Locale }) {
     <div className="app">
       <aside className="sidebar">
         <a href={`/${locale}`} className="logo"><Logo />{appName(locale)}</a>
-        <button className="btn btn-primary btn-block" onClick={() => setAdding(true)}><IconPlus /> {addLabel}</button>
-        <button className="btn btn-soft btn-block" onClick={() => setQuick({})}><IconBolt /> {t(locale, "quick.open")}</button>
+        {ctx.canEdit && <button className="btn btn-primary btn-block" onClick={() => setAdding(true)}><IconPlus /> {addLabel}</button>}
+        {ctx.canEdit && <button className="btn btn-soft btn-block" onClick={() => setQuick({})}><IconBolt /> {t(locale, "quick.open")}</button>}
         <nav className="nav" aria-label={t(locale, "nav.menu")}>
           {nav.map((n) => <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => setView(n.id)}>{n.icon}{n.label}</button>)}
         </nav>
@@ -141,6 +143,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
           <div className="muted" style={{ fontSize: 12 }}>{t(locale, "acct.label")}</div>
           <b>{account.name}</b>
           <div className="muted">{t(locale, account.kind === "shop" ? "mode.shop" : "mode.personal")}</div>
+          {account.role !== "owner" && <span className="chip" style={{ marginTop: 6 }}>{t(locale, account.role === "viewer" ? "share.viewOnlyBadge" : "share.staff")}</span>}
           <button className="btn btn-sm btn-ghost btn-block" style={{ marginTop: 12 }} onClick={() => setSigningOut(true)}><IconLogout size={18} /> {t(locale, "auth.signOut")}</button>
         </div>
       </aside>
@@ -157,11 +160,12 @@ export function DashboardApp({ locale }: { locale: Locale }) {
               onAdd={() => setCreatingAccount(true)} />
             <LanguageSelect locale={locale} />
             <ThemeToggle locale={locale} />
-            <button className="btn btn-soft" onClick={() => setQuick({})} aria-label={t(locale, "quick.open")} title={t(locale, "quick.open")}><IconBolt /> <span className="desktop-only">{t(locale, "quick.open")}</span></button>
-            <button className="btn btn-primary desktop-only" onClick={() => setAdding(true)}><IconPlus /> {addLabel}</button>
+            {ctx.canEdit && <button className="btn btn-soft" onClick={() => setQuick({})} aria-label={t(locale, "quick.open")} title={t(locale, "quick.open")}><IconBolt /> <span className="desktop-only">{t(locale, "quick.open")}</span></button>}
+            {ctx.canEdit && <button className="btn btn-primary desktop-only" onClick={() => setAdding(true)}><IconPlus /> {addLabel}</button>}
           </div>
         </div>
 
+        {!ctx.canEdit && <p className="notice info" role="status">👁 {t(locale, "share.viewOnlyNote")}</p>}
         {!debts ? <p className="muted">{t(locale, "common.loading")}</p> : (
           <>
             {view === "overview" && <Overview {...ctx} />}
@@ -173,7 +177,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
         )}
       </main>
 
-      <button className="btn btn-primary fab" onClick={() => setAdding(true)}><IconPlus /> {addLabel}</button>
+      {ctx.canEdit && <button className="btn btn-primary fab" onClick={() => setAdding(true)}><IconPlus /> {addLabel}</button>}
       <nav className="bottom-nav" aria-label={t(locale, "nav.menu")}>
         {nav.map((n) => <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => setView(n.id)}>{n.icon}{n.label}</button>)}
       </nav>

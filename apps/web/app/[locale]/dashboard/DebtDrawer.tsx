@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { currencySymbol,
-  DEFAULT_CURRENCY, PAYMENT_METHODS, addCharge, formatDateTime, deleteContact, deleteDebt, formatMoney, rowsToCsv, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
+  DEFAULT_CURRENCY, PAYMENT_METHODS, addCharge, balanceText, errorText, removeContactPhoto, setContactPhoto, formatDateTime, deleteContact, deleteDebt, formatMoney, rowsToCsv, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
@@ -11,11 +11,12 @@ import { stateLabel, formatDate } from "./DebtItem";
 import { IconBell, IconClose, IconDownload, IconSend, IconUndo } from "../../components/Icons";
 import { CurrencyPicker } from "./Totals";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { Avatar, squareJpeg } from "./Avatar";
 import { NO_SCHEDULE, ScheduleFields, fromSchedule, remindLabel, toSchedule, type Schedule } from "./ScheduleFields";
 
 type Panel = "pay" | "add" | "edit" | null;
 
-export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload, toast }: AppCtx & { db: SupabaseClient; debtId: string; onClose: () => void }) {
+export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload, toast, canEdit }: AppCtx & { db: SupabaseClient; debtId: string; onClose: () => void }) {
   const [data, setData] = useState<{ debt: DebtRow; txs: TxRow[] } | null>(null);
   const [panel, setPanel] = useState<Panel>("add");
   const [amount, setAmount] = useState("");
@@ -27,6 +28,8 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
   const [undoId, setUndoId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [removeCustomer, setRemoveCustomer] = useState(false);
+  const [overpay, setOverpay] = useState<number | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [currency, setCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
@@ -41,7 +44,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
       setSchedule(toSchedule(d.debt));
       setCurrency(d.debt.currency);
       if (d.debt.status === "paid") setPanel((p) => (p === "pay" ? "add" : p));
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(errorText(locale, e)); }
   }, [db, debtId]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -54,7 +57,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
     setBusy(true);
     setError(null);
     try { await fn(); toast(msg); setAmount(""); setNote(""); setMethodDetail(""); await load(); await reload(); }
-    catch (e) { const m = (e as Error).message; setError(m === "tx.undoNegative" || m === "tx.undone" ? t(locale, m) : m); }
+    catch (e) { setError(errorText(locale, e)); }
     finally { setBusy(false); }
   }
 
@@ -116,6 +119,15 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
     toast("✓");
   }
 
+  function pay(minor: number) {
+    return run(() => recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined), t(locale, "toast.payment"));
+  }
+
+  async function pickPhoto(file: File | undefined) {
+    if (!file) return;
+    await run(async () => setContactPhoto(db, account.id, debt.contact_id, await squareJpeg(file), "image/jpeg", debt.contact?.photo_path), t(locale, "photo.saved"));
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault();
     if (panel === "edit") {
@@ -123,7 +135,10 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
     }
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
-    if (panel === "pay") return run(() => recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined), t(locale, "toast.payment"));
+    if (panel === "pay") {
+      if (minor > debt.balance) return setOverpay(minor);
+      return pay(minor);
+    }
     if (panel === "add") return run(() => addCharge(db, debt.id, minor, note.trim() || undefined), t(locale, "toast.saved"));
   }
 
@@ -132,11 +147,18 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
       <div className="drawer" role="dialog" aria-modal="true" aria-labelledby="debt-title">
         <div className="drawer-head">
           <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-            <span className="avatar">{name.slice(0, 1).toUpperCase()}</span>
+            {canEdit ? (
+              <button type="button" className="photo-btn" onClick={() => fileRef.current?.click()} title={t(locale, debt.contact?.photo_path ? "photo.change" : "photo.add")} aria-label={t(locale, debt.contact?.photo_path ? "photo.change" : "photo.add")}>
+                <Avatar name={name} photo={debt.contact?.photo_path} size={56} />
+                <span className="photo-badge" aria-hidden="true">📷</span>
+              </button>
+            ) : <Avatar name={name} photo={debt.contact?.photo_path} size={56} />}
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} />
             <div style={{ minWidth: 0 }}>
               <h2 id="debt-title" className="row-name">{name}</h2>
               {debt.contact?.phone && <a className="muted" dir="ltr" href={`tel:${debt.contact.phone}`}>{debt.contact.phone}</a>}
               {debt.contact?.email && <><br /><a className="muted" dir="ltr" href={`mailto:${debt.contact.email}`}>{debt.contact.email}</a></>}
+              {canEdit && debt.contact?.photo_path && <><br /><button type="button" className="link-btn" onClick={() => run(() => removeContactPhoto(db, debt.contact_id, debt.contact!.photo_path!), t(locale, "toast.saved"))}>{t(locale, "photo.remove")}</button></>}
             </div>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label={t(locale, "common.close")}><IconClose /></button>
@@ -144,7 +166,8 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
 
         <div className="card hero" style={{ marginBottom: 12 }}>
           <div className="kpi-label">{t(locale, "debt.balance")}{debt.title ? ` · ${debt.title}` : ""}</div>
-          <div className="kpi-value num" style={{ color: debt.status === "paid" ? "#5eead4" : "#f87171" }}>{debt.status === "paid" ? t(locale, "debt.paidInFull") : money(debt.balance)}</div>
+          <div className="kpi-value num" style={{ color: debt.balance <= 0 ? "#5eead4" : "#f87171" }}>{debt.balance < 0 ? balanceText(locale, debt.balance, debt.currency) : debt.status === "paid" ? t(locale, "debt.paidInFull") : money(debt.balance)}</div>
+          {debt.balance < 0 && <div style={{ fontSize: 13, color: "var(--hero-muted)" }}>{t(locale, "debt.creditNote", { name, amount: money(-debt.balance) })}</div>}
           <div className="progress" style={{ background: "rgba(255,255,255,.15)" }} role="img" aria-label={`${pct}%`}><div style={{ width: `${pct}%`, background: "#5eead4" }} /></div>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--hero-muted)" }}>
             <span>{t(locale, "ins.paid")} {money(paid)} / {money(charged)}</span>
@@ -171,13 +194,13 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
           </div>
         )}
 
-        <div className="tabs" role="tablist" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginTop: 0 }}>
+        {canEdit && <div className="tabs" role="tablist" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginTop: 0 }}>
           <button role="tab" aria-selected={panel === "add"} onClick={() => setPanel("add")}>{t(locale, "debt.addMore")}</button>
           {debt.status === "open" && <button role="tab" aria-selected={panel === "pay"} onClick={() => setPanel("pay")}>{t(locale, "action.recordPayment")}</button>}
           <button role="tab" aria-selected={panel === "edit"} onClick={() => setPanel("edit")}>{t(locale, "debt.edit")}</button>
-        </div>
+        </div>}
 
-        {panel && (
+        {canEdit && panel && (
           <form className="section" onSubmit={submit}>
             {panel === "edit" ? (
               <>
@@ -255,7 +278,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
                     <br /><span className="muted">{formatDateTime(locale, x.occurred_at)}{x.note ? ` · ${x.note}` : ""}</span></span>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
                     {undone ? <span className="chip">{t(locale, "tx.undone")}</span>
-                      : <button type="button" className="undo-btn" onClick={() => setUndoId(undoId === x.id ? null : x.id)} aria-expanded={undoId === x.id}><IconUndo size={14} /> {t(locale, "tx.undo")}</button>}
+                      : canEdit && <button type="button" className="undo-btn" onClick={() => setUndoId(undoId === x.id ? null : x.id)} aria-expanded={undoId === x.id}><IconUndo size={14} /> {t(locale, "tx.undo")}</button>}
                     <span className={`num ${x.kind === "payment" ? "minus" : "plus"} ${undone ? "undone" : ""}`}>{x.kind === "payment" ? "−" : "+"}{money(x.amount)}</span>
                   </span>
                   {undoId === x.id && (
@@ -273,7 +296,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
           </ul>
         </div>
 
-        {!confirmDelete ? (
+        {!canEdit ? null : !confirmDelete ? (
           <button className="btn btn-danger btn-block" onClick={() => setConfirmDelete(true)}>{t(locale, "debt.delete")}</button>
         ) : (
           <div className="section" role="alertdialog" aria-labelledby="del-q">
@@ -284,9 +307,17 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
             </div>
           </div>
         )}
-        <button className="btn btn-ghost btn-block" style={{ marginTop: 8, color: "var(--overdue)" }} onClick={() => setRemoveCustomer(true)}>{t(locale, "cust.remove")}</button>
+        {canEdit && <button className="btn btn-ghost btn-block" style={{ marginTop: 8, color: "var(--overdue)" }} onClick={() => setRemoveCustomer(true)}>{t(locale, "cust.remove")}</button>}
+        {overpay != null && (
+          <ConfirmDialog locale={locale} tone="primary" icon="💰"
+            title={t(locale, "pay.overTitle", { name })}
+            body={t(locale, "pay.overBody", { name, balance: money(debt.balance), amount: money(overpay), extra: money(overpay - debt.balance) })}
+            confirmLabel={t(locale, "pay.overYes", { extra: money(overpay - debt.balance) })} cancelLabel={t(locale, "pay.overFix")}
+            onCancel={() => setOverpay(null)}
+            onConfirm={async () => { const m = overpay; setOverpay(null); await pay(m); }} />
+        )}
         {removeCustomer && (
-          <ConfirmDialog
+          <ConfirmDialog locale={locale}
             title={t(locale, "cust.removeQ", { name: debt.contact?.name ?? "" })}
             body={t(locale, "cust.removeBody", { name: debt.contact?.name ?? "", count: Math.max(1, debts.filter((x) => x.contact_id === debt.contact_id).length) })}
             confirmLabel={t(locale, "acct.removeYes")} cancelLabel={t(locale, "debt.cancel")}

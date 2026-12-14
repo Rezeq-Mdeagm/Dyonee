@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, I18nManager, Linking, Pressable, ScrollView, Share, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
-import { currencySymbol,
-  CURRENCIES, PAYMENT_METHODS, addCharge, formatDateTime, deleteContact, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
+import { errorText, currencySymbol,
+  CURRENCIES, PAYMENT_METHODS, addCharge, balanceText, removeContactPhoto, setContactPhoto, formatDateTime, deleteContact, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import { supabase } from "../../lib/supabase";
@@ -13,6 +13,8 @@ import { Field } from "../../components/Field";
 import { Button } from "../../components/Button";
 import { Chips } from "../../components/Chips";
 import { stateInfo } from "../../components/DebtItem";
+import { Avatar } from "../../components/Avatar";
+import { pickPhoto } from "../../lib/photo";
 import { IconBack, IconSend, IconShare, IconUndo } from "../../components/Icons";
 import { NO_SCHEDULE, ScheduleFields, fromSchedule, remindLabel, toSchedule, type Schedule } from "../../components/ScheduleFields";
 
@@ -20,7 +22,7 @@ type Panel = "pay" | "add" | "edit";
 
 export default function DebtScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { account, locale, bump, ui, c } = useApp();
+  const { account, locale, bump, ui, c, canEdit } = useApp();
   const { debts: all } = useAccountData();
   const [data, setData] = useState<{ debt: DebtRow; txs: TxRow[] } | null>(null);
   const [panel, setPanel] = useState<Panel>("add");
@@ -44,7 +46,7 @@ export default function DebtScreen() {
       setSchedule(toSchedule(d.debt));
       setCurrency(d.debt.currency);
       if (d.debt.status === "paid") setPanel((p) => (p === "pay" ? "add" : p));
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(errorText(locale, e)); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
 
@@ -69,7 +71,7 @@ export default function DebtScreen() {
   async function run(fn: () => Promise<unknown>, msg: string) {
     setBusy(true); setError(null);
     try { await fn(); setAmount(""); setNote(""); setMethodDetail(""); setDone(msg); setTimeout(() => setDone(null), 2500); await load(); bump(); }
-    catch (e) { const m = (e as Error).message; setError(m === "tx.undoNegative" || m === "tx.undone" ? t(locale, m) : m); }
+    catch (e) { setError(errorText(locale, e)); }
     finally { setBusy(false); }
   }
 
@@ -77,8 +79,23 @@ export default function DebtScreen() {
     if (panel === "edit") return run(() => updateDebt(db, debt.id, { title: edit.title, contactName: edit.name, contactPhone: edit.phone, contactEmail: edit.email, currency, ...fromSchedule(schedule) }), t(locale, "toast.saved"));
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
-    if (panel === "pay") return run(() => recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined), t(locale, "toast.payment"));
+    if (panel === "pay") {
+      const pay = () => run(() => recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined), t(locale, "toast.payment"));
+      if (minor <= debt.balance) return pay();
+      // More than they owe: keep the extra as credit, after asking.
+      const extra = money(minor - debt.balance);
+      return Alert.alert(t(locale, "pay.overTitle", { name }), t(locale, "pay.overBody", { name, balance: money(debt.balance), amount: money(minor), extra }), [
+        { text: t(locale, "pay.overFix"), style: "cancel" },
+        { text: t(locale, "pay.overYes", { extra }), onPress: () => { pay(); } },
+      ]);
+    }
     return run(() => addCharge(db, debt.id, minor, note.trim() || undefined), t(locale, "toast.saved"));
+  }
+
+  async function changePhoto() {
+    const old = debt.contact?.photo_path ?? null;
+    const bytes = await pickPhoto(locale, old ? () => { run(() => removeContactPhoto(db, debt.contact_id, old), t(locale, "toast.saved")); } : undefined);
+    if (bytes) await run(() => setContactPhoto(db, account!.id, debt.contact_id, bytes, "image/jpeg", old), t(locale, "photo.saved"));
   }
 
   function askDelete() {
@@ -127,16 +144,23 @@ export default function DebtScreen() {
           </Pressable>
           <Pressable style={ui.iconBtn} accessibilityRole="button" accessibilityLabel={t(locale, "debt.share")} onPress={shareStatement}><IconShare color={c.ink} size={20} /></Pressable>
         </View>
-        <View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          <Pressable disabled={!canEdit} onPress={changePhoto} accessibilityRole="button" accessibilityLabel={t(locale, debt.contact?.photo_path ? "photo.change" : "photo.add")}>
+            <Avatar name={name} photo={debt.contact?.photo_path} size={64} bg={c.primarySoft} color={c.primary} />
+            {canEdit && <View style={{ position: "absolute", bottom: -2, right: -2, width: 26, height: 26, borderRadius: 13, backgroundColor: c.surface, borderWidth: 1, borderColor: c.lineStrong, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 12 }}>📷</Text></View>}
+          </Pressable>
+        <View style={{ flex: 1 }}>
           <Text style={ui.h1}>{name}</Text>
           {debt.contact?.phone ? <Text style={[ui.muted, { color: c.primary }]} onPress={() => Linking.openURL(`tel:${debt.contact!.phone}`)}>{debt.contact.phone}</Text> : null}
           {debt.contact?.email ? <Text style={[ui.muted, { color: c.primary }]} onPress={() => Linking.openURL(`mailto:${debt.contact!.email}`)}>{debt.contact.email}</Text> : null}
           {debt.title ? <Text style={ui.muted}>{debt.title}</Text> : null}
         </View>
+        </View>
 
         <View style={ui.hero}>
           <Text style={{ color: c.heroMuted, fontSize: 13, textAlign: "left" }}>{t(locale, "debt.balance")} · {label}</Text>
-          <Text style={{ fontSize: 38, fontWeight: "700", color: debt.status === "paid" ? "#5EEAD4" : "#F87171", textAlign: "left" }}>{debt.status === "paid" ? t(locale, "debt.paidInFull") : money(debt.balance)}</Text>
+          <Text style={{ fontSize: 38, fontWeight: "700", color: debt.balance <= 0 ? "#5EEAD4" : "#F87171", textAlign: "left" }}>{debt.balance < 0 ? balanceText(locale, debt.balance, debt.currency) : debt.status === "paid" ? t(locale, "debt.paidInFull") : money(debt.balance)}</Text>
+          {debt.balance < 0 ? <Text style={{ color: c.heroMuted, fontSize: 13, textAlign: "left" }}>{t(locale, "debt.creditNote", { name, amount: money(-debt.balance) })}</Text> : null}
           <View style={{ height: 10, borderRadius: 5, backgroundColor: "rgba(255,255,255,0.15)", overflow: "hidden" }} accessibilityLabel={`${Math.round(pct)}%`}>
             <View style={{ width: `${pct}%`, height: "100%", backgroundColor: "#5EEAD4" }} />
           </View>
@@ -158,7 +182,7 @@ export default function DebtScreen() {
 
         {done && <Text style={[ui.error, { color: c.paid, backgroundColor: c.paidBg, fontWeight: "600" }]}>✓ {done}</Text>}
 
-        <View style={ui.card}>
+        {canEdit && <View style={ui.card}>
           <Chips scroll options={panels} value={panel} onChange={(p) => { setPanel(p); setError(null); }} />
           {panel === "edit" ? (
             <>
@@ -191,7 +215,7 @@ export default function DebtScreen() {
           {error && <Text style={ui.error}>{error}</Text>}
           <Button title={panel === "pay" ? t(locale, "action.recordPayment") : panel === "add" ? t(locale, "debt.addMore") : t(locale, "debt.save")} onPress={submit} busy={busy}
             disabled={panel !== "edit" && !amount} />
-        </View>
+        </View>}
 
         <Text style={ui.h2}>{t(locale, "debt.history")}</Text>
         <View style={[ui.card, { gap: 0, paddingVertical: 4 }]}>
@@ -220,7 +244,7 @@ export default function DebtScreen() {
                 </View>
                 {undone ? (
                   <Text style={{ fontSize: 12, fontWeight: "600", color: c.muted, backgroundColor: c.surface2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" }}>{t(locale, "tx.undone")}</Text>
-                ) : (
+                ) : !canEdit ? null : (
                   <Pressable onPress={() => askUndo(x)} accessibilityRole="button" accessibilityLabel={t(locale, "tx.undo")} hitSlop={6}
                     style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 34, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: c.lineStrong }}>
                     <IconUndo color={c.muted} size={14} /><Text style={{ fontSize: 12, fontWeight: "600", color: c.muted }}>{t(locale, "tx.undo")}</Text>
@@ -231,8 +255,8 @@ export default function DebtScreen() {
             );
           })}
         </View>
-        <Button kind="danger" title={t(locale, "debt.delete")} onPress={askDelete} />
-        <Button ghost title={t(locale, "cust.remove")} onPress={askRemoveCustomer} />
+        {canEdit && <Button kind="danger" title={t(locale, "debt.delete")} onPress={askDelete} />}
+        {canEdit && <Button ghost title={t(locale, "cust.remove")} onPress={askRemoveCustomer} />}
       </ScrollView>
     </SafeAreaView>
   );

@@ -2,10 +2,11 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { currencySymbol, DEFAULT_CURRENCY, QUICK_AMOUNTS, addDebt, formatMoney, t, toMinor, type CurrencyCode } from "@dyonee/core";
+import { errorText, currencySymbol, DEFAULT_CURRENCY, QUICK_AMOUNTS, addCharge, addDebt, formatMoney, t, toMinor, type CurrencyCode } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { IconClose } from "../../components/Icons";
 import { CurrencyPicker } from "./Totals";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { NO_SCHEDULE, ScheduleFields, fromSchedule, type Schedule } from "./ScheduleFields";
 
 export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & { db: SupabaseClient; onClose: (newId: string | null) => void }) {
@@ -18,6 +19,20 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
   const [currency, setCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  // Chrome on Android can open the phone's contact list from a web page.
+  const canPickContact = typeof navigator !== "undefined" && "contacts" in navigator && "ContactsManager" in window;
+
+  async function pickContact() {
+    try {
+      const nav = navigator as Navigator & { contacts: { select: (p: string[], o: { multiple: boolean }) => Promise<{ name?: string[]; tel?: string[]; email?: string[] }[]> } };
+      const [c] = await nav.contacts.select(["name", "tel", "email"], { multiple: false });
+      if (!c) return;
+      if (c.name?.[0]) setName(c.name[0]);
+      if (c.tel?.[0]) setPhone(c.tel[0].replace(/[^\d+]/g, ""));
+      if (c.email?.[0]) setEmail(c.email[0]);
+    } catch { /* closed without picking */ }
+  }
 
   // Existing people, so a repeat customer is picked instead of typed again.
   const contacts = useMemo(() => {
@@ -28,10 +43,22 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
   const match = contacts.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase());
 
 
-  async function submit(e: FormEvent) {
+  // The open debt we would add to, when this person already exists (same currency first).
+  const openDebt = match
+    ? debts.find((d) => d.contact_id === match.id && (d.status === "open" || d.balance < 0) && (d.currency ?? DEFAULT_CURRENCY) === currency)
+    : undefined;
+
+  function submit(e: FormEvent) {
     e.preventDefault();
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
+    setError(null);
+    if (match) return setAsking(true);
+    return createNew();
+  }
+
+  async function createNew() {
+    const minor = toMinor(amount)!;
     setBusy(true);
     setError(null);
     try {
@@ -42,9 +69,16 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
       });
       onClose(id);
     } catch (err) {
-      setError((err as Error).message);
+      setError(errorText(locale, err));
       setBusy(false);
+      throw err;
     }
+  }
+
+  async function addToOpen() {
+    if (!openDebt) return createNew();
+    await addCharge(db, openDebt.id, toMinor(amount)!, title || undefined);
+    onClose(openDebt.id);
   }
 
   return (
@@ -61,6 +95,7 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
             <datalist id="contacts">{contacts.map((c) => <option key={c.id} value={c.name} />)}</datalist>
             {match && <span className="hint">✓ {match.phone ?? ""}</span>}
           </label>
+          {canPickContact && <button type="button" className="btn btn-sm btn-soft" style={{ marginBottom: 14 }} onClick={pickContact}>📇 {t(locale, "contacts.pick")}</button>}
           {!match && (
             <label className="field">{t(locale, "debt.phone")}
               <input type="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" />
@@ -92,6 +127,21 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn btn-primary btn-block" disabled={busy}>{t(locale, "debt.save")}</button>
       </form>
+      {asking && match && (() => {
+        const minor = toMinor(amount) ?? 0;
+        const money = (v: number) => formatMoney(v, currency, locale);
+        return (
+          <ConfirmDialog locale={locale} tone="primary" icon="👤"
+            title={t(locale, "add.existsTitle", { name: match.name })}
+            body={openDebt
+              ? t(locale, "add.existsBody", { name: match.name, amount: money(minor), total: money(openDebt.balance + minor) })
+              : t(locale, "add.existsBodyNew", { name: match.name, amount: money(minor) })}
+            confirmLabel={openDebt ? t(locale, "add.addToExisting", { name: match.name }) : t(locale, "add.addForThem")}
+            secondary={openDebt ? { label: t(locale, "add.addAsSeparate"), onClick: createNew } : undefined}
+            cancelLabel={t(locale, "debt.cancel")}
+            onConfirm={addToOpen} onCancel={() => setAsking(false)} />
+        );
+      })()}
     </div>
   );
 }

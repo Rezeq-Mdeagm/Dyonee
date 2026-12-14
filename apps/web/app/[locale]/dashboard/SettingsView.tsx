@@ -7,6 +7,8 @@ import type { AppCtx } from "./DashboardApp";
 import { ThemePicker } from "../../components/ThemeToggle";
 import { IconLogout } from "../../components/Icons";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { PeopleSection } from "./PeopleSection";
+import { BackupSection } from "./BackupSection";
 
 export function SettingsView({ db, locale, account, accounts, email, toast, onAccountsChanged, onAddAccount, onSignOut }: AppCtx & {
   db: SupabaseClient; email: string; accounts: AccountRow[]; onAccountsChanged: () => Promise<void>; onAddAccount: () => void; onSignOut: () => void;
@@ -51,17 +53,18 @@ export function SettingsView({ db, locale, account, accounts, email, toast, onAc
               <span>
                 <b>{a.name}</b>{a.id === account.id && <span className="muted"> · {t(locale, "acct.current")}</span>}
                 <br /><span className="muted">{t(locale, a.kind === "shop" ? "mode.shop" : "mode.personal")}</span>
+                {a.role !== "owner" && <span className="chip" style={{ marginInlineStart: 6 }}>{t(locale, a.role === "viewer" ? "share.viewOnlyBadge" : "share.staff")}</span>}
               </span>
-              <span style={{ display: "flex", gap: 6 }}>
+              {a.role === "owner" && <span style={{ display: "flex", gap: 6 }}>
                 <button className="btn btn-sm btn-soft" onClick={() => { setRenaming(a.id); setName(a.name); }}>{t(locale, "acct.rename")}</button>
                 <button className="btn btn-sm btn-ghost" style={{ color: "var(--overdue)" }} onClick={() => setRemoving(a)}>{t(locale, "acct.remove")}</button>
-              </span>
+              </span>}
             </li>
           ))}
         </ul>
         <button className="btn btn-soft" style={{ marginTop: 12 }} onClick={onAddAccount}>{t(locale, "settings.addAccount")}</button>
         {removing && (
-          <ConfirmDialog title={t(locale, "acct.removeQ", { name: removing.name })} body={t(locale, "acct.removeBody")}
+          <ConfirmDialog locale={locale} title={t(locale, "acct.removeQ", { name: removing.name })} body={t(locale, "acct.removeBody")}
             confirmLabel={t(locale, "acct.removeYes")} cancelLabel={t(locale, "debt.cancel")} onCancel={() => setRemoving(null)}
             onConfirm={async () => {
               await deleteAccount(db, removing.id);
@@ -70,6 +73,9 @@ export function SettingsView({ db, locale, account, accounts, email, toast, onAc
             }} />
         )}
       </section>
+
+      <PeopleSection db={db} locale={locale} account={account} toast={toast} onLeft={onAccountsChanged} />
+      <BackupSection db={db} locale={locale} account={account} email={email} toast={toast} />
 
       <section className="card">
         <p className="muted" style={{ marginTop: 0 }}>{t(locale, "settings.signedInAs", { email })}</p>

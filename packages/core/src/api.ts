@@ -9,7 +9,13 @@ export interface AccountRow {
   name: string;
   currency: CurrencyCode;
   locale: Locale;
+  /** my role here: owner, staff (can edit) or viewer (read only) */
+  role: MemberRole;
 }
+
+export type MemberRole = "owner" | "staff" | "viewer";
+/** Owner and staff can add, pay and edit; viewers only look. */
+export const canEditRole = (role: MemberRole | undefined) => role !== "viewer";
 
 export interface DebtRow {
   id: string;
@@ -26,7 +32,7 @@ export interface DebtRow {
   repeat_day: number | null;
   /** remind this many days before the due date, or null for no reminder */
   remind_days: number | null;
-  contact: { name: string; phone: string | null; email: string | null } | null;
+  contact: { name: string; phone: string | null; email: string | null; photo_path?: string | null } | null;
 }
 
 export interface TxRow {
@@ -43,7 +49,11 @@ export interface TxRow {
 }
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
+  if (res.error) {
+    // A view-only member who still tries to change something gets a plain message instead of the database's.
+    if (/row-level security|not allowed/i.test(res.error.message)) throw new Error("share.viewOnlyError");
+    throw new Error(res.error.message);
+  }
   return res.data;
 }
 
@@ -95,7 +105,86 @@ export async function signOut(db: SupabaseClient) {
 // --- Accounts
 
 export async function listAccounts(db: SupabaseClient): Promise<AccountRow[]> {
-  return check(await db.from("accounts").select("id, kind, name, currency, locale").order("created_at")) as AccountRow[];
+  // Pick up any invites waiting for this email first, so a new employee sees the shop right away.
+  await db.rpc("accept_invites").then(() => null, () => null);
+  const rows = check(await db.from("accounts").select("id, kind, name, currency, locale, account_members(role)").order("created_at")) as
+    (Omit<AccountRow, "role"> & { account_members: { role: MemberRole }[] | null })[];
+  return rows.map(({ account_members, ...a }) => ({ ...a, role: account_members?.[0]?.role ?? "owner" }));
+}
+
+// --- Sharing an account
+
+export interface Person {
+  user_id: string | null;
+  email: string;
+  role: MemberRole;
+  is_me: boolean;
+  /** set while the person hasn't signed in yet */
+  invite_id: string | null;
+}
+
+export async function accountPeople(db: SupabaseClient, accountId: string): Promise<Person[]> {
+  return check(await db.rpc("account_people", { p_account_id: accountId })) as Person[];
+}
+
+/** "added" when they already use Dyonee, "invited" when access waits for their first sign-in. */
+export async function inviteMember(db: SupabaseClient, accountId: string, email: string, role: "staff" | "viewer"): Promise<"added" | "invited"> {
+  return check(await db.rpc("invite_member", { p_account_id: accountId, p_email: email, p_role: role })) as "added" | "invited";
+}
+
+export async function setMemberRole(db: SupabaseClient, accountId: string, userId: string, role: "staff" | "viewer") {
+  check(await db.rpc("set_member_role", { p_account_id: accountId, p_user_id: userId, p_role: role }));
+}
+
+/** The owner removes someone, or a member leaves. */
+export async function removeMember(db: SupabaseClient, accountId: string, userId: string) {
+  check(await db.rpc("remove_member", { p_account_id: accountId, p_user_id: userId }));
+}
+
+export async function cancelInvite(db: SupabaseClient, inviteId: string) {
+  check(await db.rpc("cancel_invite", { p_invite_id: inviteId }));
+}
+
+// --- Customer photos (private bucket, one folder per account)
+
+export const PHOTO_BUCKET = "contact-photos";
+
+/** Upload a photo for a customer and remember it. Returns the new path. */
+export async function setContactPhoto(
+  db: SupabaseClient, accountId: string, contactId: string, file: Blob | ArrayBuffer, contentType = "image/jpeg", oldPath?: string | null,
+): Promise<string> {
+  const path = `${accountId}/${contactId}-${Date.now()}.jpg`;
+  const up = await db.storage.from(PHOTO_BUCKET).upload(path, file, { contentType, upsert: true });
+  if (up.error) throw new Error(/row-level security|unauthorized/i.test(up.error.message) ? "share.viewOnlyError" : up.error.message);
+  check(await db.from("contacts").update({ photo_path: path }).eq("id", contactId));
+  if (oldPath) await db.storage.from(PHOTO_BUCKET).remove([oldPath]).then(() => null, () => null);
+  return path;
+}
+
+export async function removeContactPhoto(db: SupabaseClient, contactId: string, path: string) {
+  check(await db.from("contacts").update({ photo_path: null }).eq("id", contactId));
+  await db.storage.from(PHOTO_BUCKET).remove([path]).then(() => null, () => null);
+}
+
+const photoCache = new Map<string, { url: string; until: number }>();
+
+/** Short-lived links for photos, cached for most of their hour. */
+export async function photoUrls(db: SupabaseClient, paths: string[]): Promise<Record<string, string>> {
+  const now = Date.now();
+  const out: Record<string, string> = {};
+  const need: string[] = [];
+  for (const p of new Set(paths)) {
+    const hit = photoCache.get(p);
+    if (hit && hit.until > now) out[p] = hit.url;
+    else need.push(p);
+  }
+  if (need.length) {
+    const { data } = await db.storage.from(PHOTO_BUCKET).createSignedUrls(need, 3600);
+    for (const r of data ?? []) {
+      if (r.signedUrl && r.path) { out[r.path] = r.signedUrl; photoCache.set(r.path, { url: r.signedUrl, until: now + 50 * 60_000 }); }
+    }
+  }
+  return out;
 }
 
 export async function createAccount(db: SupabaseClient, kind: AccountKind, name: string, locale: Locale): Promise<string> {
@@ -108,7 +197,7 @@ export async function listDebts(db: SupabaseClient, accountId: string, status: D
   const rows = check(
     await db
       .from("debt_balances")
-      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email)")
+      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email, photo_path)")
       .eq("account_id", accountId)
       .eq("status", status)
       .order("due_date", { ascending: true, nullsFirst: false }),
@@ -120,7 +209,7 @@ export async function getDebt(db: SupabaseClient, debtId: string): Promise<{ deb
   const debt = check(
     await db
       .from("debt_balances")
-      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email)")
+      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email, photo_path)")
       .eq("id", debtId)
       .single(),
   ) as unknown as DebtRow;
@@ -330,7 +419,7 @@ export async function listAllDebts(db: SupabaseClient, accountId: string): Promi
   const rows = check(
     await db
       .from("debt_balances")
-      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email)")
+      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email, photo_path)")
       .eq("account_id", accountId)
       .neq("status", "cancelled")
       .order("created_at", { ascending: false }),
