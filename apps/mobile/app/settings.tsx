@@ -15,7 +15,6 @@ import { LanguagePicker } from "../components/LanguagePicker";
 import type { ThemeChoice } from "../lib/theme";
 import { useLock } from "../lib/lock";
 import { PeopleCard } from "../components/PeopleCard";
-import { BackupCard } from "../components/BackupCard";
 
 export default function SettingsScreen() {
   return <Gate><Settings /></Gate>;
@@ -103,8 +102,6 @@ function Settings() {
           </View>
           <Text style={ui.muted}>{t(locale, "lock.help")}</Text>
         </View>
-
-        <BackupCard />
 
         <View style={ui.card}>
           <Text style={ui.h2}>{t(locale, "settings.notifications")}</Text>

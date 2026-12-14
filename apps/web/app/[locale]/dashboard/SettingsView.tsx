@@ -8,7 +8,6 @@ import { ThemePicker } from "../../components/ThemeToggle";
 import { IconLogout } from "../../components/Icons";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { PeopleSection } from "./PeopleSection";
-import { BackupSection } from "./BackupSection";
 
 export function SettingsView({ db, locale, account, accounts, email, toast, onAccountsChanged, onAddAccount, onSignOut }: AppCtx & {
   db: SupabaseClient; email: string; accounts: AccountRow[]; onAccountsChanged: () => Promise<void>; onAddAccount: () => void; onSignOut: () => void;
@@ -75,7 +74,6 @@ export function SettingsView({ db, locale, account, accounts, email, toast, onAc
       </section>
 
       <PeopleSection db={db} locale={locale} account={account} toast={toast} onLeft={onAccountsChanged} />
-      <BackupSection db={db} locale={locale} account={account} email={email} toast={toast} />
 
       <section className="card">
         <p className="muted" style={{ marginTop: 0 }}>{t(locale, "settings.signedInAs", { email })}</p>
