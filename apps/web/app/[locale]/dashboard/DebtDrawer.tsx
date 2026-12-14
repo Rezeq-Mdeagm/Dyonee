@@ -229,9 +229,9 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
           <div className="page-head" style={{ marginBottom: 4 }}>
             <h3>{t(locale, "debt.history")}</h3>
             <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              <button className="btn btn-sm btn-soft" onClick={share}>{t(locale, "debt.share")}</button>
-              <button className="btn btn-sm btn-ghost" onClick={exportHistory}><IconDownload size={16} /> {t(locale, "list.export")}</button>
-              <button className="btn btn-sm btn-ghost" onClick={copyHistory}>{t(locale, "hist.copy")}</button>
+              <button className="btn btn-sm btn-soft" onClick={share}>{t(locale, "hist.share")}</button>
+              <button className="btn btn-sm btn-ghost" onClick={exportHistory}><IconDownload size={16} /> {t(locale, "hist.export")}</button>
+              <button className="btn btn-sm btn-ghost" onClick={copyHistory}>{t(locale, "hist.copyShort")}</button>
             </span>
           </div>
           <ul className="history">
