@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  PAYMENT_METHODS, addCharge, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
+  PAYMENT_METHODS, addCharge, formatDateTime, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
   type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
@@ -70,7 +70,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
   const remindLeft = reminderDaysLeft(debt);
   const statement = [
     t(locale, "statement.header", { name, from: account.name }),
-    ...txs.slice().reverse().filter((x) => !x.reverses && !undoneIds.has(x.id)).map((x) => `${x.occurred_at.slice(0, 10)}  ${x.kind === "payment" ? "−" : "+"}${money(x.amount)}${x.note ? `  ${x.note}` : ""}`),
+    ...txs.slice().reverse().filter((x) => !x.reverses && !undoneIds.has(x.id)).map((x) => `${formatDateTime(locale, x.occurred_at)}  ${x.kind === "payment" ? "−" : "+"}${money(x.amount)}${x.note ? `  ${x.note}` : ""}`),
     t(locale, "statement.balance", { amount: money(debt.balance) }),
   ].join("\n");
 
@@ -201,7 +201,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
                   <li key={x.id}>
                     <span style={{ display: "inline-flex", gap: 8, alignItems: "flex-start" }}><IconUndo size={18} />
                       <span>{t(locale, orig?.kind === "payment" ? "tx.undoPayment" : "tx.undoCharge")}
-                        <br /><span className="muted">{formatDate(locale, x.occurred_at)}{orig ? ` · ${money(orig.amount)} (${formatDate(locale, orig.occurred_at)})` : ""}</span></span></span>
+                        <br /><span className="muted">{formatDateTime(locale, x.occurred_at)}{orig ? ` · ${money(orig.amount)} (${formatDateTime(locale, orig.occurred_at)})` : ""}</span></span></span>
                     <span className="num muted">{x.amount > 0 ? "+" : "−"}{money(Math.abs(x.amount))}</span>
                   </li>
                 );
@@ -211,7 +211,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
                 <li key={x.id} style={{ flexWrap: "wrap" }}>
                   <span className={undone ? "undone" : undefined}>{t(locale, x.kind === "payment" ? "debt.payment" : "debt.charge")}
                     {x.method && x.kind === "payment" && <span className="muted"> · {x.method === "other" && x.method_detail ? x.method_detail : t(locale, `method.${x.method as PaymentMethod}`)}</span>}
-                    <br /><span className="muted">{formatDate(locale, x.occurred_at)}{x.note ? ` · ${x.note}` : ""}</span></span>
+                    <br /><span className="muted">{formatDateTime(locale, x.occurred_at)}{x.note ? ` · ${x.note}` : ""}</span></span>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
                     {undone ? <span className="chip">{t(locale, "tx.undone")}</span>
                       : <button type="button" className="undo-btn" onClick={() => setUndoId(undoId === x.id ? null : x.id)} aria-expanded={undoId === x.id}><IconUndo size={14} /> {t(locale, "tx.undo")}</button>}

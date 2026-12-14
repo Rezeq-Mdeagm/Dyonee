@@ -1,7 +1,7 @@
 "use client";
 
 import { daysOverdue, debtState, formatMoney, reminderDaysLeft, t, type DebtRow, type Locale } from "@dyonee/core";
-import { IconBell } from "../../components/Icons";
+import { IconBell, IconPlus } from "../../components/Icons";
 
 export function stateLabel(locale: Locale, d: DebtRow) {
   const st = debtState(d);
@@ -17,11 +17,11 @@ export function formatDate(locale: Locale, iso: string) {
 }
 
 /** One debt in a list: avatar, name, note, state chip and balance. The whole row is a button. */
-export function DebtItem({ d, locale, onOpen }: { d: DebtRow; locale: Locale; onOpen: () => void }) {
+export function DebtItem({ d, locale, onOpen, onQuick }: { d: DebtRow; locale: Locale; onOpen: () => void; onQuick?: (kind: "add" | "pay") => void }) {
   const { st, label } = stateLabel(locale, d);
   const name = d.contact?.name ?? "?";
   const remind = reminderDaysLeft(d);
-  return (
+  const row = (
     <button className="row-btn" onClick={onOpen}>
       <span className="avatar" style={st === "overdue" ? { background: "var(--overdue-bg)", color: "var(--overdue)" } : undefined}>{name.slice(0, 1).toUpperCase()}</span>
       <span className="row-main">
@@ -30,5 +30,16 @@ export function DebtItem({ d, locale, onOpen }: { d: DebtRow; locale: Locale; on
       </span>
       <span className="row-amount num">{formatMoney(d.balance, d.currency, locale)}</span>
     </button>
+  );
+  if (!onQuick) return row;
+  // Quick buttons beside the row: add to this debt, or record a payment, without opening it.
+  return (
+    <div className="row-wrap">
+      {row}
+      <div className="row-quick">
+        <button type="button" className="quick-btn" onClick={() => onQuick("add")} aria-label={`${t(locale, "quick.addDebt")} · ${name}`} title={t(locale, "quick.addDebt")}><IconPlus size={18} /></button>
+        {d.balance > 0 && <button type="button" className="quick-btn pay" onClick={() => onQuick("pay")} aria-label={`${t(locale, "quick.payment")} · ${name}`} title={t(locale, "quick.payment")}>−</button>}
+      </div>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { CurrencyCode, Debt, Minor, Transaction } from "./types.ts";
+import type { CurrencyCode, Debt, Locale, Minor, Transaction } from "./types.ts";
 
 /** Turn a typed amount like "12.5" into minor units (1250). Returns null if invalid. */
 export function toMinor(input: string): Minor | null {
@@ -42,4 +42,11 @@ export function ageBucket(days: number): "0-30" | "31-60" | "60+" {
   if (days <= 30) return "0-30";
   if (days <= 60) return "31-60";
   return "60+";
+}
+
+/** Date and time in the person's own time zone, e.g. "14 Dec 2026, 13:29". */
+export function formatDateTime(locale: Locale, iso: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
+  }).format(new Date(iso));
 }

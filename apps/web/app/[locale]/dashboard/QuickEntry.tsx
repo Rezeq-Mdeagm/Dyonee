@@ -6,13 +6,16 @@ import { PAYMENT_METHODS, addCharge, formatMoney, recordPayment, t, toMinor, typ
 import type { AppCtx } from "./DashboardApp";
 import { IconClose, IconSearch } from "../../components/Icons";
 
-type Kind = "add" | "pay";
+export type QuickKind = "add" | "pay";
+type Kind = QuickKind;
 
 /** Add to a debt or record a payment for any customer, without opening the customer first. */
-export function QuickEntry({ db, locale, account, debts, reload, toast, onClose }: AppCtx & { db: SupabaseClient; onClose: () => void }) {
+export function QuickEntry({ db, locale, account, debts, reload, toast, onClose, initialDebtId, initialKind }: AppCtx & {
+  db: SupabaseClient; onClose: () => void; initialDebtId?: string; initialKind?: QuickKind;
+}) {
   const [q, setQ] = useState("");
-  const [debtId, setDebtId] = useState<string | null>(null);
-  const [kind, setKind] = useState<Kind>("pay");
+  const [debtId, setDebtId] = useState<string | null>(initialDebtId ?? null);
+  const [kind, setKind] = useState<Kind>(initialKind ?? "pay");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("cash");

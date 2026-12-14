@@ -173,3 +173,9 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .search input { min-height: 42px; border: 1.5px solid var(--line-strong); border-radius: 12px; padding-inline: 12px; background: var(--surface); color: var(--ink); }
 .check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 10px; font-size: 14px; cursor: pointer; }
 .check-row input { width: 20px; height: 20px; accent-color: var(--primary); }
+.row-wrap { display: flex; align-items: stretch; gap: 6px; }
+.row-wrap .row-btn { flex: 1; min-width: 0; }
+.row-quick { display: flex; flex-direction: column; gap: 6px; }
+.quick-btn { flex: 1; min-width: 44px; min-height: 31px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--primary); font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.quick-btn.pay { color: var(--paid); }
+.quick-btn:hover { border-color: var(--line-strong); }

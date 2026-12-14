@@ -18,7 +18,7 @@ import { SettingsView } from "./SettingsView";
 import { AddDebtModal } from "./AddDebtModal";
 import { DebtDrawer } from "./DebtDrawer";
 import { SignOutDialog } from "./SignOutDialog";
-import { QuickEntry } from "./QuickEntry";
+import { QuickEntry, type QuickKind } from "./QuickEntry";
 
 export type View = "overview" | "debts" | "insights" | "settings";
 
@@ -30,6 +30,8 @@ export interface AppCtx {
   reload: () => Promise<void>;
   openDebt: (id: string) => void;
   openAdd: () => void;
+  /** quick add-to-debt or payment for one customer, without opening it */
+  openQuick: (debtId: string, kind: QuickKind) => void;
   toast: (msg: string) => void;
   go: (v: View) => void;
 }
@@ -48,7 +50,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [creatingAccount, setCreatingAccount] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [quick, setQuick] = useState(false);
+  const [quick, setQuick] = useState<{ debtId?: string; kind?: QuickKind } | null>(null);
 
   useEffect(() => {
     if (!supabase) return;
@@ -113,7 +115,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
 
   const ctx: AppCtx = {
     locale, account, debts: debts ?? [], txs, reload, toast,
-    openDebt: (id) => setOpenId(id), openAdd: () => setAdding(true), go: setView,
+    openDebt: (id) => setOpenId(id), openAdd: () => setAdding(true), openQuick: (debtId, kind) => setQuick({ debtId, kind }), go: setView,
   };
   const nav: { id: View; label: string; icon: React.ReactNode }[] = [
     { id: "overview", label: t(locale, "dash.overview"), icon: <IconHome /> },
@@ -127,7 +129,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
       <aside className="sidebar">
         <a href={`/${locale}`} className="logo"><Logo />{appName(locale)}</a>
         <button className="btn btn-primary btn-block" onClick={() => setAdding(true)}><IconPlus /> {t(locale, "action.addDebt")}</button>
-        <button className="btn btn-soft btn-block" onClick={() => setQuick(true)}><IconBolt /> {t(locale, "quick.open")}</button>
+        <button className="btn btn-soft btn-block" onClick={() => setQuick({})}><IconBolt /> {t(locale, "quick.open")}</button>
         <nav className="nav" aria-label={t(locale, "nav.menu")}>
           {nav.map((n) => <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => setView(n.id)}>{n.icon}{n.label}</button>)}
         </nav>
@@ -152,7 +154,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
               </select>
             )}
             <ThemeToggle locale={locale} />
-            <button className="btn btn-soft" onClick={() => setQuick(true)} aria-label={t(locale, "quick.open")} title={t(locale, "quick.open")}><IconBolt /> <span className="desktop-only">{t(locale, "quick.open")}</span></button>
+            <button className="btn btn-soft" onClick={() => setQuick({})} aria-label={t(locale, "quick.open")} title={t(locale, "quick.open")}><IconBolt /> <span className="desktop-only">{t(locale, "quick.open")}</span></button>
             <button className="btn btn-primary desktop-only" onClick={() => setAdding(true)}><IconPlus /> {t(locale, "action.addDebt")}</button>
           </div>
         </div>
@@ -173,7 +175,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
         {nav.map((n) => <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => setView(n.id)}>{n.icon}{n.label}</button>)}
       </nav>
 
-      {quick && <QuickEntry {...ctx} db={supabase} onClose={() => setQuick(false)} />}
+      {quick && <QuickEntry {...ctx} db={supabase} initialDebtId={quick.debtId} initialKind={quick.kind} onClose={() => setQuick(null)} />}
       {signingOut && <SignOutDialog db={supabase} locale={locale} email={session.user.email ?? ""} onClose={() => setSigningOut(false)} />}
       {adding && <AddDebtModal {...ctx} db={supabase} onClose={(newId) => { setAdding(false); if (newId) { reload(); setOpenId(newId); toast(t(locale, "toast.added")); } }} />}
       {openId && <DebtDrawer {...ctx} db={supabase} debtId={openId} onClose={() => setOpenId(null)} />}

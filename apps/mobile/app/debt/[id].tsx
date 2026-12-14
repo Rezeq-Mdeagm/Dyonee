@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, I18nManager, Linking, Pressable, ScrollView, 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import {
-  PAYMENT_METHODS, addCharge, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
+  PAYMENT_METHODS, addCharge, formatDateTime, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
   type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import { supabase } from "../../lib/supabase";
@@ -94,7 +94,7 @@ export default function DebtScreen() {
   function shareStatement() {
     const lines = [
       t(locale, "statement.header", { name, from: account!.name }),
-      ...txs.slice().reverse().filter((x) => !x.reverses && !undoneIds.has(x.id)).map((x) => `${x.occurred_at.slice(0, 10)}  ${x.kind === "payment" ? "−" : "+"}${money(x.amount)}${x.note ? `  ${x.note}` : ""}`),
+      ...txs.slice().reverse().filter((x) => !x.reverses && !undoneIds.has(x.id)).map((x) => `${formatDateTime(locale, x.occurred_at)}  ${x.kind === "payment" ? "−" : "+"}${money(x.amount)}${x.note ? `  ${x.note}` : ""}`),
       t(locale, "statement.balance", { amount: money(debt.balance) }),
     ];
     Share.share({ message: lines.join("\n") });
@@ -190,7 +190,7 @@ export default function DebtScreen() {
                   <IconUndo color={c.muted} size={18} />
                   <View style={{ flex: 1 }}>
                     <Text style={ui.label}>{t(locale, orig?.kind === "payment" ? "tx.undoPayment" : "tx.undoCharge")}</Text>
-                    <Text style={ui.muted}>{x.occurred_at.slice(0, 10)}{orig ? ` · ${money(orig.amount)} (${orig.occurred_at.slice(0, 10)})` : ""}</Text>
+                    <Text style={ui.muted}>{formatDateTime(locale, x.occurred_at)}{orig ? ` · ${money(orig.amount)} (${formatDateTime(locale, orig.occurred_at)})` : ""}</Text>
                   </View>
                   <Text style={{ fontWeight: "700", color: c.muted }}>{x.amount > 0 ? "+" : "−"}{money(Math.abs(x.amount))}</Text>
                 </View>
@@ -202,7 +202,7 @@ export default function DebtScreen() {
               <View key={x.id} style={rowStyle}>
                 <View style={{ flex: 1 }}>
                   <Text style={[ui.label, strike]}>{t(locale, x.kind === "payment" ? "debt.payment" : "debt.charge")}{x.method && x.kind === "payment" ? ` · ${x.method === "other" && x.method_detail ? x.method_detail : t(locale, `method.${x.method as PaymentMethod}`)}` : ""}</Text>
-                  <Text style={[ui.muted, strike]}>{x.occurred_at.slice(0, 10)}{x.note ? ` · ${x.note}` : ""}</Text>
+                  <Text style={[ui.muted, strike]}>{formatDateTime(locale, x.occurred_at)}{x.note ? ` · ${x.note}` : ""}</Text>
                 </View>
                 {undone ? (
                   <Text style={{ fontSize: 12, fontWeight: "600", color: c.muted, backgroundColor: c.surface2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" }}>{t(locale, "tx.undone")}</Text>

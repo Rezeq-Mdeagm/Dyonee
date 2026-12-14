@@ -18,9 +18,18 @@ export function DebtItem({ d }: { d: DebtRow }) {
   const color = st === "overdue" ? c.overdue : st === "soon" ? c.soon : st === "paid" ? c.muted : c.paid;
   const bg = st === "overdue" ? c.overdueBg : st === "soon" ? c.soonBg : st === "paid" ? c.surface2 : c.paidBg;
   const name = d.contact?.name ?? "?";
+  const qb = (kind: "add" | "pay", label: string, color: string) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${t(locale, kind === "add" ? "quick.addDebt" : "quick.payment")} · ${name}`} hitSlop={4}
+      onPress={() => router.push(`/quick?debt=${d.id}&kind=${kind}`)}
+      style={({ pressed }) => ({ flex: 1, minWidth: 44, minHeight: 32, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}>
+      <Text style={{ fontSize: 18, fontWeight: "700", color }}>{label}</Text>
+    </Pressable>
+  );
+  // Quick buttons beside the row: add to this debt, or record a payment, without opening it.
   return (
+    <View style={{ flexDirection: "row", gap: 6, alignItems: "stretch" }}>
     <Pressable accessibilityRole="button" onPress={() => router.push(`/debt/${d.id}`)}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.surface, borderRadius: 18, padding: 14, minHeight: 68, borderWidth: 1, borderColor: c.line, opacity: pressed ? 0.8 : 1 })}>
+      style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.surface, borderRadius: 18, padding: 14, minHeight: 68, borderWidth: 1, borderColor: c.line, opacity: pressed ? 0.8 : 1 })}>
       <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
         <Text style={{ fontWeight: "700", color, fontSize: 16 }}>{name.slice(0, 1).toUpperCase()}</Text>
       </View>
@@ -33,5 +42,10 @@ export function DebtItem({ d }: { d: DebtRow }) {
       </View>
       <Text style={{ fontSize: 16, fontWeight: "700", color: c.ink }}>{formatMoney(d.balance, d.currency, locale)}</Text>
     </Pressable>
+      <View style={{ gap: 6 }}>
+        {qb("add", "+", c.primary)}
+        {d.balance > 0 && qb("pay", "−", c.paid)}
+      </View>
+    </View>
   );
 }

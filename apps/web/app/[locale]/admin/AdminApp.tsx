@@ -3,13 +3,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  adminDeleteUser, adminListUsers, adminSetSuspended, appName, isAdmin, t, type AdminUserRow, type Locale,
+  adminDeleteUser, adminListUsers, adminSetSuspended, appName, formatDateTime, isAdmin, t, type AdminUserRow, type Locale,
 } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
 import { IconLogout, IconSearch, Logo } from "../../components/Icons";
 import { SignOutDialog } from "../dashboard/SignOutDialog";
 import { ThemeToggle } from "../../components/ThemeToggle";
-import { formatDate } from "../dashboard/DebtItem";
 
 type Pending = { kind: "suspend" | "unsuspend" | "delete"; user: AdminUserRow } | null;
 
@@ -73,7 +72,7 @@ export function AdminApp({ locale }: { locale: Locale }) {
   if (!supabase) return <div className="shell"><p className="error">{t(locale, "setup.missing")}</p></div>;
   if (!allowed) return <div className="shell"><p className="muted">{t(locale, "common.loading")}</p></div>;
 
-  const date = (iso: string | null) => (iso ? `${formatDate(locale, iso)} ${iso.slice(0, 4)}` : t(locale, "admin.never"));
+  const date = (iso: string | null) => (iso ? formatDateTime(locale, iso) : t(locale, "admin.never"));
 
   return (
     <div className="shell" style={{ paddingBlock: 24 }}>

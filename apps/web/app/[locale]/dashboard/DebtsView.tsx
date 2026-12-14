@@ -9,7 +9,7 @@ import { IconDownload, IconSearch } from "../../components/Icons";
 const FILTERS: DebtFilter[] = ["open", "overdue", "soon", "paid", "all"];
 const SORTS: DebtSort[] = ["due", "amount", "name", "recent"];
 
-export function DebtsView({ locale, account, debts, openDebt }: AppCtx) {
+export function DebtsView({ locale, account, debts, openDebt, openQuick }: AppCtx) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<DebtFilter>("open");
   const [sort, setSort] = useState<DebtSort>("due");
@@ -48,7 +48,7 @@ export function DebtsView({ locale, account, debts, openDebt }: AppCtx) {
       {rows.length === 0 ? (
         <div className="card empty"><p className="muted">{debts.length ? t(locale, "list.noResults") : t(locale, "debt.empty")}</p></div>
       ) : (
-        <div className="list">{rows.map((d) => <DebtItem key={d.id} d={d} locale={locale} onOpen={() => openDebt(d.id)} />)}</div>
+        <div className="list">{rows.map((d) => <DebtItem key={d.id} d={d} locale={locale} onOpen={() => openDebt(d.id)} onQuick={(k) => openQuick(d.id, k)} />)}</div>
       )}
     </section>
   );

@@ -5,7 +5,7 @@ import type { AppCtx } from "./DashboardApp";
 import { DebtItem } from "./DebtItem";
 import { IconPlus } from "../../components/Icons";
 
-export function Overview({ locale, account, debts, txs, openDebt, openAdd, go }: AppCtx) {
+export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQuick, go }: AppCtx) {
   const money = (v: number) => formatMoney(v, account.currency, locale);
   const sum = summarize(debts);
   const shop = account.kind === "shop";
@@ -54,7 +54,7 @@ export function Overview({ locale, account, debts, txs, openDebt, openAdd, go }:
             <button className="btn btn-sm btn-soft" onClick={() => go("debts")}>{t(locale, "home.seeAll")}</button>
           </div>
           {attention.length === 0 ? <p className="muted">{t(locale, "ins.allGood")}</p> : (
-            <div className="list">{attention.map((d) => <DebtItem key={d.id} d={d} locale={locale} onOpen={() => openDebt(d.id)} />)}</div>
+            <div className="list">{attention.map((d) => <DebtItem key={d.id} d={d} locale={locale} onOpen={() => openDebt(d.id)} onQuick={(k) => openQuick(d.id, k)} />)}</div>
           )}
         </section>
         <section className="card">
@@ -63,7 +63,7 @@ export function Overview({ locale, account, debts, txs, openDebt, openAdd, go }:
           </div>
           <div className="list">
             {[...debts].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5).map((d) => (
-              <DebtItem key={d.id} d={d} locale={locale} onOpen={() => openDebt(d.id)} />
+              <DebtItem key={d.id} d={d} locale={locale} onOpen={() => openDebt(d.id)} onQuick={(k) => openQuick(d.id, k)} />
             ))}
           </div>
         </section>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { PAYMENT_METHODS, addCharge, formatMoney, recordPayment, t, toMinor, type PaymentMethod } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
@@ -16,9 +16,10 @@ type Kind = "add" | "pay";
 export default function QuickEntry() {
   const { account, locale, bump, ui, c } = useApp();
   const { debts } = useAccountData();
+  const params = useLocalSearchParams<{ debt?: string; kind?: string }>();
   const [q, setQ] = useState("");
-  const [debtId, setDebtId] = useState<string | null>(null);
-  const [kind, setKind] = useState<Kind>("pay");
+  const [debtId, setDebtId] = useState<string | null>(params.debt ?? null);
+  const [kind, setKind] = useState<Kind>(params.kind === "add" ? "add" : "pay");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("cash");
