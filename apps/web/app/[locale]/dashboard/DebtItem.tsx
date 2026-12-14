@@ -1,6 +1,6 @@
 "use client";
 
-import { daysOverdue, debtState, formatMoney, reminderDaysLeft, t, type DebtRow, type Locale } from "@dyonee/core";
+import { daysOverdue, daysUntil, debtState, formatMoney, reminderDaysLeft, t, type DebtRow, type Locale } from "@dyonee/core";
 import { IconBell, IconPlus } from "../../components/Icons";
 
 export function stateLabel(locale: Locale, d: DebtRow) {
@@ -8,8 +8,15 @@ export function stateLabel(locale: Locale, d: DebtRow) {
   const late = daysOverdue({ dueDate: d.due_date, status: d.status });
   if (st === "paid") return { st, label: t(locale, "debt.paidInFull") };
   if (late > 0) return { st, label: t(locale, "home.overdueDays", { count: late }) };
-  if (d.due_date) return { st, label: t(locale, "debt.dueOn", { date: formatDate(locale, d.due_date) }) };
+  if (d.due_date) return { st, label: dueLabel(locale, d.due_date, formatDate(locale, d.due_date)) };
   return { st, label: t(locale, "debt.noDue") };
+}
+
+/** "Due Dec 18 · 4 days left", or "Due today". */
+export function dueLabel(locale: Locale, due: string, shown: string) {
+  const left = daysUntil(due);
+  if (left <= 0) return t(locale, "debt.dueTodayShort");
+  return `${t(locale, "debt.dueOn", { date: shown })} · ${left === 1 ? t(locale, "debt.dayLeft") : t(locale, "debt.daysLeft", { count: left })}`;
 }
 
 export function formatDate(locale: Locale, iso: string) {

@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { currencySymbol,
-  DEFAULT_CURRENCY, PAYMENT_METHODS, addCharge, formatDateTime, deleteContact, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
+  DEFAULT_CURRENCY, PAYMENT_METHODS, addCharge, formatDateTime, deleteContact, deleteDebt, formatMoney, rowsToCsv, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { stateLabel, formatDate } from "./DebtItem";
-import { IconBell, IconClose, IconSend, IconUndo } from "../../components/Icons";
+import { IconBell, IconClose, IconDownload, IconSend, IconUndo } from "../../components/Icons";
 import { CurrencyPicker } from "./Totals";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { NO_SCHEDULE, ScheduleFields, fromSchedule, remindLabel, toSchedule, type Schedule } from "./ScheduleFields";
@@ -79,6 +79,36 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
     ...txs.slice().reverse().filter((x) => !x.reverses && !undoneIds.has(x.id)).map((x) => `${formatDateTime(locale, x.occurred_at)}  ${x.kind === "payment" ? "−" : "+"}${money(x.amount)}${x.note ? `  ${x.note}` : ""}`),
     t(locale, "statement.balance", { amount: money(debt.balance) }),
   ].join("\n");
+
+  // The whole history, oldest first, for Excel or to paste somewhere.
+  const methodName = (x: TxRow) => x.kind !== "payment" || !x.method ? "" : x.method === "other" && x.method_detail ? x.method_detail : t(locale, `method.${x.method as PaymentMethod}`);
+  const typeName = (x: TxRow) => t(locale, x.reverses ? "tx.typeUndo" : x.kind === "payment" ? "tx.typePayment" : "tx.typeAdded");
+  const signed = (x: TxRow) => (x.kind === "payment" ? -x.amount : x.amount);
+  const ordered = txs.slice().sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));
+
+  function exportHistory() {
+    const csv = rowsToCsv(
+      [t(locale, "col.date"), t(locale, "col.type"), t(locale, "col.amount"), t(locale, "col.currency"), t(locale, "col.method"), t(locale, "col.note"), t(locale, "col.status")],
+      [
+        ...ordered.map((x) => [formatDateTime(locale, x.occurred_at), typeName(x), (signed(x) / 100).toFixed(2), debt.currency, methodName(x), x.note ?? "", undoneIds.has(x.id) ? t(locale, "tx.undone") : ""]),
+        [t(locale, "col.balance"), "", (debt.balance / 100).toFixed(2), debt.currency, "", "", ""],
+      ],
+    );
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const safe = name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "customer";
+    Object.assign(document.createElement("a"), { href: url, download: `dyonee-${safe}-${new Date().toISOString().slice(0, 10)}.csv` }).click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function copyHistory() {
+    const text = [
+      t(locale, "statement.header", { name, from: account.name }),
+      ...ordered.map((x) => [formatDateTime(locale, x.occurred_at), typeName(x), `${signed(x) < 0 ? "−" : "+"}${money(Math.abs(signed(x)))}`, methodName(x), x.note ?? "", undoneIds.has(x.id) ? `(${t(locale, "tx.undone")})` : ""].filter(Boolean).join("  ")),
+      t(locale, "statement.balance", { amount: money(debt.balance) }),
+    ].join("\n");
+    await navigator.clipboard.writeText(text);
+    toast(t(locale, "hist.copied"));
+  }
 
   async function share() {
     if (navigator.share) { await navigator.share({ text: statement }).catch(() => null); return; }
@@ -198,7 +228,11 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
         <div className="section">
           <div className="page-head" style={{ marginBottom: 4 }}>
             <h3>{t(locale, "debt.history")}</h3>
-            <button className="btn btn-sm btn-soft" onClick={share}>{t(locale, "debt.share")}</button>
+            <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <button className="btn btn-sm btn-soft" onClick={share}>{t(locale, "debt.share")}</button>
+              <button className="btn btn-sm btn-ghost" onClick={exportHistory}><IconDownload size={16} /> {t(locale, "list.export")}</button>
+              <button className="btn btn-sm btn-ghost" onClick={copyHistory}>{t(locale, "hist.copy")}</button>
+            </span>
           </div>
           <ul className="history">
             {txs.map((x) => {

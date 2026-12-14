@@ -180,7 +180,7 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .row-wrap { display: flex; align-items: stretch; gap: 6px; }
 .row-wrap .row-btn { flex: 1; min-width: 0; }
 .row-quick { display: flex; flex-direction: column; gap: 6px; }
-.quick-btn { flex: 1; min-width: 44px; min-height: 31px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--debt); font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.quick-btn { flex: 1; min-width: 44px; min-height: 31px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--primary); font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .quick-btn.pay { color: var(--paid); }
 .quick-btn:hover { border-color: var(--line-strong); }
 /* Insights: who to remind first / due this week */

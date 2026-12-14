@@ -47,3 +47,8 @@ test("dueWithin keeps late debts and those due inside the window", () => {
   assert.deepEqual(dueWithin(rows, 3, today).map((d) => d.id), ["late", "in3"]);
   assert.deepEqual(dueWithin(rows, 14, today).map((d) => d.id), ["late", "in3", "in10"]);
 });
+
+import { rowsToCsv } from "./lists.ts";
+test("rowsToCsv quotes commas and keeps Arabic", () => {
+  assert.equal(rowsToCsv(["a", "b"], [["x,y", "علي"], [1, 'say "hi"']]), '﻿a,b\r\n"x,y",علي\r\n1,"say ""hi"""');
+});

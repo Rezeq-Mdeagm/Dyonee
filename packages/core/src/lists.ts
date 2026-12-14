@@ -73,3 +73,9 @@ export function dueWithin<T extends Pick<Listable, "due_date" | "status"> & { ba
     .filter((d) => d.status === "open" && d.balance > 0 && d.due_date && (Date.parse(d.due_date) - now) / 86_400_000 <= days)
     .sort((a, b) => a.due_date!.localeCompare(b.due_date!));
 }
+
+/** Any table as a CSV file that Excel opens correctly (UTF-8 with BOM, so Arabic and Hebrew show right). */
+export function rowsToCsv(headers: string[], rows: (string | number)[][]): string {
+  const esc = (v: string | number) => { const s = String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  return "\uFEFF" + [headers, ...rows].map((r) => r.map(esc).join(",")).join("\r\n");
+}

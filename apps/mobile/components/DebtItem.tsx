@@ -1,14 +1,22 @@
 import { Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
-import { daysOverdue, debtState, formatMoney, t, type DebtRow, type Locale } from "@dyonee/core";
+import { daysOverdue, daysUntil, debtState, formatMoney, t, type DebtRow, type Locale } from "@dyonee/core";
 import { useApp } from "../lib/app";
+
+/** "Due Dec 18 · 4 days left", or "Due today". */
+function dueLabel(locale: Locale, due: string) {
+  const left = daysUntil(due);
+  if (left <= 0) return t(locale, "debt.dueTodayShort");
+  const shown = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(new Date(due + "T12:00:00"));
+  return `${t(locale, "debt.dueOn", { date: shown })} · ${left === 1 ? t(locale, "debt.dayLeft") : t(locale, "debt.daysLeft", { count: left })}`;
+}
 
 export function stateInfo(locale: Locale, d: DebtRow) {
   const st = debtState(d);
   const late = daysOverdue({ dueDate: d.due_date, status: d.status });
   const label = st === "paid" ? t(locale, "debt.paidInFull")
     : late > 0 ? t(locale, "home.overdueDays", { count: late })
-    : d.due_date ? t(locale, "debt.dueOn", { date: d.due_date }) : t(locale, "debt.noDue");
+    : d.due_date ? dueLabel(locale, d.due_date) : t(locale, "debt.noDue");
   return { st, label };
 }
 
@@ -45,7 +53,7 @@ export function DebtItem({ d }: { d: DebtRow }) {
       <Text style={{ fontSize: 16, fontWeight: "700", color: closed ? c.ink : c.debt }}>{formatMoney(d.balance, d.currency, locale)}</Text>
     </Pressable>
       <View style={{ gap: 6 }}>
-        {qb("add", "+", c.debt)}
+        {qb("add", "+", c.primary)}
         {d.balance > 0 && qb("pay", "−", c.paid)}
       </View>
     </View>
