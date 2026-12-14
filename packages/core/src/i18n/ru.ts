@@ -168,7 +168,7 @@ export const ru: Messages = {
   "quick.payment": "Платёж",
   "quick.none": "Открытых долгов пока нет. Сначала добавьте долг.",
   "quick.done": "Сохранено для {name}",
-  "auth.suspended": "Этот аккаунт заблокирован. Свяжитесь с командой Dyonee.",
+  "auth.suspended": "Ваш аккаунт заблокирован администратором Dyonee, поэтому войти нельзя. По вопросам пишите на dyonee.app@gmail.com.",
   "admin.title": "Администрирование",
   "admin.users": "Пользователи",
   "admin.notAllowed": "Эта страница только для владельца приложения.",

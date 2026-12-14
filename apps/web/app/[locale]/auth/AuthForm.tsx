@@ -26,6 +26,14 @@ export function AuthForm({ locale }: { locale: Locale }) {
   const [info, setInfo] = useState<string | null>(null);
   // Sent here after being signed out because the account is suspended.
   useEffect(() => { if (params.get("suspended")) setError(t(locale, "auth.suspended")); }, [params, locale]);
+  // Coming back from Google with a refusal (for example a suspended account): say why instead of showing nothing.
+  useEffect(() => {
+    const from = new URLSearchParams(window.location.hash.slice(1)).get("error_description") ?? new URLSearchParams(window.location.search).get("error_description");
+    if (!from) return;
+    const k = authErrorKey(from);
+    setError(k ? t(locale, k) : t(locale, "common.error", { message: from }));
+    history.replaceState(null, "", window.location.pathname);
+  }, [locale]);
   const dashboard = `/${locale}/dashboard`;
 
   // Already signed in (or just came back from Google)? Go straight to the app.

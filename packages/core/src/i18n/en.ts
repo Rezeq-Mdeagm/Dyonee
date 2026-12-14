@@ -166,7 +166,7 @@ export const en = {
   "quick.payment": "Payment",
   "quick.none": "No open debts yet. Add a debt first.",
   "quick.done": "Saved for {name}",
-  "auth.suspended": "This account is suspended. Please contact the Dyonee team.",
+  "auth.suspended": "Your account was suspended by the Dyonee admin, so you can't sign in. To ask about it, email dyonee.app@gmail.com.",
   "admin.title": "Admin",
   "admin.users": "Users",
   "admin.notAllowed": "This page is only for the app owner.",

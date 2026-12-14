@@ -168,7 +168,7 @@ export const he: Messages = {
   "quick.payment": "תשלום",
   "quick.none": "אין עדיין חובות פתוחים. הוסיפו חוב קודם.",
   "quick.done": "נשמר עבור {name}",
-  "auth.suspended": "החשבון הזה מושעה. נא לפנות לצוות Dyonee.",
+  "auth.suspended": "החשבון שלך הושעה על ידי מנהל דיוני, ולכן אי אפשר להיכנס. לבירורים כתבו אל dyonee.app@gmail.com.",
   "admin.title": "ניהול",
   "admin.users": "משתמשים",
   "admin.notAllowed": "הדף הזה מיועד לבעל האפליקציה בלבד.",

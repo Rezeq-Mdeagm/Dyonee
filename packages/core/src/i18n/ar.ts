@@ -168,7 +168,7 @@ export const ar: Messages = {
   "quick.payment": "دفعة",
   "quick.none": "لا توجد ديون مفتوحة بعد. أضف دَيناً أولاً.",
   "quick.done": "تم الحفظ لـ {name}",
-  "auth.suspended": "هذا الحساب موقوف. يرجى التواصل مع فريق ديوني.",
+  "auth.suspended": "تم إيقاف حسابك من قبل إدارة ديوني، لذلك لا يمكنك تسجيل الدخول. للاستفسار راسلنا على dyonee.app@gmail.com.",
   "admin.title": "الإدارة",
   "admin.users": "المستخدمون",
   "admin.notAllowed": "هذه الصفحة لمالك التطبيق فقط.",
