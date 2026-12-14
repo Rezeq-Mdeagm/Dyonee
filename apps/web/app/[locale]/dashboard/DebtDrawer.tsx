@@ -9,18 +9,19 @@ import {
 import type { AppCtx } from "./DashboardApp";
 import { stateLabel, formatDate } from "./DebtItem";
 import { IconBell, IconClose, IconSend, IconUndo } from "../../components/Icons";
-import { ScheduleFields, fromSchedule, remindLabel, toSchedule, type Schedule } from "./ScheduleFields";
+import { NO_SCHEDULE, ScheduleFields, fromSchedule, remindLabel, toSchedule, type Schedule } from "./ScheduleFields";
 
 type Panel = "pay" | "add" | "edit" | null;
 
 export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast }: AppCtx & { db: SupabaseClient; debtId: string; onClose: () => void }) {
   const [data, setData] = useState<{ debt: DebtRow; txs: TxRow[] } | null>(null);
-  const [panel, setPanel] = useState<Panel>("pay");
+  const [panel, setPanel] = useState<Panel>("add");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [note, setNote] = useState("");
-  const [edit, setEdit] = useState({ name: "", phone: "", title: "", due: "" });
-  const [schedule, setSchedule] = useState<Schedule>({ repeat: "", remind: "" });
+  const [edit, setEdit] = useState({ name: "", phone: "", email: "", title: "" });
+  const [schedule, setSchedule] = useState<Schedule>(NO_SCHEDULE);
+  const [methodDetail, setMethodDetail] = useState("");
   const [undoId, setUndoId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -31,9 +32,9 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
     try {
       const d = await getDebt(db, debtId);
       setData(d);
-      setEdit({ name: d.debt.contact?.name ?? "", phone: d.debt.contact?.phone ?? "", title: d.debt.title, due: d.debt.due_date ?? "" });
-      setSchedule(toSchedule(d.debt.repeat_day, d.debt.remind_days));
-      if (d.debt.status === "paid") setPanel(null);
+      setEdit({ name: d.debt.contact?.name ?? "", phone: d.debt.contact?.phone ?? "", email: d.debt.contact?.email ?? "", title: d.debt.title });
+      setSchedule(toSchedule(d.debt));
+      if (d.debt.status === "paid") setPanel((p) => (p === "pay" ? "add" : p));
     } catch (e) { setError((e as Error).message); }
   }, [db, debtId]);
   useEffect(() => { load(); }, [load]);
@@ -46,7 +47,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
   async function run(fn: () => Promise<unknown>, msg: string) {
     setBusy(true);
     setError(null);
-    try { await fn(); toast(msg); setAmount(""); setNote(""); await load(); await reload(); }
+    try { await fn(); toast(msg); setAmount(""); setNote(""); setMethodDetail(""); await load(); await reload(); }
     catch (e) { const m = (e as Error).message; setError(m === "tx.undoNegative" || m === "tx.undone" ? t(locale, m) : m); }
     finally { setBusy(false); }
   }
@@ -82,11 +83,11 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
   function submit(e: FormEvent) {
     e.preventDefault();
     if (panel === "edit") {
-      return run(() => updateDebt(db, debt.id, { title: edit.title, dueDate: edit.due || null, contactName: edit.name, contactPhone: edit.phone, ...fromSchedule(schedule) }), t(locale, "toast.saved"));
+      return run(() => updateDebt(db, debt.id, { title: edit.title, contactName: edit.name, contactPhone: edit.phone, contactEmail: edit.email, ...fromSchedule(schedule) }), t(locale, "toast.saved"));
     }
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
-    if (panel === "pay") return run(() => recordPayment(db, debt.id, minor, method, note.trim() || undefined), t(locale, "toast.payment"));
+    if (panel === "pay") return run(() => recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined), t(locale, "toast.payment"));
     if (panel === "add") return run(() => addCharge(db, debt.id, minor, note.trim() || undefined), t(locale, "toast.saved"));
   }
 
@@ -99,6 +100,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
             <div style={{ minWidth: 0 }}>
               <h2 id="debt-title" className="row-name">{name}</h2>
               {debt.contact?.phone && <a className="muted" dir="ltr" href={`tel:${debt.contact.phone}`}>{debt.contact.phone}</a>}
+              {debt.contact?.email && <><br /><a className="muted" dir="ltr" href={`mailto:${debt.contact.email}`}>{debt.contact.email}</a></>}
             </div>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label={t(locale, "common.close")}><IconClose /></button>
@@ -134,8 +136,8 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
         )}
 
         <div className="tabs" role="tablist" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginTop: 0 }}>
-          {debt.status === "open" && <button role="tab" aria-selected={panel === "pay"} onClick={() => setPanel("pay")}>{t(locale, "action.recordPayment")}</button>}
           <button role="tab" aria-selected={panel === "add"} onClick={() => setPanel("add")}>{t(locale, "debt.addMore")}</button>
+          {debt.status === "open" && <button role="tab" aria-selected={panel === "pay"} onClick={() => setPanel("pay")}>{t(locale, "action.recordPayment")}</button>}
           <button role="tab" aria-selected={panel === "edit"} onClick={() => setPanel("edit")}>{t(locale, "debt.edit")}</button>
         </div>
 
@@ -145,8 +147,8 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
               <>
                 <label className="field">{t(locale, "col.name")}<input required value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
                 <label className="field">{t(locale, "debt.phone")}<input type="tel" dir="ltr" value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></label>
+                <label className="field">{t(locale, "debt.email")}<input type="email" dir="ltr" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} /></label>
                 <label className="field">{t(locale, "debt.note")}<input value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></label>
-                <label className="field">{t(locale, "debt.dueDate")}<input type="date" value={edit.due} onChange={(e) => setEdit({ ...edit, due: e.target.value })} /></label>
                 <ScheduleFields locale={locale} value={schedule} onChange={setSchedule} />
                 <div style={{ height: 14 }} />
               </>
@@ -173,6 +175,11 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
                       {PAYMENT_METHODS.map((m) => <button type="button" key={m} className="chip-btn" aria-pressed={method === m} onClick={() => setMethod(m)}>{t(locale, `method.${m}`)}</button>)}
                     </div>
                   </div>
+                )}
+                {panel === "pay" && method === "other" && (
+                  <label className="field">{t(locale, "method.otherDetail")}
+                    <input value={methodDetail} maxLength={60} autoFocus onChange={(e) => setMethodDetail(e.target.value)} />
+                  </label>
                 )}
               </>
             )}
@@ -203,7 +210,7 @@ export function DebtDrawer({ db, locale, account, debtId, onClose, reload, toast
               return (
                 <li key={x.id} style={{ flexWrap: "wrap" }}>
                   <span className={undone ? "undone" : undefined}>{t(locale, x.kind === "payment" ? "debt.payment" : "debt.charge")}
-                    {x.method && x.kind === "payment" && <span className="muted"> · {t(locale, `method.${x.method as PaymentMethod}`)}</span>}
+                    {x.method && x.kind === "payment" && <span className="muted"> · {x.method === "other" && x.method_detail ? x.method_detail : t(locale, `method.${x.method as PaymentMethod}`)}</span>}
                     <br /><span className="muted">{formatDate(locale, x.occurred_at)}{x.note ? ` · ${x.note}` : ""}</span></span>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
                     {undone ? <span className="chip">{t(locale, "tx.undone")}</span>

@@ -61,6 +61,13 @@ function Home() {
           </View>
         </View>
 
+        {debts && debts.length > 0 && (
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <Button flex title={`+ ${t(locale, "action.addDebt")}`} onPress={() => router.push("/add")} />
+            <Button flex kind="soft" title={`⚡ ${t(locale, "quick.open")}`} onPress={() => router.push("/quick")} />
+          </View>
+        )}
+
         {error && <Text style={ui.error}>{t(locale, "common.error", { message: error })}</Text>}
         {!debts ? <ActivityIndicator color={c.primary} /> : debts.length === 0 ? (
           <View style={[ui.card, { alignItems: "center", paddingVertical: 32 }]}>

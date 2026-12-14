@@ -5,15 +5,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { QUICK_AMOUNTS, addDebt, formatMoney, t, toMinor } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { IconClose } from "../../components/Icons";
-import { ScheduleFields, fromSchedule, type Schedule } from "./ScheduleFields";
+import { NO_SCHEDULE, ScheduleFields, fromSchedule, type Schedule } from "./ScheduleFields";
 
 export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & { db: SupabaseClient; onClose: (newId: string | null) => void }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
-  const [due, setDue] = useState("");
   const [title, setTitle] = useState("");
-  const [schedule, setSchedule] = useState<Schedule>({ repeat: "", remind: "" });
+  const [schedule, setSchedule] = useState<Schedule>(NO_SCHEDULE);
+  const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,8 +25,6 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
   }, [debts]);
   const match = contacts.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase());
 
-  const in7 = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
-  const in30 = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -36,9 +34,9 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
     setError(null);
     try {
       const id = await addDebt(db, {
-        accountId: account.id, contactName: match?.name ?? name, contactPhone: match ? undefined : phone,
+        accountId: account.id, contactName: match?.name ?? name, contactPhone: match ? undefined : phone, contactEmail: match ? undefined : email,
         contactId: match?.id ?? null, direction: account.kind === "shop" ? "owed_to_me" : "i_owe",
-        title, amount: minor, dueDate: due || null, ...fromSchedule(schedule),
+        title, amount: minor, ...fromSchedule(schedule),
       });
       onClose(id);
     } catch (err) {
@@ -66,6 +64,11 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
               <input type="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" />
             </label>
           )}
+          {!match && (
+            <label className="field" style={{ marginBottom: 0 }}>{t(locale, "debt.email")}
+              <input type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
+            </label>
+          )}
         </div>
         <div className="section">
           <label className="field">{t(locale, "debt.amount")}
@@ -76,15 +79,7 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
           </div>
         </div>
         <div className="section">
-          <label className="field">{t(locale, "debt.dueDate")}
-            <input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-          </label>
-          <div className="chips">
-            <button type="button" className="chip-btn" aria-pressed={due === in7} onClick={() => setDue(in7)}>+7</button>
-            <button type="button" className="chip-btn" aria-pressed={due === in30} onClick={() => setDue(in30)}>+30</button>
-            <button type="button" className="chip-btn" aria-pressed={!due} onClick={() => setDue("")}>{t(locale, "debt.noDue")}</button>
-          </div>
-          <label className="field" style={{ marginTop: 14, marginBottom: 0 }}>{t(locale, "debt.note")}
+          <label className="field" style={{ marginBottom: 0 }}>{t(locale, "debt.note")}
             <input value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
         </div>

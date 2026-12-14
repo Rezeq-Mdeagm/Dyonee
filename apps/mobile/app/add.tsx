@@ -11,15 +11,13 @@ import { Button } from "../components/Button";
 import { Chips } from "../components/Chips";
 import { NO_SCHEDULE, ScheduleFields, fromSchedule, type Schedule } from "../components/ScheduleFields";
 
-const isoIn = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-
 export default function AddDebt() {
   const { account, locale, bump, ui } = useApp();
   const { debts } = useAccountData();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
-  const [due, setDue] = useState("");
+  const [email, setEmail] = useState("");
   const [title, setTitle] = useState("");
   const [schedule, setSchedule] = useState<Schedule>(NO_SCHEDULE);
   const [busy, setBusy] = useState(false);
@@ -43,8 +41,8 @@ export default function AddDebt() {
     setBusy(true); setError(null);
     try {
       const id = await addDebt(db, {
-        accountId: acc.id, contactName: match?.name ?? name, contactPhone: match ? undefined : phone, contactId: match?.id ?? null,
-        direction: acc.kind === "shop" ? "owed_to_me" : "i_owe", title, amount: minor, dueDate: due || null, ...fromSchedule(schedule),
+        accountId: acc.id, contactName: match?.name ?? name, contactPhone: match ? undefined : phone, contactEmail: match ? undefined : email, contactId: match?.id ?? null,
+        direction: acc.kind === "shop" ? "owed_to_me" : "i_owe", title, amount: minor, ...fromSchedule(schedule),
       });
       bump();
       router.replace(`/debt/${id}`);
@@ -64,15 +62,13 @@ export default function AddDebt() {
               hint={match ? `✓ ${match.phone ?? ""}` : undefined} />
             {suggestions.length > 0 && <Chips options={suggestions.map((c) => ({ value: c.name, label: c.name }))} value={null} onChange={setName} />}
             {!match && <Field label={t(locale, "debt.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" textContentType="telephoneNumber" />}
+            {!match && <Field label={t(locale, "debt.email")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />}
           </View>
           <View style={ui.card}>
             <Field big label={t(locale, "debt.amount")} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
             <Chips options={QUICK_AMOUNTS.map((a) => ({ value: String(a / 100), label: formatMoney(a, acc.currency, locale) }))} value={amount} onChange={setAmount} />
           </View>
           <View style={ui.card}>
-            <Text style={ui.label}>{t(locale, "debt.dueDate")}</Text>
-            <Chips options={[{ value: "", label: t(locale, "debt.noDue") }, { value: isoIn(7), label: "+7" }, { value: isoIn(14), label: "+14" }, { value: isoIn(30), label: "+30" }]} value={due} onChange={setDue} />
-            <Field label="YYYY-MM-DD" value={due} onChangeText={setDue} placeholder="2027-01-31" keyboardType="numbers-and-punctuation" />
             <Field label={t(locale, "debt.note")} value={title} onChangeText={setTitle} />
           </View>
           <View style={ui.card}>

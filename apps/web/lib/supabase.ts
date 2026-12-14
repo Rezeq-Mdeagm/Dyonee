@@ -2,6 +2,31 @@ import { createClient } from "@supabase/supabase-js";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const REMEMBER = "dyonee-remember";
+
+/**
+ * "Remember me": when on, the sign-in is kept in localStorage (stays after the browser closes,
+ * shared by all tabs). When off, it is kept in sessionStorage, so it ends with the tab.
+ */
+const storage = {
+  getItem: (k: string) => (typeof window === "undefined" ? null : localStorage.getItem(k) ?? sessionStorage.getItem(k)),
+  setItem: (k: string, v: string) => {
+    if (typeof window === "undefined") return;
+    if (localStorage.getItem(REMEMBER) === "1") { localStorage.setItem(k, v); sessionStorage.removeItem(k); }
+    else { sessionStorage.setItem(k, v); localStorage.removeItem(k); }
+  },
+  removeItem: (k: string) => {
+    if (typeof window === "undefined") return;
+    localStorage.removeItem(k); sessionStorage.removeItem(k);
+  },
+};
+
+export function setRememberMe(on: boolean) {
+  localStorage.setItem(REMEMBER, on ? "1" : "0");
+}
+export function getRememberMe(): boolean {
+  return typeof window !== "undefined" && localStorage.getItem(REMEMBER) === "1";
+}
 
 /** Null until the Supabase project keys are set in .env.local. */
-export const supabase = url && anonKey ? createClient(url, anonKey) : null;
+export const supabase = url && anonKey ? createClient(url, anonKey, { auth: { storage, persistSession: true } }) : null;

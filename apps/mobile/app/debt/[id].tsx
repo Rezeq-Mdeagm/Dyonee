@@ -21,11 +21,12 @@ export default function DebtScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { account, locale, bump, ui, c } = useApp();
   const [data, setData] = useState<{ debt: DebtRow; txs: TxRow[] } | null>(null);
-  const [panel, setPanel] = useState<Panel>("pay");
+  const [panel, setPanel] = useState<Panel>("add");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [note, setNote] = useState("");
-  const [edit, setEdit] = useState({ name: "", phone: "", title: "", due: "" });
+  const [edit, setEdit] = useState({ name: "", phone: "", email: "", title: "" });
+  const [methodDetail, setMethodDetail] = useState("");
   const [schedule, setSchedule] = useState<Schedule>(NO_SCHEDULE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,8 +37,8 @@ export default function DebtScreen() {
     try {
       const d = await getDebt(supabase, id);
       setData(d);
-      setEdit({ name: d.debt.contact?.name ?? "", phone: d.debt.contact?.phone ?? "", title: d.debt.title, due: d.debt.due_date ?? "" });
-      setSchedule(toSchedule(d.debt.repeat_day, d.debt.remind_days));
+      setEdit({ name: d.debt.contact?.name ?? "", phone: d.debt.contact?.phone ?? "", email: d.debt.contact?.email ?? "", title: d.debt.title });
+      setSchedule(toSchedule(d.debt));
       if (d.debt.status === "paid") setPanel((p) => (p === "pay" ? "add" : p));
     } catch (e) { setError((e as Error).message); }
   }, [id]);
@@ -63,16 +64,16 @@ export default function DebtScreen() {
 
   async function run(fn: () => Promise<unknown>, msg: string) {
     setBusy(true); setError(null);
-    try { await fn(); setAmount(""); setNote(""); setDone(msg); setTimeout(() => setDone(null), 2500); await load(); bump(); }
+    try { await fn(); setAmount(""); setNote(""); setMethodDetail(""); setDone(msg); setTimeout(() => setDone(null), 2500); await load(); bump(); }
     catch (e) { const m = (e as Error).message; setError(m === "tx.undoNegative" || m === "tx.undone" ? t(locale, m) : m); }
     finally { setBusy(false); }
   }
 
   function submit() {
-    if (panel === "edit") return run(() => updateDebt(db, debt.id, { title: edit.title, dueDate: edit.due || null, contactName: edit.name, contactPhone: edit.phone, ...fromSchedule(schedule) }), t(locale, "toast.saved"));
+    if (panel === "edit") return run(() => updateDebt(db, debt.id, { title: edit.title, contactName: edit.name, contactPhone: edit.phone, contactEmail: edit.email, ...fromSchedule(schedule) }), t(locale, "toast.saved"));
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
-    if (panel === "pay") return run(() => recordPayment(db, debt.id, minor, method, note.trim() || undefined), t(locale, "toast.payment"));
+    if (panel === "pay") return run(() => recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined), t(locale, "toast.payment"));
     return run(() => addCharge(db, debt.id, minor, note.trim() || undefined), t(locale, "toast.saved"));
   }
 
@@ -100,8 +101,8 @@ export default function DebtScreen() {
   }
 
   const panels: { value: Panel; label: string }[] = [
-    ...(debt.status === "open" ? [{ value: "pay" as const, label: t(locale, "action.recordPayment") }] : []),
     { value: "add", label: t(locale, "debt.addMore") },
+    ...(debt.status === "open" ? [{ value: "pay" as const, label: t(locale, "action.recordPayment") }] : []),
     { value: "edit", label: t(locale, "debt.edit") },
   ];
 
@@ -117,6 +118,7 @@ export default function DebtScreen() {
         <View>
           <Text style={ui.h1}>{name}</Text>
           {debt.contact?.phone ? <Text style={[ui.muted, { color: c.primary }]} onPress={() => Linking.openURL(`tel:${debt.contact!.phone}`)}>{debt.contact.phone}</Text> : null}
+          {debt.contact?.email ? <Text style={[ui.muted, { color: c.primary }]} onPress={() => Linking.openURL(`mailto:${debt.contact!.email}`)}>{debt.contact.email}</Text> : null}
           {debt.title ? <Text style={ui.muted}>{debt.title}</Text> : null}
         </View>
 
@@ -150,8 +152,8 @@ export default function DebtScreen() {
             <>
               <Field label={t(locale, "col.name")} value={edit.name} onChangeText={(v) => setEdit({ ...edit, name: v })} />
               <Field label={t(locale, "debt.phone")} value={edit.phone} onChangeText={(v) => setEdit({ ...edit, phone: v })} keyboardType="phone-pad" />
+              <Field label={t(locale, "debt.email")} value={edit.email} onChangeText={(v) => setEdit({ ...edit, email: v })} keyboardType="email-address" autoCapitalize="none" />
               <Field label={t(locale, "debt.note")} value={edit.title} onChangeText={(v) => setEdit({ ...edit, title: v })} />
-              <Field label={`${t(locale, "debt.dueDate")} (YYYY-MM-DD)`} value={edit.due} onChangeText={(v) => setEdit({ ...edit, due: v })} keyboardType="numbers-and-punctuation" />
               <ScheduleFields value={schedule} onChange={setSchedule} />
             </>
           ) : (
@@ -167,6 +169,7 @@ export default function DebtScreen() {
                 <>
                   <Text style={ui.label}>{t(locale, "debt.method")}</Text>
                   <Chips options={PAYMENT_METHODS.map((m) => ({ value: m, label: t(locale, `method.${m}`) }))} value={method} onChange={setMethod} />
+                  {method === "other" && <Field label={t(locale, "method.otherDetail")} value={methodDetail} onChangeText={setMethodDetail} maxLength={60} />}
                 </>
               )}
             </>
@@ -198,7 +201,7 @@ export default function DebtScreen() {
             return (
               <View key={x.id} style={rowStyle}>
                 <View style={{ flex: 1 }}>
-                  <Text style={[ui.label, strike]}>{t(locale, x.kind === "payment" ? "debt.payment" : "debt.charge")}{x.method && x.kind === "payment" ? ` · ${t(locale, `method.${x.method as PaymentMethod}`)}` : ""}</Text>
+                  <Text style={[ui.label, strike]}>{t(locale, x.kind === "payment" ? "debt.payment" : "debt.charge")}{x.method && x.kind === "payment" ? ` · ${x.method === "other" && x.method_detail ? x.method_detail : t(locale, `method.${x.method as PaymentMethod}`)}` : ""}</Text>
                   <Text style={[ui.muted, strike]}>{x.occurred_at.slice(0, 10)}{x.note ? ` · ${x.note}` : ""}</Text>
                 </View>
                 {undone ? (

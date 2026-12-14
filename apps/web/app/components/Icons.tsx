@@ -37,3 +37,4 @@ export const IconLogout = ({ size }: P) => <svg {...base(size)}><path d="M9 21H5
 export const IconEye = ({ size }: P) => <svg {...base(size)}><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>;
 export const IconEyeOff = ({ size }: P) => <svg {...base(size)}><path d="M9.9 4.2A10 10 0 0 1 12 4c6.4 0 10 8 10 8a18 18 0 0 1-2.2 3.2M6.6 6.6A18 18 0 0 0 2 12s3.6 8 10 8a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20" /></svg>;
 export const IconUndo = ({ size }: P) => <svg {...base(size)}><path d="M9 14 4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></svg>;
+export const IconBolt = ({ size }: P) => <svg {...base(size)}><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>;

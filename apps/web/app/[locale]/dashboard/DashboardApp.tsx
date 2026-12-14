@@ -8,7 +8,7 @@ import {
   type AccountRow, type AccountTxRow, type DebtRow, type Locale,
 } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
-import { IconChart, IconGear, IconHome, IconList, IconLogout, IconPlus, Logo } from "../../components/Icons";
+import { IconBolt, IconChart, IconGear, IconHome, IconList, IconLogout, IconPlus, Logo } from "../../components/Icons";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { Onboarding } from "./Onboarding";
 import { Overview } from "./Overview";
@@ -18,6 +18,7 @@ import { SettingsView } from "./SettingsView";
 import { AddDebtModal } from "./AddDebtModal";
 import { DebtDrawer } from "./DebtDrawer";
 import { SignOutDialog } from "./SignOutDialog";
+import { QuickEntry } from "./QuickEntry";
 
 export type View = "overview" | "debts" | "insights" | "settings";
 
@@ -47,6 +48,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [creatingAccount, setCreatingAccount] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [quick, setQuick] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
@@ -125,6 +127,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
       <aside className="sidebar">
         <a href={`/${locale}`} className="logo"><Logo />{appName(locale)}</a>
         <button className="btn btn-primary btn-block" onClick={() => setAdding(true)}><IconPlus /> {t(locale, "action.addDebt")}</button>
+        <button className="btn btn-soft btn-block" onClick={() => setQuick(true)}><IconBolt /> {t(locale, "quick.open")}</button>
         <nav className="nav" aria-label={t(locale, "nav.menu")}>
           {nav.map((n) => <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => setView(n.id)}>{n.icon}{n.label}</button>)}
         </nav>
@@ -149,6 +152,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
               </select>
             )}
             <ThemeToggle locale={locale} />
+            <button className="btn btn-soft" onClick={() => setQuick(true)} aria-label={t(locale, "quick.open")} title={t(locale, "quick.open")}><IconBolt /> <span className="desktop-only">{t(locale, "quick.open")}</span></button>
             <button className="btn btn-primary desktop-only" onClick={() => setAdding(true)}><IconPlus /> {t(locale, "action.addDebt")}</button>
           </div>
         </div>
@@ -169,6 +173,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
         {nav.map((n) => <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => setView(n.id)}>{n.icon}{n.label}</button>)}
       </nav>
 
+      {quick && <QuickEntry {...ctx} db={supabase} onClose={() => setQuick(false)} />}
       {signingOut && <SignOutDialog db={supabase} locale={locale} email={session.user.email ?? ""} onClose={() => setSigningOut(false)} />}
       {adding && <AddDebtModal {...ctx} db={supabase} onClose={(newId) => { setAdding(false); if (newId) { reload(); setOpenId(newId); toast(t(locale, "toast.added")); } }} />}
       {openId && <DebtDrawer {...ctx} db={supabase} debtId={openId} onClose={() => setOpenId(null)} />}

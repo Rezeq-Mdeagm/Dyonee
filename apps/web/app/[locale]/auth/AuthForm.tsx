@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   PASSWORD_RULES, appName, authErrorKey, isAdmin, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t, type Locale,
 } from "@dyonee/core";
-import { supabase } from "../../../lib/supabase";
+import { getRememberMe, setRememberMe, supabase } from "../../../lib/supabase";
 import { GoogleLogo, IconEye, IconEyeOff, Logo } from "../../components/Icons";
 
 type Mode = "signin" | "signup" | "forgot";
@@ -19,6 +19,8 @@ export function AuthForm({ locale }: { locale: Locale }) {
   const [confirm, setConfirm] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [remember, setRemember] = useState(false);
+  useEffect(() => { setRemember(getRememberMe()); }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -58,8 +60,10 @@ export function AuthForm({ locale }: { locale: Locale }) {
     setBusy(true);
     try {
       if (mode === "signin") {
+        setRememberMe(remember);
         await signInWithPassword(db, email, password);
       } else if (mode === "signup") {
+        setRememberMe(remember);
         const { signedIn } = await signUpWithPassword(db, email, password, `${window.location.origin}${dashboard}`);
         if (!signedIn) setInfo(t(locale, "auth.confirmEmail", { email }));
       } else {
@@ -76,6 +80,7 @@ export function AuthForm({ locale }: { locale: Locale }) {
   }
 
   async function google() {
+    setRememberMe(remember);
     setError(null);
     try {
       await signInWithGoogle(db, `${window.location.origin}${dashboard}`);
@@ -123,6 +128,12 @@ export function AuthForm({ locale }: { locale: Locale }) {
                 value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={confirm.length > 0 && confirm !== password} />
               <EyeButton locale={locale} shown={showConfirm} onToggle={() => setShowConfirm((v) => !v)} />
             </span>
+          </label>
+        )}
+        {mode !== "forgot" && (
+          <label className="check-row">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            {t(locale, "auth.remember")}
           </label>
         )}
         {error && <p className="error" role="alert">{error}</p>}

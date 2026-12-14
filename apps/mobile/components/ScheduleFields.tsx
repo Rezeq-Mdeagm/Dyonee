@@ -4,19 +4,25 @@ import { useApp } from "../lib/app";
 import { Chips } from "./Chips";
 import { Field } from "./Field";
 
-/** "" means off. Otherwise the repeat day (1-31) or the number of days before the due date. */
-export interface Schedule { repeatOn: boolean; repeat: string; remind: string }
-export const NO_SCHEDULE: Schedule = { repeatOn: false, repeat: "", remind: "" };
+/**
+ * When the debt is due. "once": a single date (or none). "repeat": every month on a day.
+ * remind is "" for no reminder, otherwise the number of days before the due date.
+ */
+export interface Schedule { kind: "once" | "repeat"; due: string; repeat: string; remind: string }
+export const NO_SCHEDULE: Schedule = { kind: "once", due: "", repeat: "", remind: "" };
 
-export const toSchedule = (repeatDay: number | null, remindDays: number | null): Schedule => ({
-  repeatOn: repeatDay != null,
-  repeat: repeatDay == null ? "" : String(repeatDay),
-  remind: remindDays == null ? "" : String(remindDays),
+export const toSchedule = (d: { due_date: string | null; repeat_day: number | null; remind_days: number | null }): Schedule => ({
+  kind: d.repeat_day ? "repeat" : "once",
+  due: d.due_date ?? "",
+  repeat: d.repeat_day ? String(d.repeat_day) : "",
+  remind: d.remind_days == null ? "" : String(d.remind_days),
 });
+
 export function fromSchedule(s: Schedule) {
   const day = Math.round(Number(s.repeat));
   return {
-    repeatDay: s.repeatOn && day >= 1 && day <= 31 ? day : null,
+    dueDate: s.kind === "once" ? s.due || null : null,
+    repeatDay: s.kind === "repeat" && day >= 1 && day <= 31 ? day : null,
     remindDays: s.remind === "" ? null : Number(s.remind),
   };
 }
@@ -25,22 +31,30 @@ export function remindLabel(locale: Locale, days: number) {
   return days === 0 ? t(locale, "debt.remindSameDay") : t(locale, "debt.remindBefore", { days });
 }
 
-/** Monthly repeat day and the reminder, for the add and edit screens. */
+const isoIn = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+/** One-time or monthly, the matching date boxes, and the reminder. For the add and edit screens. */
 export function ScheduleFields({ value, onChange }: { value: Schedule; onChange: (s: Schedule) => void }) {
   const { locale, ui } = useApp();
-  const today = String(new Date().getDate());
+  const set = (patch: Partial<Schedule>) => onChange({ ...value, ...patch });
   return (
     <>
-      <Text style={ui.label}>{t(locale, "debt.repeat")}</Text>
-      <Chips options={[{ value: "off", label: t(locale, "debt.repeatNone") }, { value: "on", label: t(locale, "debt.repeat") }]}
-        value={value.repeatOn ? "on" : "off"} onChange={(v) => onChange({ ...value, repeatOn: v === "on", repeat: value.repeat || today })} />
-      {value.repeatOn && (
+      <Text style={ui.label}>{t(locale, "debt.dueDate")}</Text>
+      <Chips options={[{ value: "once", label: t(locale, "debt.oneTime") }, { value: "repeat", label: t(locale, "debt.repeating") }]}
+        value={value.kind} onChange={(k) => set(k === "repeat" ? { kind: k, repeat: value.repeat || String(new Date().getDate()) } : { kind: k })} />
+      {value.kind === "once" ? (
+        <>
+          <Chips options={[{ value: "", label: t(locale, "debt.noDue") }, { value: isoIn(7), label: "+7" }, { value: isoIn(14), label: "+14" }, { value: isoIn(30), label: "+30" }]}
+            value={value.due} onChange={(v) => set({ due: v })} />
+          <Field label="YYYY-MM-DD" value={value.due} onChangeText={(v) => set({ due: v })} placeholder="2027-01-31" keyboardType="numbers-and-punctuation" />
+        </>
+      ) : (
         <Field label={`${t(locale, "debt.repeatDay")} (1-31)`} value={value.repeat} keyboardType="number-pad" maxLength={2}
-          onChangeText={(v) => onChange({ ...value, repeat: v.replace(/\D/g, "") })} hint={t(locale, "debt.repeatHint")} />
+          onChangeText={(v) => set({ repeat: v.replace(/\D/g, "") })} hint={t(locale, "debt.repeatHint")} />
       )}
       <Text style={ui.label}>{t(locale, "debt.remind")}</Text>
       <Chips scroll options={[{ value: "", label: t(locale, "debt.remindNone") }, ...REMIND_OPTIONS.map((d) => ({ value: String(d), label: remindLabel(locale, d) }))]}
-        value={value.remind} onChange={(v) => onChange({ ...value, remind: v })} />
+        value={value.remind} onChange={(v) => set({ remind: v })} />
     </>
   );
 }

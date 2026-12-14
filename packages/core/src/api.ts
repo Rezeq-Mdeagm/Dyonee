@@ -26,7 +26,7 @@ export interface DebtRow {
   repeat_day: number | null;
   /** remind this many days before the due date, or null for no reminder */
   remind_days: number | null;
-  contact: { name: string; phone: string | null } | null;
+  contact: { name: string; phone: string | null; email: string | null } | null;
 }
 
 export interface TxRow {
@@ -34,6 +34,8 @@ export interface TxRow {
   kind: TransactionKind;
   amount: Minor;
   method: string | null;
+  /** what "Other" was, e.g. "cheque" */
+  method_detail: string | null;
   note: string | null;
   occurred_at: string;
   /** set on an undo entry: the entry it cancels */
@@ -106,7 +108,7 @@ export async function listDebts(db: SupabaseClient, accountId: string, status: D
   const rows = check(
     await db
       .from("debt_balances")
-      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone)")
+      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email)")
       .eq("account_id", accountId)
       .eq("status", status)
       .order("due_date", { ascending: true, nullsFirst: false }),
@@ -118,12 +120,12 @@ export async function getDebt(db: SupabaseClient, debtId: string): Promise<{ deb
   const debt = check(
     await db
       .from("debt_balances")
-      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone)")
+      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email)")
       .eq("id", debtId)
       .single(),
   ) as unknown as DebtRow;
   const txs = check(
-    await db.from("transactions").select("id, kind, amount, method, note, occurred_at, reverses").eq("debt_id", debtId).order("occurred_at", { ascending: false }),
+    await db.from("transactions").select("id, kind, amount, method, method_detail, note, occurred_at, reverses").eq("debt_id", debtId).order("occurred_at", { ascending: false }),
   ) as TxRow[];
   return { debt, txs };
 }
@@ -132,6 +134,7 @@ export interface NewDebt {
   accountId: string;
   contactName: string;
   contactPhone?: string;
+  contactEmail?: string;
   direction: DebtDirection;
   title?: string;
   amount: Minor;
@@ -155,15 +158,20 @@ export async function addDebt(db: SupabaseClient, d: NewDebt): Promise<string> {
       p_contact_id: d.contactId ?? null,
       p_repeat_day: d.repeatDay ?? null,
       p_remind_days: d.remindDays ?? null,
+      p_contact_email: d.contactEmail ?? null,
     }),
   ) as string;
 }
 
-export type PaymentMethod = "cash" | "card" | "bank" | "bit" | "paybox" | "other";
-export const PAYMENT_METHODS: PaymentMethod[] = ["cash", "bit", "paybox", "card", "bank", "other"];
+export type PaymentMethod = "cash" | "card" | "bank" | "bit" | "paybox" | "paypal" | "other";
+export const PAYMENT_METHODS: PaymentMethod[] = ["cash", "card", "bank", "bit", "paybox", "paypal", "other"];
 
-export async function recordPayment(db: SupabaseClient, debtId: string, amount: Minor, method: PaymentMethod = "cash", note?: string): Promise<Minor> {
-  return check(await db.rpc("record_payment", { p_debt_id: debtId, p_amount: amount, p_method: method, p_note: note ?? null })) as Minor;
+export async function recordPayment(
+  db: SupabaseClient, debtId: string, amount: Minor, method: PaymentMethod = "cash", note?: string, methodDetail?: string,
+): Promise<Minor> {
+  return check(await db.rpc("record_payment", {
+    p_debt_id: debtId, p_amount: amount, p_method: method, p_note: note ?? null, p_method_detail: method === "other" ? methodDetail ?? null : null,
+  })) as Minor;
 }
 
 /** Totals for the home card and dashboard. */
@@ -258,12 +266,15 @@ export async function addCharge(db: SupabaseClient, debtId: string, amount: Mino
 export async function updateDebt(
   db: SupabaseClient,
   debtId: string,
-  fields: { title: string; dueDate: string | null; contactName: string; contactPhone: string; repeatDay: number | null; remindDays: number | null },
+  fields: {
+    title: string; dueDate: string | null; contactName: string; contactPhone: string; contactEmail?: string;
+    repeatDay: number | null; remindDays: number | null;
+  },
 ) {
   check(await db.rpc("update_debt", {
     p_debt_id: debtId, p_title: fields.title, p_due_date: fields.dueDate || null,
     p_contact_name: fields.contactName, p_contact_phone: fields.contactPhone,
-    p_repeat_day: fields.repeatDay, p_remind_days: fields.remindDays,
+    p_repeat_day: fields.repeatDay, p_remind_days: fields.remindDays, p_contact_email: fields.contactEmail ?? null,
   }));
 }
 
@@ -303,7 +314,7 @@ export async function listAllDebts(db: SupabaseClient, accountId: string): Promi
   const rows = check(
     await db
       .from("debt_balances")
-      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone)")
+      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email)")
       .eq("account_id", accountId)
       .neq("status", "cancelled")
       .order("created_at", { ascending: false }),
@@ -369,4 +380,9 @@ export function authErrorKey(message: string): "auth.notConfirmed" | "auth.suspe
   if (/not confirmed/i.test(message)) return "auth.notConfirmed";
   if (/banned|suspended/i.test(message)) return "auth.suspended";
   return null;
+}
+
+/** Payment method as shown in history: "Other" shows what was typed, when there is something. */
+export function methodLabelKey(method: string | null): `method.${PaymentMethod}` | null {
+  return method && (PAYMENT_METHODS as string[]).includes(method) ? (`method.${method}` as `method.${PaymentMethod}`) : null;
 }
