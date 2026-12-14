@@ -42,7 +42,7 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
       .slice(0, 8);
   }, [debts, q]);
   const debt = debts.find((d) => d.id === debtId) ?? null;
-  const canPay = !!debt && debt.balance > 0;
+  const canPay = !!debt; // a payment on a paid or credit customer adds to their credit
   const effectiveKind: Kind = canPay ? kind : "add";
 
   function submit(e: FormEvent) {
@@ -50,7 +50,7 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
     if (!debt) return;
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
-    if (effectiveKind === "pay" && minor > debt.balance) return setOverpay(minor);
+    if (effectiveKind === "pay" && debt.balance > 0 && minor > debt.balance) return setOverpay(minor);
     return save(minor);
   }
 
@@ -115,7 +115,7 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
                 <label className="field">{t(locale, effectiveKind === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount", { cur: currencySymbol(debt.currency) })}
                   <input required autoFocus inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: 22, fontWeight: 700 }} />
                 </label>
-                {effectiveKind === "pay" && (
+                {effectiveKind === "pay" && debt.balance > 0 && (
                   <div className="chips" style={{ marginBottom: 14 }}>
                     <button type="button" className="chip-btn" onClick={() => setAmount(String(debt.balance / 100))}>{t(locale, "debt.payFull")} · {money(debt.balance)}</button>
                   </div>

@@ -40,7 +40,7 @@ export default function AddDebt() {
   const openDebt = match ? (debts ?? []).find((d) => d.contact_id === match.id && (d.status === "open" || d.balance < 0) && d.currency === currency) : undefined;
 
   async function createNew() {
-    const minor = toMinor(amount)!;
+    const minor = amount.trim() === "" ? 0 : toMinor(amount) ?? 0;
     setBusy(true); setError(null);
     try {
       const id = await addDebt(db, {
@@ -78,8 +78,10 @@ export default function AddDebt() {
   }
 
   function save() {
-    const minor = toMinor(amount);
-    if (!minor) return setError(t(locale, "common.invalidAmount"));
+    // Empty or 0 adds a new customer with nothing owed yet.
+    const minor = amount.trim() === "" ? 0 : toMinor(amount);
+    if (minor == null) return setError(t(locale, "common.invalidAmount"));
+    if (match && minor === 0) return setError(t(locale, "add.alreadyThere", { name: match.name }));
     if (!match) return createNew();
     const money = (v: number) => formatMoney(v, currency, locale);
     const cancel = { text: t(locale, "debt.cancel"), style: "cancel" as const };
@@ -117,7 +119,7 @@ export default function AddDebt() {
           <View style={ui.card}>
             <Text style={ui.label}>{t(locale, "settings.currency")}</Text>
             <Chips options={CURRENCIES.map((cur) => ({ value: cur, label: cur }))} value={currency} onChange={setCurrency} />
-            <Field big label={t(locale, "debt.amount", { cur: currencySymbol(currency) })} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+            <Field big label={t(locale, "debt.amount", { cur: currencySymbol(currency) })} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" hint={t(locale, "add.zeroHint")} />
             <Chips options={QUICK_AMOUNTS.map((a) => ({ value: String(a / 100), label: formatMoney(a, currency, locale) }))} value={amount} onChange={setAmount} />
           </View>
           <View style={ui.card}>

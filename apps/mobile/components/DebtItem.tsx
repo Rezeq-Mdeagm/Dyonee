@@ -54,7 +54,7 @@ export function DebtItem({ d }: { d: DebtRow }) {
       {canEdit && (
         <View style={{ gap: 6 }}>
           {qb("add", "+", c.primary)}
-          {d.balance > 0 && qb("pay", "−", c.paid)}
+          {d.status !== "cancelled" && qb("pay", "−", c.paid)}
         </View>
       )}
     </View>

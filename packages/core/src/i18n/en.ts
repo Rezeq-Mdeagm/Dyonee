@@ -232,6 +232,8 @@ export const en = {
   "settings.addAccount": "Add another account",
   "settings.save": "Save changes",
   "settings.signedInAs": "Signed in as {email}",
+  "add.zeroHint": "Leave empty or 0 to add a new customer with nothing owed yet.",
+  "add.alreadyThere": "{name} is already a customer. Open them from the list to add a debt or credit.",
   "backup.time": "What time",
   "inv.declined": "Invite declined",
   "inv.joined": "You joined {account}",

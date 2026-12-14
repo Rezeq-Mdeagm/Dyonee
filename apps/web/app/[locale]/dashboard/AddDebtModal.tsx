@@ -50,15 +50,17 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const minor = toMinor(amount);
-    if (!minor) return setError(t(locale, "common.invalidAmount"));
+    // Empty or 0 adds a new customer with nothing owed yet.
+    const minor = amount.trim() === "" ? 0 : toMinor(amount);
+    if (minor == null) return setError(t(locale, "common.invalidAmount"));
     setError(null);
+    if (match && minor === 0) return setError(t(locale, "add.alreadyThere", { name: match.name }));
     if (match) return setAsking(true);
     return createNew();
   }
 
   async function createNew() {
-    const minor = toMinor(amount)!;
+    const minor = amount.trim() === "" ? 0 : toMinor(amount) ?? 0;
     setBusy(true);
     setError(null);
     try {
@@ -110,7 +112,8 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
         <div className="section">
           <CurrencyPicker label={t(locale, "settings.currency")} value={currency} onChange={setCurrency} />
           <label className="field">{t(locale, "debt.amount", { cur: currencySymbol(currency) })}
-            <input required inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: 22, fontWeight: 700 }} />
+            <input inputMode="decimal" dir="ltr" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: 22, fontWeight: 700 }} />
+            <span className="hint">{t(locale, "add.zeroHint")}</span>
           </label>
           <div className="chips">
             {QUICK_AMOUNTS.map((a) => <button type="button" key={a} className="chip-btn" onClick={() => setAmount(String(a / 100))}>{formatMoney(a, currency, locale)}</button>)}

@@ -6,12 +6,12 @@ import { REMIND_OPTIONS, t, type Locale } from "@dyonee/core";
  * When the debt is due. "once": a single date (or none). "repeat": every month on a day.
  * remind is "" for no reminder, otherwise the number of days before the due date.
  */
-export interface Schedule { kind: "once" | "repeat"; due: string; repeat: string; remind: string }
+export interface Schedule { kind: "none" | "once" | "repeat"; due: string; repeat: string; remind: string }
 
-export const NO_SCHEDULE: Schedule = { kind: "once", due: "", repeat: "", remind: "" };
+export const NO_SCHEDULE: Schedule = { kind: "none", due: "", repeat: "", remind: "" };
 
 export const toSchedule = (d: { due_date: string | null; repeat_day: number | null; remind_days: number | null }): Schedule => ({
-  kind: d.repeat_day ? "repeat" : "once",
+  kind: d.repeat_day ? "repeat" : d.due_date ? "once" : "none",
   due: d.due_date ?? "",
   repeat: d.repeat_day ? String(d.repeat_day) : "",
   remind: d.remind_days == null ? "" : String(d.remind_days),
@@ -21,7 +21,7 @@ export const fromSchedule = (s: Schedule) => ({
   // A repeating debt gets its next due date from the repeat day (the database works it out).
   dueDate: s.kind === "once" ? s.due || null : null,
   repeatDay: s.kind === "repeat" && s.repeat ? Number(s.repeat) : null,
-  remindDays: s.remind === "" ? null : Number(s.remind),
+  remindDays: s.kind === "none" || s.remind === "" ? null : Number(s.remind),
 });
 
 export function remindLabel(locale: Locale, days: number) {
@@ -30,7 +30,7 @@ export function remindLabel(locale: Locale, days: number) {
 
 const isoIn = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
-/** One-time or monthly, the matching date boxes, and the reminder. For the add and edit forms. */
+/** No due date, one-time or monthly, the matching date boxes, and the reminder. For the add and edit forms. */
 export function ScheduleFields({ locale, value, onChange }: { locale: Locale; value: Schedule; onChange: (s: Schedule) => void }) {
   const set = (patch: Partial<Schedule>) => onChange({ ...value, ...patch });
   const in7 = isoIn(7);
@@ -40,19 +40,19 @@ export function ScheduleFields({ locale, value, onChange }: { locale: Locale; va
       <div className="field" role="radiogroup" aria-label={t(locale, "debt.dueDate")}>
         {t(locale, "debt.dueDate")}
         <div className="chips">
-          <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "once"} aria-pressed={value.kind === "once"} onClick={() => set({ kind: "once" })}>{t(locale, "debt.oneTime")}</button>
+          <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "none"} aria-pressed={value.kind === "none"} onClick={() => set({ kind: "none", due: "" })}>{t(locale, "debt.noDue")}</button>
+          <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "once"} aria-pressed={value.kind === "once"} onClick={() => set({ kind: "once", due: value.due || in7 })}>{t(locale, "debt.oneTime")}</button>
           <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "repeat"} aria-pressed={value.kind === "repeat"}
             onClick={() => set({ kind: "repeat", repeat: value.repeat || String(new Date().getDate()) })}>{t(locale, "debt.repeating")}</button>
         </div>
       </div>
 
-      {value.kind === "once" ? (
+      {value.kind === "none" ? null : value.kind === "once" ? (
         <div className="field">
           <input type="date" aria-label={t(locale, "debt.dueDate")} value={value.due} onChange={(e) => set({ due: e.target.value })} />
           <div className="chips" style={{ marginTop: 8 }}>
             <button type="button" className="chip-btn" aria-pressed={value.due === in7} onClick={() => set({ due: in7 })}>+7</button>
             <button type="button" className="chip-btn" aria-pressed={value.due === in30} onClick={() => set({ due: in30 })}>+30</button>
-            <button type="button" className="chip-btn" aria-pressed={!value.due} onClick={() => set({ due: "" })}>{t(locale, "debt.noDue")}</button>
           </div>
         </div>
       ) : (
@@ -64,7 +64,7 @@ export function ScheduleFields({ locale, value, onChange }: { locale: Locale; va
         </label>
       )}
 
-      <div className="field" role="group" aria-label={t(locale, "debt.remind")} style={{ marginBottom: 0 }}>
+      {value.kind !== "none" && <div className="field" role="group" aria-label={t(locale, "debt.remind")} style={{ marginBottom: 0 }}>
         {t(locale, "debt.remind")}
         <div className="chips">
           <button type="button" className="chip-btn" aria-pressed={value.remind === ""} onClick={() => set({ remind: "" })}>{t(locale, "debt.remindNone")}</button>
@@ -72,7 +72,7 @@ export function ScheduleFields({ locale, value, onChange }: { locale: Locale; va
             <button type="button" key={d} className="chip-btn" aria-pressed={value.remind === String(d)} onClick={() => set({ remind: String(d) })}>{remindLabel(locale, d)}</button>
           ))}
         </div>
-      </div>
+      </div>}
     </>
   );
 }

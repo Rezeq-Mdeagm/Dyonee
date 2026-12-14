@@ -46,7 +46,7 @@ export function DebtItem({ d, locale, onOpen, onQuick }: { d: DebtRow; locale: L
       {row}
       <div className="row-quick">
         <button type="button" className="quick-btn" onClick={() => onQuick("add")} aria-label={`${t(locale, "quick.addDebt")} · ${name}`} title={t(locale, "quick.addDebt")}><IconPlus size={18} /></button>
-        {d.balance > 0 && <button type="button" className="quick-btn pay" onClick={() => onQuick("pay")} aria-label={`${t(locale, "quick.payment")} · ${name}`} title={t(locale, "quick.payment")}>−</button>}
+        {d.status !== "cancelled" && <button type="button" className="quick-btn pay" onClick={() => onQuick("pay")} aria-label={`${t(locale, "quick.payment")} · ${name}`} title={t(locale, "quick.payment")}>−</button>}
       </div>
     </div>
   );

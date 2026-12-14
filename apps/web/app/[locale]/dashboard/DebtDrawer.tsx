@@ -43,7 +43,6 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
       setEdit({ name: d.debt.contact?.name ?? "", phone: d.debt.contact?.phone ?? "", email: d.debt.contact?.email ?? "", title: d.debt.title });
       setSchedule(toSchedule(d.debt));
       setCurrency(d.debt.currency);
-      if (d.debt.status === "paid") setPanel((p) => (p === "pay" ? "add" : p));
     } catch (e) { setError(errorText(locale, e)); }
   }, [db, debtId]);
   useEffect(() => { load(); }, [load]);
@@ -136,7 +135,8 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
     if (panel === "pay") {
-      if (minor > debt.balance) return setOverpay(minor);
+      // Asking only when a payment turns an owing customer into credit; adding to existing credit is on purpose.
+      if (debt.balance > 0 && minor > debt.balance) return setOverpay(minor);
       return pay(minor);
     }
     if (panel === "add") return run(() => addCharge(db, debt.id, minor, note.trim() || undefined), t(locale, "toast.saved"));
@@ -196,7 +196,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
 
         {canEdit && <div className="tabs" role="tablist" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginTop: 0 }}>
           <button role="tab" aria-selected={panel === "add"} onClick={() => setPanel("add")}>{t(locale, "debt.addMore")}</button>
-          {debt.status === "open" && <button role="tab" aria-selected={panel === "pay"} onClick={() => setPanel("pay")}>{t(locale, "action.recordPayment")}</button>}
+          {debt.status !== "cancelled" && <button role="tab" aria-selected={panel === "pay"} onClick={() => setPanel("pay")}>{t(locale, "action.recordPayment")}</button>}
           <button role="tab" aria-selected={panel === "edit"} onClick={() => setPanel("edit")}>{t(locale, "debt.edit")}</button>
         </div>}
 
@@ -217,7 +217,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
                 <label className="field">{t(locale, panel === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount", { cur: currencySymbol(debt.currency) })}
                   <input required autoFocus inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: 22, fontWeight: 700 }} />
                 </label>
-                {panel === "pay" && (
+                {panel === "pay" && debt.balance > 0 && (
                   <>
                     <div className="chips" style={{ marginBottom: 14 }}>
                       <button type="button" className="chip-btn" onClick={() => setAmount(String(debt.balance / 100))}>{t(locale, "debt.payFull")} · {money(debt.balance)}</button>

@@ -45,7 +45,6 @@ export default function DebtScreen() {
       setEdit({ name: d.debt.contact?.name ?? "", phone: d.debt.contact?.phone ?? "", email: d.debt.contact?.email ?? "", title: d.debt.title });
       setSchedule(toSchedule(d.debt));
       setCurrency(d.debt.currency);
-      if (d.debt.status === "paid") setPanel((p) => (p === "pay" ? "add" : p));
     } catch (e) { setError(errorText(locale, e)); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
@@ -81,7 +80,7 @@ export default function DebtScreen() {
     if (!minor) return setError(t(locale, "common.invalidAmount"));
     if (panel === "pay") {
       const pay = () => run(() => recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined), t(locale, "toast.payment"));
-      if (minor <= debt.balance) return pay();
+      if (debt.balance <= 0 || minor <= debt.balance) return pay();
       // More than they owe: keep the extra as credit, after asking.
       const extra = money(minor - debt.balance);
       return Alert.alert(t(locale, "pay.overTitle", { name }), t(locale, "pay.overBody", { name, balance: money(debt.balance), amount: money(minor), extra }), [
@@ -131,7 +130,7 @@ export default function DebtScreen() {
 
   const panels: { value: Panel; label: string }[] = [
     { value: "add", label: t(locale, "debt.addMore") },
-    ...(debt.status === "open" ? [{ value: "pay" as const, label: t(locale, "action.recordPayment") }] : []),
+    ...(debt.status !== "cancelled" ? [{ value: "pay" as const, label: t(locale, "action.recordPayment") }] : []),
     { value: "edit", label: t(locale, "debt.edit") },
   ];
 
@@ -197,7 +196,7 @@ export default function DebtScreen() {
           ) : (
             <>
               <Field big label={t(locale, panel === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount", { cur: currencySymbol(debt.currency) })} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
-              {panel === "pay" && (
+              {panel === "pay" && debt.balance > 0 && (
                 <>
                   <Chips options={[{ value: String(debt.balance / 100), label: `${t(locale, "debt.payFull")} · ${money(debt.balance)}` }, { value: String(Math.round(debt.balance / 2) / 100), label: "½" }]} value={amount} onChange={setAmount} />
                 </>

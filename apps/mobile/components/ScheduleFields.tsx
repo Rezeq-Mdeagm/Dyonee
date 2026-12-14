@@ -8,11 +8,11 @@ import { Field } from "./Field";
  * When the debt is due. "once": a single date (or none). "repeat": every month on a day.
  * remind is "" for no reminder, otherwise the number of days before the due date.
  */
-export interface Schedule { kind: "once" | "repeat"; due: string; repeat: string; remind: string }
-export const NO_SCHEDULE: Schedule = { kind: "once", due: "", repeat: "", remind: "" };
+export interface Schedule { kind: "none" | "once" | "repeat"; due: string; repeat: string; remind: string }
+export const NO_SCHEDULE: Schedule = { kind: "none", due: "", repeat: "", remind: "" };
 
 export const toSchedule = (d: { due_date: string | null; repeat_day: number | null; remind_days: number | null }): Schedule => ({
-  kind: d.repeat_day ? "repeat" : "once",
+  kind: d.repeat_day ? "repeat" : d.due_date ? "once" : "none",
   due: d.due_date ?? "",
   repeat: d.repeat_day ? String(d.repeat_day) : "",
   remind: d.remind_days == null ? "" : String(d.remind_days),
@@ -23,7 +23,7 @@ export function fromSchedule(s: Schedule) {
   return {
     dueDate: s.kind === "once" ? s.due || null : null,
     repeatDay: s.kind === "repeat" && day >= 1 && day <= 31 ? day : null,
-    remindDays: s.remind === "" ? null : Number(s.remind),
+    remindDays: s.kind === "none" || s.remind === "" ? null : Number(s.remind),
   };
 }
 
@@ -40,11 +40,11 @@ export function ScheduleFields({ value, onChange }: { value: Schedule; onChange:
   return (
     <>
       <Text style={ui.label}>{t(locale, "debt.dueDate")}</Text>
-      <Chips options={[{ value: "once", label: t(locale, "debt.oneTime") }, { value: "repeat", label: t(locale, "debt.repeating") }]}
-        value={value.kind} onChange={(k) => set(k === "repeat" ? { kind: k, repeat: value.repeat || String(new Date().getDate()) } : { kind: k })} />
-      {value.kind === "once" ? (
+      <Chips options={[{ value: "none", label: t(locale, "debt.noDue") }, { value: "once", label: t(locale, "debt.oneTime") }, { value: "repeat", label: t(locale, "debt.repeating") }]}
+        value={value.kind} onChange={(k) => set(k === "repeat" ? { kind: k, repeat: value.repeat || String(new Date().getDate()) } : k === "once" ? { kind: k, due: value.due || isoIn(7) } : { kind: k, due: "" })} />
+      {value.kind === "none" ? null : value.kind === "once" ? (
         <>
-          <Chips options={[{ value: "", label: t(locale, "debt.noDue") }, { value: isoIn(7), label: "+7" }, { value: isoIn(14), label: "+14" }, { value: isoIn(30), label: "+30" }]}
+          <Chips options={[{ value: isoIn(7), label: "+7" }, { value: isoIn(14), label: "+14" }, { value: isoIn(30), label: "+30" }]}
             value={value.due} onChange={(v) => set({ due: v })} />
           <Field label="YYYY-MM-DD" value={value.due} onChangeText={(v) => set({ due: v })} placeholder="2027-01-31" keyboardType="numbers-and-punctuation" />
         </>
@@ -52,9 +52,11 @@ export function ScheduleFields({ value, onChange }: { value: Schedule; onChange:
         <Field label={`${t(locale, "debt.repeatDay")} (1-31)`} value={value.repeat} keyboardType="number-pad" maxLength={2}
           onChangeText={(v) => set({ repeat: v.replace(/\D/g, "") })} hint={t(locale, "debt.repeatHint")} />
       )}
-      <Text style={ui.label}>{t(locale, "debt.remind")}</Text>
-      <Chips scroll options={[{ value: "", label: t(locale, "debt.remindNone") }, ...REMIND_OPTIONS.map((d) => ({ value: String(d), label: remindLabel(locale, d) }))]}
-        value={value.remind} onChange={(v) => set({ remind: v })} />
+      {value.kind !== "none" && <>
+        <Text style={ui.label}>{t(locale, "debt.remind")}</Text>
+        <Chips scroll options={[{ value: "", label: t(locale, "debt.remindNone") }, ...REMIND_OPTIONS.map((d) => ({ value: String(d), label: remindLabel(locale, d) }))]}
+          value={value.remind} onChange={(v) => set({ remind: v })} />
+      </>}
     </>
   );
 }

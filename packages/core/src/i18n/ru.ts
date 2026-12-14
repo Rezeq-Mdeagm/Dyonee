@@ -234,6 +234,8 @@ export const ru: Messages = {
   "settings.addAccount": "Добавить аккаунт",
   "settings.save": "Сохранить",
   "settings.signedInAs": "Вы вошли как {email}",
+  "add.zeroHint": "Оставьте пустым или 0, чтобы добавить нового клиента без долга.",
+  "add.alreadyThere": "{name} уже есть среди клиентов. Откройте его в списке, чтобы добавить долг или кредит.",
   "backup.time": "Во сколько",
   "inv.declined": "Приглашение отклонено",
   "inv.joined": "Вы присоединились к {account}",

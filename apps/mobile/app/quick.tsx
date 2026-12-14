@@ -37,7 +37,7 @@ export default function QuickEntry() {
   if (!account || !supabase) return null;
   const db = supabase;
   const debt = (debts ?? []).find((d) => d.id === debtId) ?? null;
-  const canPay = !!debt && debt.balance > 0;
+  const canPay = !!debt; // a payment on a paid or credit customer adds to their credit
   const money = (v: number, cur = debt?.currency) => formatMoney(v, cur ?? "ILS", locale);
   const k: Kind = canPay ? kind : "add";
 
@@ -45,7 +45,7 @@ export default function QuickEntry() {
     if (!debt) return;
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
-    if (k === "pay" && minor > debt.balance) {
+    if (k === "pay" && debt.balance > 0 && minor > debt.balance) {
       const name = debt.contact?.name ?? "";
       const extra = money(minor - debt.balance);
       return Alert.alert(t(locale, "pay.overTitle", { name }), t(locale, "pay.overBody", { name, balance: money(debt.balance), amount: money(minor), extra }), [
@@ -92,7 +92,7 @@ export default function QuickEntry() {
               <View style={ui.card}>
                 <Chips options={[{ value: "add" as Kind, label: t(locale, "quick.addDebt") }, ...(canPay ? [{ value: "pay" as Kind, label: t(locale, "quick.payment") }] : [])]} value={k} onChange={setKind} />
                 <Field big autoFocus label={t(locale, k === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount", { cur: currencySymbol(debt.currency) })} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
-                {k === "pay" && <Chips options={[{ value: String(debt.balance / 100), label: `${t(locale, "debt.payFull")} · ${money(debt.balance)}` }]} value={amount} onChange={setAmount} />}
+                {k === "pay" && debt.balance > 0 && <Chips options={[{ value: String(debt.balance / 100), label: `${t(locale, "debt.payFull")} · ${money(debt.balance)}` }]} value={amount} onChange={setAmount} />}
                 <Field label={t(locale, "tx.note")} value={note} onChangeText={setNote} placeholder={t(locale, "tx.notePlaceholder")} maxLength={200} />
                 {k === "pay" && (
                   <>
