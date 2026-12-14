@@ -252,7 +252,7 @@ export const ar: Messages = {
   "share.hasAccount": "✓ يستخدم ديوني. ستصله دعوتك في التطبيق.",
   "backup.sendTo": "أرسل النسخ إلى",
   "backup.tooSoon": "أُرسلت نسخة للتو. حاول مرة أخرى بعد دقيقة.",
-  "debt.credit": "رصيد له {amount}",
+  "debt.credit": "له رصيد {amount}",
   "debt.creditNote": "دفع {name} {amount} أكثر من دينه. يبقى المبلغ رصيداً له للمرة القادمة.",
   "pay.overTitle": "هذا أكثر مما على {name}",
   "pay.overBody": "على {name} {balance}. أدخلت {amount}، لذلك سيبقى {extra} رصيداً لـ{name}.",

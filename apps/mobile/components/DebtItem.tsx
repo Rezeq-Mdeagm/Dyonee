@@ -25,7 +25,7 @@ export function DebtItem({ d }: { d: DebtRow }) {
   const { c, locale, canEdit } = useApp();
   const { st, label } = stateInfo(locale, d);
   // Settled customers are dimmed so the open ones stand out.
-  const closed = st === "paid";
+  const closed = st === "paid" && d.balance >= 0; // customers with credit stay bright
   const color = st === "overdue" ? c.overdue : st === "soon" ? c.soon : st === "paid" ? c.muted : c.paid;
   const bg = st === "overdue" ? c.overdueBg : st === "soon" ? c.soonBg : st === "paid" ? c.surface2 : c.paidBg;
   const name = d.contact?.name ?? "?";

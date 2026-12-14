@@ -29,8 +29,9 @@ export function DebtItem({ d, locale, onOpen, onQuick }: { d: DebtRow; locale: L
   const { st, label } = stateLabel(locale, d);
   const name = d.contact?.name ?? "?";
   const remind = reminderDaysLeft(d);
+  const closed = st === "paid" && d.balance >= 0; // customers with credit stay bright
   const row = (
-    <button className={`row-btn ${st === "paid" ? "is-closed" : st === "overdue" ? "is-open is-late" : "is-open"}`} onClick={onOpen}>
+    <button className={`row-btn ${closed ? "is-closed" : st === "overdue" ? "is-open is-late" : "is-open"}`} onClick={onOpen}>
       <Avatar name={name} photo={d.contact?.photo_path} style={st === "overdue" ? { background: "var(--overdue-bg)", color: "var(--overdue)" } : undefined} />
       <span className="row-main">
         <span className="row-name" style={{ display: "block" }}>{name}</span>
@@ -42,7 +43,7 @@ export function DebtItem({ d, locale, onOpen, onQuick }: { d: DebtRow; locale: L
   if (!onQuick) return row;
   // Quick buttons beside the row: add to this debt, or record a payment, without opening it.
   return (
-    <div className={`row-wrap${st === "paid" ? " is-closed" : ""}`}>
+    <div className={`row-wrap${closed ? " is-closed" : ""}`}>
       {row}
       <div className="row-quick">
         <button type="button" className="quick-btn" onClick={() => onQuick("add")} aria-label={`${t(locale, "quick.addDebt")} · ${name}`} title={t(locale, "quick.addDebt")}><IconPlus size={18} /></button>
