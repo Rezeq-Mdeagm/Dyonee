@@ -357,3 +357,16 @@ export async function adminSetSuspended(db: SupabaseClient, userId: string, susp
 export async function adminDeleteUser(db: SupabaseClient, userId: string) {
   check(await db.rpc("admin_delete_user", { p_user: userId }));
 }
+
+/** True when the signed-in user was suspended by the admin. The database also blocks all their data. */
+export async function isSuspended(db: SupabaseClient): Promise<boolean> {
+  const { data, error } = await db.rpc("is_suspended");
+  return !error && data === true;
+}
+
+/** Sign-in error text from Supabase turned into a message key, when we have a friendlier one. */
+export function authErrorKey(message: string): "auth.notConfirmed" | "auth.suspended" | null {
+  if (/not confirmed/i.test(message)) return "auth.notConfirmed";
+  if (/banned|suspended/i.test(message)) return "auth.suspended";
+  return null;
+}

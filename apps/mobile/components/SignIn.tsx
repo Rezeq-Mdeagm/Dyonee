@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
 import Svg, { Path } from "react-native-svg";
 import {
-  PASSWORD_RULES, appName, completeLoginFromUrl, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t,
+  PASSWORD_RULES, appName, authErrorKey, completeLoginFromUrl, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t,
 } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
@@ -18,13 +18,13 @@ type Mode = "signin" | "signup" | "forgot";
 WebBrowser.maybeCompleteAuthSession();
 
 export function SignIn() {
-  const { locale, ui, c } = useApp();
+  const { locale, ui, c, suspendedNotice } = useApp();
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(suspendedNotice ? t(locale, "auth.suspended") : null);
   const [info, setInfo] = useState<string | null>(null);
   if (!supabase) return null;
   const db = supabase;
@@ -43,7 +43,7 @@ export function SignIn() {
         await sendPasswordReset(db, email, "https://dyonee.vercel.app/" + locale + "/reset");
         setInfo(t(locale, "auth.resetSent", { email }));
       }
-    } catch (e) { const m = (e as Error).message; setError(/not confirmed/i.test(m) ? t(locale, "auth.notConfirmed") : t(locale, "common.error", { message: m })); }
+    } catch (e) { const m = (e as Error).message; const k = authErrorKey(m); setError(k ? t(locale, k) : t(locale, "common.error", { message: m })); }
     finally { setBusy(false); }
   }
 

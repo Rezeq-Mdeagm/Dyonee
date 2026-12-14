@@ -128,6 +128,7 @@ export const ru: Messages = {
   "auth.savePassword": "Сохранить пароль",
   "auth.noAccount": "Впервые здесь?",
   "auth.haveAccount": "Уже есть аккаунт?",
+  "auth.suspended": "Этот аккаунт заблокирован. Свяжитесь с командой Dyonee.",
   "admin.title": "Администрирование",
   "admin.users": "Пользователи",
   "admin.notAllowed": "Эта страница только для владельца приложения.",

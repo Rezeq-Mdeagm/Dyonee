@@ -3,7 +3,7 @@ import { Platform, useColorScheme } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import * as SystemUI from "expo-system-ui";
 import type { Session } from "@supabase/supabase-js";
-import { listAccounts, saveDevice, type AccountRow, type Locale } from "@dyonee/core";
+import { isSuspended, listAccounts, saveDevice, signOut, type AccountRow, type Locale } from "@dyonee/core";
 import { supabase } from "./supabase";
 import { applyDirection, deviceLocale } from "./locale";
 import { registerForPush } from "./notifications";
@@ -28,6 +28,8 @@ interface AppState {
   pushToken: string | null;
   enablePush: () => Promise<void>;
   error: string | null;
+  /** set when the account was signed out because it is suspended */
+  suspendedNotice: boolean;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -91,6 +93,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  // A suspended account is signed out right away.
+  const [suspendedNotice, setSuspendedNotice] = useState(false);
+  useEffect(() => {
+    if (!session || !supabase) return;
+    const db = supabase;
+    isSuspended(db).then((yes) => { if (yes) { setSuspendedNotice(true); signOut(db); } });
+  }, [session]);
+
   const reloadAccounts = useCallback(async () => {
     if (!supabase) return;
     try { setAccounts(await listAccounts(supabase)); } catch (e) { setError((e as Error).message); }
@@ -112,8 +122,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AppState>(() => ({
     locale, setLocale, needsRestart, themeChoice, setThemeChoice, dark, c, ui, session, accounts, account,
-    setAccountId, reloadAccounts, version, bump: () => setVersion((v) => v + 1), pushToken, enablePush, error,
-  }), [locale, setLocale, needsRestart, themeChoice, setThemeChoice, dark, c, ui, session, accounts, account, setAccountId, reloadAccounts, version, pushToken, enablePush, error]);
+    setAccountId, reloadAccounts, version, bump: () => setVersion((v) => v + 1), pushToken, enablePush, error, suspendedNotice,
+  }), [locale, setLocale, needsRestart, themeChoice, setThemeChoice, dark, c, ui, session, accounts, account, setAccountId, reloadAccounts, version, pushToken, enablePush, error, suspendedNotice]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

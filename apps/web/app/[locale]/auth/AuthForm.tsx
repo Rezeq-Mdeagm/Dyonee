@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  PASSWORD_RULES, appName, isAdmin, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t, type Locale,
+  PASSWORD_RULES, appName, authErrorKey, isAdmin, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t, type Locale,
 } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
 import { GoogleLogo, IconEye, IconEyeOff, Logo } from "../../components/Icons";
@@ -22,6 +22,8 @@ export function AuthForm({ locale }: { locale: Locale }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  // Sent here after being signed out because the account is suspended.
+  useEffect(() => { if (params.get("suspended")) setError(t(locale, "auth.suspended")); }, [params, locale]);
   const dashboard = `/${locale}/dashboard`;
 
   // Already signed in (or just came back from Google)? Go straight to the app.
@@ -66,7 +68,8 @@ export function AuthForm({ locale }: { locale: Locale }) {
       }
     } catch (err) {
       const m = (err as Error).message;
-      setError(/not confirmed/i.test(m) ? t(locale, "auth.notConfirmed") : t(locale, "common.error", { message: m }));
+      const k = authErrorKey(m);
+      setError(k ? t(locale, k) : t(locale, "common.error", { message: m }));
     } finally {
       setBusy(false);
     }

@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import {
-  appName, isAdmin, listAccountTransactions, listAccounts, listAllDebts, t,
+  appName, isAdmin, isSuspended, signOut, listAccountTransactions, listAccounts, listAllDebts, t,
   type AccountRow, type AccountTxRow, type DebtRow, type Locale,
 } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
@@ -55,7 +55,8 @@ export function DashboardApp({ locale }: { locale: Locale }) {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  useEffect(() => { if (session === null) router.replace(`/${locale}/auth`); }, [session, router, locale]);
+  const suspended = useRef(false);
+  useEffect(() => { if (session === null) router.replace(`/${locale}/auth${suspended.current ? "?suspended=1" : ""}`); }, [session, router, locale]);
 
   const loadAccounts = useCallback(async () => {
     if (!supabase) return;
@@ -69,6 +70,12 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   useEffect(() => { if (session) loadAccounts(); }, [session, loadAccounts]);
   // The owner's account goes to the admin page instead.
   useEffect(() => { if (session && supabase) isAdmin(supabase).then((yes) => { if (yes) router.replace(`/${locale}/admin`); }); }, [session, router, locale]);
+  // A suspended account is signed out right away.
+  useEffect(() => {
+    if (!session || !supabase) return;
+    const db = supabase;
+    isSuspended(db).then((yes) => { if (yes) { suspended.current = true; signOut(db); } });
+  }, [session, router, locale]);
 
   const account = accounts?.find((a) => a.id === accountId) ?? null;
 

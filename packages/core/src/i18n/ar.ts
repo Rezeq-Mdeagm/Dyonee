@@ -128,6 +128,7 @@ export const ar: Messages = {
   "auth.savePassword": "حفظ كلمة المرور",
   "auth.noAccount": "جديد هنا؟",
   "auth.haveAccount": "لديك حساب بالفعل؟",
+  "auth.suspended": "هذا الحساب موقوف. يرجى التواصل مع فريق ديوني.",
   "admin.title": "الإدارة",
   "admin.users": "المستخدمون",
   "admin.notAllowed": "هذه الصفحة لمالك التطبيق فقط.",

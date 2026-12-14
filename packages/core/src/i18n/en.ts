@@ -126,6 +126,7 @@ export const en = {
   "auth.savePassword": "Save password",
   "auth.noAccount": "New here?",
   "auth.haveAccount": "Already have an account?",
+  "auth.suspended": "This account is suspended. Please contact the Dyonee team.",
   "admin.title": "Admin",
   "admin.users": "Users",
   "admin.notAllowed": "This page is only for the app owner.",

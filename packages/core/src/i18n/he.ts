@@ -128,6 +128,7 @@ export const he: Messages = {
   "auth.savePassword": "שמירת סיסמה",
   "auth.noAccount": "חדש כאן?",
   "auth.haveAccount": "כבר יש לך חשבון?",
+  "auth.suspended": "החשבון הזה מושעה. נא לפנות לצוות Dyonee.",
   "admin.title": "ניהול",
   "admin.users": "משתמשים",
   "admin.notAllowed": "הדף הזה מיועד לבעל האפליקציה בלבד.",
