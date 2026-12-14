@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { accountPeople, cancelInvite, errorText, inviteMember, removeMember, setMemberRole, t, type AccountRow, type Locale, type Person } from "@dyonee/core";
+import { accountPeople, cancelInvite, emailHasAccount, errorText, inviteMember, myKnownPeople, removeMember, setMemberRole, t, type AccountRow, type Locale, type Person } from "@dyonee/core";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 type Role = "staff" | "viewer";
@@ -20,6 +20,20 @@ export function PeopleSection({ db, locale, account, toast, onLeft }: {
   const [invited, setInvited] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Person | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [known, setKnown] = useState<string[]>([]);
+  const [exists, setExists] = useState<boolean | null>(null);
+
+  // People from my other accounts, offered while typing.
+  useEffect(() => { if (owner) myKnownPeople(db).then(setKnown).catch(() => null); }, [db, owner]);
+
+  // Once a full email is typed, say whether it has a Dyonee account (exact match only, to keep other people's emails private).
+  useEffect(() => {
+    setExists(null);
+    const clean = email.trim().toLowerCase();
+    if (!owner || !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(clean)) return;
+    const timer = setTimeout(() => { emailHasAccount(db, account.id, clean).then(setExists).catch(() => null); }, 450);
+    return () => clearTimeout(timer);
+  }, [db, account.id, email, owner]);
 
   const load = useCallback(async () => {
     try { setPeople(await accountPeople(db, account.id)); } catch (e) { setError(errorText(locale, e)); }
@@ -32,7 +46,8 @@ export function PeopleSection({ db, locale, account, toast, onLeft }: {
     try {
       const clean = email.trim().toLowerCase();
       const res = await inviteMember(db, account.id, clean, role);
-      if (res === "added") toast(t(locale, "share.added", { email: clean }));
+      if (res === "updated") toast(t(locale, "share.updated", { email: clean }));
+      else if (res === "invited") toast(t(locale, "share.sentExisting", { email: clean }));
       else setInvited(clean);
       setEmail("");
       await load();
@@ -93,7 +108,10 @@ export function PeopleSection({ db, locale, account, toast, onLeft }: {
       {owner && (
         <form onSubmit={invite}>
           <label className="field">{t(locale, "share.email")}
-            <input type="email" required dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@gmail.com" autoComplete="off" />
+            <input type="email" required dir="ltr" list="known-people" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@gmail.com" autoComplete="off" />
+            <datalist id="known-people">{known.filter((k) => !people?.some((p) => p.email === k)).map((k) => <option key={k} value={k} />)}</datalist>
+            {exists === true && <span className="hint" style={{ color: "var(--paid)" }}>{t(locale, "share.hasAccount")}</span>}
+            {exists === false && <span className="hint" style={{ color: "var(--soon)" }}>ⓘ {t(locale, "share.noAccount")}</span>}
           </label>
           <div className="role-pick" role="group" aria-label={t(locale, "share.role")}>
             {(["staff", "viewer"] as Role[]).map((r) => (

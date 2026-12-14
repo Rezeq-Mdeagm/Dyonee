@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Linking, Pressable, Share, Text, View } from "react-native";
-import { accountPeople, cancelInvite, errorText, inviteMember, removeMember, setMemberRole, t, type Person } from "@dyonee/core";
+import { accountPeople, cancelInvite, emailHasAccount, errorText, inviteMember, myKnownPeople, removeMember, setMemberRole, t, type Person } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
 import { Button } from "./Button";
@@ -19,6 +19,18 @@ export function PeopleCard() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [invited, setInvited] = useState<string | null>(null);
   const owner = account?.role === "owner";
+  const [known, setKnown] = useState<string[]>([]);
+  const [exists, setExists] = useState<boolean | null>(null);
+  useEffect(() => { if (owner && supabase) myKnownPeople(supabase).then(setKnown).catch(() => null); }, [owner]);
+  // Once a full email is typed, say whether it has a Dyonee account (exact match only).
+  useEffect(() => {
+    setExists(null);
+    const clean = email.trim().toLowerCase();
+    if (!owner || !supabase || !account || !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(clean)) return;
+    const db = supabase; const id = account.id;
+    const timer = setTimeout(() => { emailHasAccount(db, id, clean).then(setExists).catch(() => null); }, 450);
+    return () => clearTimeout(timer);
+  }, [email, owner, account]);
 
   const load = useCallback(async () => {
     if (!supabase || !account) return;
@@ -37,7 +49,8 @@ export function PeopleCard() {
     try {
       const clean = email.trim().toLowerCase();
       const res = await inviteMember(db, acc.id, clean, role);
-      if (res === "added") setMsg({ ok: true, text: t(locale, "share.added", { email: clean }) });
+      if (res === "updated") setMsg({ ok: true, text: t(locale, "share.updated", { email: clean }) });
+      else if (res === "invited") setMsg({ ok: true, text: t(locale, "share.sentExisting", { email: clean }) });
       else setInvited(clean);
       setEmail("");
       await load();
@@ -94,6 +107,21 @@ export function PeopleCard() {
       {owner ? (
         <>
           <Field label={t(locale, "share.email")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" placeholder="name@gmail.com" />
+          {(() => {
+            const q = email.trim().toLowerCase();
+            const hits = known.filter((k) => k !== q && (!q || k.includes(q)) && !(people ?? []).some((p) => p.email === k)).slice(0, 4);
+            return hits.length ? (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {hits.map((k) => (
+                  <Pressable key={k} onPress={() => setEmail(k)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: c.primarySoft }}>
+                    <Text style={{ color: c.primary, fontSize: 13 }}>{k}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null;
+          })()}
+          {exists === true && <Text style={{ color: c.paid, fontSize: 13, textAlign: "left" }}>{t(locale, "share.hasAccount")}</Text>}
+          {exists === false && <Text style={{ color: c.soon, fontSize: 13, textAlign: "left" }}>ⓘ {t(locale, "share.noAccount")}</Text>}
           <Text style={ui.label}>{t(locale, "share.role")}</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>
             {(["staff", "viewer"] as Role[]).map((r) => (

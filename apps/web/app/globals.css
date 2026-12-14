@@ -226,3 +226,4 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .role-pick button[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); }
 .role-pick b { display: block; margin-bottom: 2px; }
 .role-pick span { font-size: 13px; color: var(--muted); }
+.invite-card { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px; border-radius: 18px; background: var(--primary-soft); border: 1.5px solid var(--primary); }

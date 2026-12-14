@@ -11,6 +11,7 @@ import { DebtItem } from "../components/DebtItem";
 import { Button } from "../components/Button";
 import { Chips } from "../components/Chips";
 import { LanguagePicker } from "../components/LanguagePicker";
+import { InvitesCard } from "../components/InvitesCard";
 
 export default function Index() {
   return <Gate><Home /></Gate>;
@@ -101,6 +102,7 @@ function Home() {
           </View>
         </View>
 
+        <InvitesCard />
         {!canEdit && <Text style={[ui.error, { color: c.primary, backgroundColor: c.primarySoft, fontWeight: "600" }]}>👁 {t(locale, "share.viewOnlyNote")}</Text>}
         {canEdit && debts && debts.length > 0 && (
           <View style={{ flexDirection: "row", gap: 10 }}>

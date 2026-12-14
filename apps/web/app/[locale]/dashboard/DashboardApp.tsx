@@ -11,6 +11,7 @@ import { supabase } from "../../../lib/supabase";
 import { IconBolt, IconChart, IconGear, IconHome, IconList, IconLogout, IconPlus, Logo } from "../../components/Icons";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { Onboarding } from "./Onboarding";
+import { InvitesBanner } from "./InvitesBanner";
 import { AccountSwitcher } from "./AccountSwitcher";
 import { LanguageSelect } from "../../components/LanguageSelect";
 import { Overview } from "./Overview";
@@ -109,7 +110,9 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   if (!session || !accounts) return <div className="shell"><p className="muted">{t(locale, "common.loading")}</p></div>;
   if (accounts.length === 0 || !account || creatingAccount) {
     return (
-      <div className="shell auth-wrap">
+      <div className="shell auth-wrap" style={{ flexDirection: "column" }}>
+        {!creatingAccount && <div style={{ width: "min(520px, 100%)" }}><InvitesBanner db={supabase} locale={locale}
+          onJoined={async (id) => { setAccountId(id); localStorage.setItem("dyonee-account", id); await loadAccounts(); }} /></div>}
         <Onboarding db={supabase} locale={locale} onCreated={async (id) => {
           setCreatingAccount(false); setAccountId(id); localStorage.setItem("dyonee-account", id); await loadAccounts();
         }} onCancel={accounts.length > 0 ? () => setCreatingAccount(false) : undefined} />
@@ -165,6 +168,8 @@ export function DashboardApp({ locale }: { locale: Locale }) {
           </div>
         </div>
 
+        <InvitesBanner db={supabase} locale={locale} toast={toast}
+          onJoined={async (id) => { setAccountId(id); localStorage.setItem("dyonee-account", id); await loadAccounts(); setView("overview"); }} />
         {!ctx.canEdit && <p className="notice info" role="status">👁 {t(locale, "share.viewOnlyNote")}</p>}
         {!debts ? <p className="muted">{t(locale, "common.loading")}</p> : (
           <>

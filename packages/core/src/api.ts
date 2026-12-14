@@ -105,8 +105,6 @@ export async function signOut(db: SupabaseClient) {
 // --- Accounts
 
 export async function listAccounts(db: SupabaseClient): Promise<AccountRow[]> {
-  // Pick up any invites waiting for this email first, so a new employee sees the shop right away.
-  await db.rpc("accept_invites").then(() => null, () => null);
   const rows = check(await db.from("accounts").select("id, kind, name, currency, locale, account_members(role)").order("created_at")) as
     (Omit<AccountRow, "role"> & { account_members: { role: MemberRole }[] | null })[];
   return rows.map(({ account_members, ...a }) => ({ ...a, role: account_members?.[0]?.role ?? "owner" }));
@@ -127,9 +125,35 @@ export async function accountPeople(db: SupabaseClient, accountId: string): Prom
   return check(await db.rpc("account_people", { p_account_id: accountId })) as Person[];
 }
 
-/** "added" when they already use Dyonee, "invited" when access waits for their first sign-in. */
-export async function inviteMember(db: SupabaseClient, accountId: string, email: string, role: "staff" | "viewer"): Promise<"added" | "invited"> {
-  return check(await db.rpc("invite_member", { p_account_id: accountId, p_email: email, p_role: role })) as "added" | "invited";
+export type InviteResult = "invited" | "invited_new" | "updated";
+
+/**
+ * Invite someone by email. They get access only after they accept.
+ * "invited": they use Dyonee and will see the invite; "invited_new": no account yet; "updated": already inside, role changed.
+ */
+export async function inviteMember(db: SupabaseClient, accountId: string, email: string, role: "staff" | "viewer"): Promise<InviteResult> {
+  return check(await db.rpc("invite_member", { p_account_id: accountId, p_email: email, p_role: role })) as InviteResult;
+}
+
+/** Owner only: whether this exact email has a Dyonee account. */
+export async function emailHasAccount(db: SupabaseClient, accountId: string, email: string): Promise<boolean> {
+  return check(await db.rpc("email_has_account", { p_account_id: accountId, p_email: email })) as boolean;
+}
+
+/** People already in my other accounts, to suggest while typing. */
+export async function myKnownPeople(db: SupabaseClient): Promise<string[]> {
+  return ((check(await db.rpc("my_known_people")) ?? []) as { email: string }[]).map((r) => r.email);
+}
+
+export interface MyInvite { id: string; account_name: string; account_kind: AccountKind; role: "staff" | "viewer"; invited_by: string; created_at: string }
+
+export async function myInvites(db: SupabaseClient): Promise<MyInvite[]> {
+  return (check(await db.rpc("my_invites")) ?? []) as MyInvite[];
+}
+
+/** Accept (returns the account id) or decline an invite. */
+export async function respondInvite(db: SupabaseClient, inviteId: string, accept: boolean): Promise<string | null> {
+  return check(await db.rpc("respond_invite", { p_invite_id: inviteId, p_accept: accept })) as string | null;
 }
 
 export async function setMemberRole(db: SupabaseClient, accountId: string, userId: string, role: "staff" | "viewer") {

@@ -7,6 +7,7 @@ import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
 import { Field } from "./Field";
 import { Button } from "./Button";
+import { InvitesCard } from "./InvitesCard";
 
 export function Onboarding({ canCancel }: { canCancel?: boolean }) {
   const { locale, reloadAccounts, setAccountId, ui, c } = useApp();
@@ -29,6 +30,7 @@ export function Onboarding({ canCancel }: { canCancel?: boolean }) {
   return (
     <SafeAreaView style={ui.screen}>
       <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
+        {!canCancel && <InvitesCard />}
         <Text style={ui.h1}>{t(locale, "onb.title")}</Text>
         <Text style={ui.muted}>{t(locale, "onb.question")}</Text>
         {(["shop", "personal"] as const).map((k) => (
