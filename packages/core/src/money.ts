@@ -1,11 +1,25 @@
 import { CURRENCIES, DEFAULT_CURRENCY, type CurrencyCode, type Debt, type Locale, type Minor, type Transaction } from "./types.ts";
 
-/** Turn a typed amount like "12.5" into minor units (1250). Returns null if invalid. */
+/** Largest amount a single entry can hold: 99,999,999.99. */
+export const MAX_AMOUNT: Minor = 9_999_999_999;
+
+/**
+ * Turn a typed amount like "12.5" into minor units (1250). Returns null if invalid or too big.
+ * Also reads Arabic and Persian digits (١٢٫٥) and a comma used as the decimal sign ("12,5"),
+ * which is what Arabic, Hebrew and Russian phone keypads type. "1,240" (comma then 3 digits) stays a thousands sign.
+ */
 export function toMinor(input: string): Minor | null {
-  const clean = input.replace(/[,\s]/g, "");
+  let clean = input
+    .replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) - 0x06f0))
+    .replace(/\u066B/g, ".")
+    .replace(/[\s\u066C\u00A0\u202F']/g, "");
+  if (!clean.includes(".") && /^\d+,\d{1,2}$/.test(clean)) clean = clean.replace(",", ".");
+  clean = clean.replace(/,/g, "");
   if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
   const [whole, frac = ""] = clean.split(".");
-  return Number(whole) * 100 + Number(frac.padEnd(2, "0"));
+  const minor = Number(whole) * 100 + Number(frac.padEnd(2, "0"));
+  return minor > MAX_AMOUNT ? null : minor;
 }
 
 export function formatMoney(amount: Minor, currency: CurrencyCode, locale: string): string {

@@ -292,7 +292,7 @@ export async function recordPayment(
 
 /** Totals for the home card and dashboard. */
 export function summarize(debts: { balance: Minor; due_date: string | null; status: string }[], today = new Date()) {
-  const todayIso = today.toISOString().slice(0, 10);
+  const todayIso = localIsoDate(today);
   let total = 0;
   let overdue = 0;
   let overdueCount = 0;
@@ -328,14 +328,31 @@ export async function listAccountTransactions(db: SupabaseClient, accountId: str
   return rows.map(({ kind, amount, occurred_at, debt }) => ({ kind, amount, occurred_at, currency: debt?.currency ?? DEFAULT_CURRENCY }));
 }
 
-/** Save this device's push token so the server can send notifications. */
+/** Save this device's push token so the server can send notifications. If someone else used this phone before, it becomes mine. */
 export async function saveDevice(db: SupabaseClient, pushToken: string, platform: "ios" | "android" | "web", locale: Locale) {
-  const { data } = await db.auth.getUser();
-  if (!data.user) return;
-  const { error } = await db
-    .from("devices")
-    .upsert({ user_id: data.user.id, push_token: pushToken, platform, locale, updated_at: new Date().toISOString() }, { onConflict: "push_token" });
+  const { error } = await db.rpc("register_device", { p_token: pushToken, p_platform: platform, p_locale: locale });
   if (error) throw new Error(error.message);
+}
+
+/** Stop notifications to this device, before signing out, so the next person on the phone doesn't get mine. */
+export async function forgetDevice(db: SupabaseClient, pushToken: string) {
+  await db.from("devices").delete().eq("push_token", pushToken);
+}
+
+/** Today's date as "YYYY-MM-DD" in the person's own time zone (not UTC). */
+export function localIsoDate(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Money added and paid on one debt, for the progress bar. Undone entries and their undos are left out,
+ * so an undone charge is not counted as paid.
+ */
+export function debtProgress(txs: Pick<TxRow, "id" | "kind" | "amount" | "reverses">[], balance: Minor) {
+  const undone = new Set(txs.filter((x) => x.reverses).map((x) => x.reverses!));
+  const charged = txs.filter((x) => x.kind === "charge" && !undone.has(x.id)).reduce((s, x) => s + x.amount, 0);
+  const paid = Math.max(0, charged - balance);
+  return { charged, paid, pct: charged > 0 ? Math.min(100, Math.round((paid / charged) * 100)) : 0 };
 }
 
 // --- Email + password and Google sign-in
@@ -413,7 +430,7 @@ export async function undoTransaction(db: SupabaseClient, txId: string): Promise
 /** Days left until the due date, when the debt's reminder window has started; otherwise null. */
 export function reminderDaysLeft(d: Pick<DebtRow, "due_date" | "remind_days" | "status" | "balance">, today = new Date()): number | null {
   if (d.remind_days == null || !d.due_date || d.status !== "open" || d.balance <= 0) return null;
-  const todayIso = today.toISOString().slice(0, 10);
+  const todayIso = localIsoDate(today);
   const left = Math.round((Date.parse(d.due_date) - Date.parse(todayIso)) / 86_400_000);
   return left >= 0 && left <= d.remind_days ? left : null;
 }

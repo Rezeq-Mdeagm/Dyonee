@@ -14,6 +14,7 @@ export function Onboarding({ db, locale, onCreated, onCancel }: {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!name.trim()) return setError(t(locale, "common.nameRequired"));
     setBusy(true);
     setError(null);
     try { onCreated(await createAccount(db, kind, name, locale)); }

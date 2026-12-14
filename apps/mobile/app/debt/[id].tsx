@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, I18nManager, Linking, Pressable, ScrollView, 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { errorText, currencySymbol,
-  CURRENCIES, PAYMENT_METHODS, addCharge, balanceText, removeContactPhoto, setContactPhoto, formatDateTime, deleteContact, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
+  debtProgress, CURRENCIES, PAYMENT_METHODS, addCharge, balanceText, removeContactPhoto, setContactPhoto, formatDateTime, deleteContact, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import { supabase } from "../../lib/supabase";
@@ -55,9 +55,7 @@ export default function DebtScreen() {
   const db = supabase;
   const { debt, txs } = data;
   const money = (v: number) => formatMoney(v, debt.currency, locale);
-  const charged = txs.filter((x) => x.kind === "charge").reduce((s, x) => s + x.amount, 0);
-  const paid = Math.max(0, charged - debt.balance);
-  const pct = charged > 0 ? Math.min(100, (paid / charged) * 100) : 0;
+  const { charged, paid, pct } = debtProgress(txs, debt.balance);
   const name = debt.contact?.name ?? "";
   const { label } = stateInfo(locale, debt);
   // An undone entry and its undo cancel out; the history shows both, the statement neither.
@@ -75,6 +73,7 @@ export default function DebtScreen() {
   }
 
   function submit() {
+    if (panel === "edit" && !edit.name.trim()) return setError(t(locale, "common.nameRequired"));
     if (panel === "edit") return run(() => updateDebt(db, debt.id, { title: edit.title, contactName: edit.name, contactPhone: edit.phone, contactEmail: edit.email, currency, ...fromSchedule(schedule) }), t(locale, "toast.saved"));
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));

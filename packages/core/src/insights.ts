@@ -135,6 +135,7 @@ export function insightSummary(
     late,
     soon,
     lateTotal,
-    latePct: total > 0 ? Math.round((lateTotal / total) * 100) : 0,
+    // Any late money shows at least 1%, so a small late amount is never reported as "none late".
+    latePct: total > 0 && lateTotal > 0 ? Math.max(1, Math.round((lateTotal / total) * 100)) : 0,
   };
 }

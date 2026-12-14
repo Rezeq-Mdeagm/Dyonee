@@ -7,7 +7,7 @@ import { Avatar } from "./Avatar";
 export function stateLabel(locale: Locale, d: DebtRow) {
   const st = debtState(d);
   const late = daysOverdue({ dueDate: d.due_date, status: d.status });
-  if (st === "paid") return { st, label: t(locale, "debt.paidInFull") };
+  if (st === "paid") return { st, label: t(locale, d.balance < 0 ? "debt.hasCredit" : "debt.paidInFull") };
   if (late > 0) return { st, label: t(locale, "home.overdueDays", { count: late }) };
   if (d.due_date) return { st, label: dueLabel(locale, d.due_date, formatDate(locale, d.due_date)) };
   return { st, label: t(locale, "debt.noDue") };
@@ -37,7 +37,7 @@ export function DebtItem({ d, locale, onOpen, onQuick }: { d: DebtRow; locale: L
         <span className="row-name" style={{ display: "block" }}>{name}</span>
         <span className="muted" style={{ fontSize: 13 }}><span className={`chip ${st}`}>{label}</span>{remind != null && <span title={remind === 0 ? t(locale, "debt.remindToday") : t(locale, "debt.remindSoon", { days: remind })} style={{ color: "var(--soon)", marginInlineStart: 6, verticalAlign: "middle" }}><IconBell size={14} /></span>}{d.title ? ` · ${d.title}` : ""}</span>
       </span>
-      <span className={`row-amount num${d.balance < 0 ? " credit" : ""}`}>{balanceText(locale, d.balance, d.currency)}</span>
+      <span className={`row-amount num${d.balance < 0 ? " credit" : d.balance === 0 ? " zero" : ""}`}>{balanceText(locale, d.balance, d.currency)}</span>
     </button>
   );
   if (!onQuick) return row;

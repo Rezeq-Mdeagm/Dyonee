@@ -37,7 +37,10 @@ export function matchLocale(preferred: readonly string[]): Locale {
 }
 
 export function t(locale: Locale, key: MessageKey, vars?: Record<string, string | number>): string {
-  const template = catalogs[locale][key] ?? en[key];
+  // A "<key>.one" message, when there is one, is used for a count of exactly 1 ("1 debt", not "1 debts").
+  const oneKey = `${key}.one` as MessageKey;
+  const useOne = vars?.count === 1 && oneKey in en;
+  const template = useOne ? catalogs[locale][oneKey] ?? en[oneKey] : catalogs[locale][key] ?? en[key];
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? `{${name}}`));
 }

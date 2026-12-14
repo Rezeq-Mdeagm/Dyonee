@@ -1,5 +1,5 @@
 import { Text } from "react-native";
-import { REMIND_OPTIONS, t, type Locale } from "@dyonee/core";
+import { localIsoDate, REMIND_OPTIONS, t, type Locale } from "@dyonee/core";
 import { useApp } from "../lib/app";
 import { Chips } from "./Chips";
 import { Field } from "./Field";
@@ -31,7 +31,7 @@ export function remindLabel(locale: Locale, days: number) {
   return days === 0 ? t(locale, "debt.remindSameDay") : t(locale, "debt.remindBefore", { days });
 }
 
-const isoIn = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+const isoIn = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return localIsoDate(d); };
 
 /** One-time or monthly, the matching date boxes, and the reminder. For the add and edit screens. */
 export function ScheduleFields({ value, onChange }: { value: Schedule; onChange: (s: Schedule) => void }) {

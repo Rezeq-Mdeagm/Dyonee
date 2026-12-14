@@ -52,13 +52,19 @@ export function filterDebts<T extends Listable>(rows: T[], query: string, filter
 }
 
 /** CSV for Excel. Starts with a BOM so Arabic and Hebrew open correctly. */
-export function debtsToCsv(rows: Listable[], headers: [string, string, string, string, string, string]): string {
-  const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const lines = [headers.map(esc).join(",")];
+export function debtsToCsv(rows: (Listable & { currency?: CurrencyCode })[], headers: [string, string, string, string, string, string, string]): string {
+  const lines = [headers.map(csvCell).join(",")];
   for (const d of rows) {
-    lines.push([d.contact?.name ?? "", d.contact?.phone ?? "", d.title, (d.balance / 100).toFixed(2), d.due_date ?? "", d.status].map(esc).join(","));
+    lines.push([d.contact?.name ?? "", d.contact?.phone ?? "", d.title, (d.balance / 100).toFixed(2), d.currency ?? "ILS", d.due_date ?? "", d.status].map(csvCell).join(","));
   }
-  return "﻿" + lines.join("\r\n");
+  return "\uFEFF" + lines.join("\r\n");
+}
+
+/** One CSV cell. Text that Excel would run as a formula (=, +, @, or - not followed by a digit) gets a leading ' so it shows as text. */
+function csvCell(v: string | number): string {
+  let s = String(v);
+  if (typeof v === "string" && /^([=+@\t\r]|-(?![\d.]))/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 /** Quick amount buttons (in minor units) for forms. */
@@ -77,8 +83,7 @@ export function dueWithin<T extends Pick<Listable, "due_date" | "status"> & { ba
 
 /** Any table as a CSV file that Excel opens correctly (UTF-8 with BOM, so Arabic and Hebrew show right). */
 export function rowsToCsv(headers: string[], rows: (string | number)[][]): string {
-  const esc = (v: string | number) => { const s = String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  return "\uFEFF" + [headers, ...rows].map((r) => r.map(esc).join(",")).join("\r\n");
+  return "\uFEFF" + [headers, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
 }
 
 /** "₪120" for what is owed, or "Credit ₪50" when the customer paid more than they owed. */

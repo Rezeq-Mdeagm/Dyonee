@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { signOut, t } from "@dyonee/core";
+import { forgetDevice, signOut, t } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
 import { Button } from "../components/Button";
@@ -10,11 +10,13 @@ import { IconLogout } from "../components/Icons";
 
 /** Asks before signing out, and shows which email is signed in. */
 export default function SignOutScreen() {
-  const { locale, ui, c, session } = useApp();
+  const { locale, ui, c, session, pushToken } = useApp();
   const [busy, setBusy] = useState(false);
 
   async function confirm() {
     setBusy(true);
+    // Stop this phone's notifications first, so the next person who signs in here doesn't get mine.
+    if (supabase && pushToken) await forgetDevice(supabase, pushToken).catch(() => null);
     if (supabase) await signOut(supabase).catch(() => null);
     router.replace("/");
   }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { currencySymbol,
+import { currencySymbol, debtProgress,
   DEFAULT_CURRENCY, PAYMENT_METHODS, addCharge, balanceText, errorText, removeContactPhoto, setContactPhoto, formatDateTime, deleteContact, deleteDebt, formatMoney, rowsToCsv, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
@@ -52,11 +52,12 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  async function run(fn: () => Promise<unknown>, msg: string) {
+  /** Runs a change and reloads. Returns false (and shows the error) when it failed. */
+  async function run(fn: () => Promise<unknown>, msg: string, after: "load" | "none" = "load"): Promise<boolean> {
     setBusy(true);
     setError(null);
-    try { await fn(); toast(msg); setAmount(""); setNote(""); setMethodDetail(""); await load(); await reload(); }
-    catch (e) { setError(errorText(locale, e)); }
+    try { await fn(); toast(msg); setAmount(""); setNote(""); setMethodDetail(""); if (after === "load") await load(); await reload(); return true; }
+    catch (e) { setError(errorText(locale, e)); return false; }
     finally { setBusy(false); }
   }
 
@@ -64,9 +65,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
     return <div className="overlay"><div className="drawer">{error ? <p className="error">{error}</p> : <p className="muted">{t(locale, "common.loading")}</p>}</div></div>;
   }
   const { debt, txs } = data;
-  const charged = txs.filter((x) => x.kind === "charge").reduce((s, x) => s + x.amount, 0);
-  const paid = Math.max(0, charged - debt.balance);
-  const pct = charged > 0 ? Math.min(100, Math.round((paid / charged) * 100)) : 0;
+  const { charged, paid, pct } = debtProgress(txs, debt.balance);
   const name = debt.contact?.name ?? "";
   const { st, label } = stateLabel(locale, debt);
   const reminder = t(locale, "reminder.message", { name, from: account.name, amount: money(debt.balance) });
@@ -130,6 +129,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
   function submit(e: FormEvent) {
     e.preventDefault();
     if (panel === "edit") {
+      if (!edit.name.trim()) return setError(t(locale, "common.nameRequired"));
       return run(() => updateDebt(db, debt.id, { title: edit.title, contactName: edit.name, contactPhone: edit.phone, contactEmail: edit.email, currency, ...fromSchedule(schedule) }), t(locale, "toast.saved"));
     }
     const minor = toMinor(amount);
@@ -302,7 +302,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
           <div className="section" role="alertdialog" aria-labelledby="del-q">
             <p id="del-q" style={{ marginTop: 0 }}>{t(locale, "debt.deleteConfirm")}</p>
             <div className="cta-row">
-              <button className="btn btn-danger" disabled={busy} onClick={async () => { await run(() => deleteDebt(db, debt.id), t(locale, "toast.deleted")).catch(() => null); onClose(); }}>{t(locale, "debt.delete")}</button>
+              <button className="btn btn-danger" disabled={busy} onClick={async () => { if (await run(() => deleteDebt(db, debt.id), t(locale, "toast.deleted"), "none")) onClose(); else setConfirmDelete(false); }}>{t(locale, "debt.delete")}</button>
               <button className="btn btn-ghost" onClick={() => setConfirmDelete(false)}>{t(locale, "debt.cancel")}</button>
             </div>
           </div>

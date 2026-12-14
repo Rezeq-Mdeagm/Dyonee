@@ -50,6 +50,7 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (!name.trim()) return setError(t(locale, "common.nameRequired"));
     // Empty or 0 adds a new customer with nothing owed yet.
     const minor = amount.trim() === "" ? 0 : toMinor(amount);
     if (minor == null) return setError(t(locale, "common.invalidAmount"));

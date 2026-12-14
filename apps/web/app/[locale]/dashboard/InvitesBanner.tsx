@@ -29,7 +29,7 @@ export function InvitesBanner({ db, locale, onJoined, toast }: { db: SupabaseCli
         <div key={inv.id} className="invite-card" role="status">
           <span className="avatar" aria-hidden="true" style={{ width: 46, height: 46, fontSize: 22 }}>✉️</span>
           <div style={{ flex: 1, minWidth: 180 }}>
-            <b>{inv.invited_by ? t(locale, "inv.title", { who: inv.invited_by, account: inv.account_name }) : t(locale, "inv.titleNoName", { account: inv.account_name })}</b>
+            <b>{inv.invited_by ? t(locale, "inv.title", { who: `\u2068${inv.invited_by}\u2069`, account: inv.account_name }) : t(locale, "inv.titleNoName", { account: inv.account_name })}</b>
             <div className="muted" style={{ fontSize: 14 }}>{t(locale, "inv.role", { role: t(locale, inv.role === "viewer" ? "share.viewerHelp" : "share.staffHelp") })}</div>
           </div>
           <div style={{ display: "flex", gap: 8 }}>

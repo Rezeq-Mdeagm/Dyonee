@@ -17,7 +17,7 @@ export function DebtsView({ locale, account, debts, openDebt, openQuick, canEdit
   const rows = useMemo(() => [...filterDebts(debts, query, filter, sort)].sort((a, b) => Number(a.status === "paid") - Number(b.status === "paid")), [debts, query, filter, sort]);
 
   function exportCsv() {
-    const csv = debtsToCsv(rows, [t(locale, "col.name"), t(locale, "debt.phone"), t(locale, "debt.note"), t(locale, "col.balance"), t(locale, "col.due"), t(locale, "col.status")]);
+    const csv = debtsToCsv(rows, [t(locale, "col.name"), t(locale, "debt.phone"), t(locale, "debt.note"), t(locale, "col.balance"), t(locale, "col.currency"), t(locale, "col.due"), t(locale, "col.status")]);
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: `dyonee-${new Date().toISOString().slice(0, 10)}.csv` });
     a.click();

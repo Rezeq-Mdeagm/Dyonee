@@ -129,7 +129,7 @@ export default function AddDebt() {
             <ScheduleFields value={schedule} onChange={setSchedule} />
           </View>
           {error && <Text style={ui.error}>{error}</Text>}
-          <Button title={t(locale, "debt.save")} onPress={save} busy={busy} disabled={!name.trim() || !amount} />
+          <Button title={t(locale, "debt.save")} onPress={save} busy={busy} disabled={!name.trim()} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

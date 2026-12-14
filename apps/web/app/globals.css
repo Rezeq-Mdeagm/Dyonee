@@ -129,7 +129,10 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .row-btn:hover { border-color: var(--line-strong); }
 .row-main { flex: 1; min-width: 0; }
 .row-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row-amount { font-weight: 700; text-align: end; color: var(--debt); }
+.row-amount { font-weight: 700; text-align: end; color: var(--debt); flex-shrink: 0; white-space: nowrap; }
+.row-amount.zero { color: var(--muted); }
+/* A long due label (Arabic, Russian) is cut with … instead of running under the amount on narrow phones. */
+.row-main .chip { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .is-closed .row-amount { color: inherit; }
 .empty { text-align: center; padding: 40px 16px; }
 .empty svg { color: var(--primary); margin-bottom: 8px; }

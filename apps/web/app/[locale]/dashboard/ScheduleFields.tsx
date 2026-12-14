@@ -1,6 +1,6 @@
 "use client";
 
-import { REMIND_OPTIONS, t, type Locale } from "@dyonee/core";
+import { localIsoDate, REMIND_OPTIONS, t, type Locale } from "@dyonee/core";
 
 /**
  * When the debt is due. "once": a single date (or none). "repeat": every month on a day.
@@ -28,7 +28,8 @@ export function remindLabel(locale: Locale, days: number) {
   return days === 0 ? t(locale, "debt.remindSameDay") : t(locale, "debt.remindBefore", { days });
 }
 
-const isoIn = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+// In the person's own time zone, so +7 late at night is still 7 days from their today.
+const isoIn = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return localIsoDate(d); };
 
 /** No due date, one-time or monthly, the matching date boxes, and the reminder. For the add and edit forms. */
 export function ScheduleFields({ locale, value, onChange }: { locale: Locale; value: Schedule; onChange: (s: Schedule) => void }) {

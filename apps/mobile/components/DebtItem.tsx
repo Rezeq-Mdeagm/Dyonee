@@ -15,7 +15,7 @@ function dueLabel(locale: Locale, due: string) {
 export function stateInfo(locale: Locale, d: DebtRow) {
   const st = debtState(d);
   const late = daysOverdue({ dueDate: d.due_date, status: d.status });
-  const label = st === "paid" ? t(locale, "debt.paidInFull")
+  const label = st === "paid" ? t(locale, d.balance < 0 ? "debt.hasCredit" : "debt.paidInFull")
     : late > 0 ? t(locale, "home.overdueDays", { count: late })
     : d.due_date ? dueLabel(locale, d.due_date) : t(locale, "debt.noDue");
   return { st, label };

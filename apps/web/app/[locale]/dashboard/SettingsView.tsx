@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { LOCALES, LOCALE_LABELS, deleteAccount, t, updateAccount, type AccountRow } from "@dyonee/core";
+import { errorText, LOCALES, LOCALE_LABELS, deleteAccount, t, updateAccount, type AccountRow } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { ThemePicker } from "../../components/ThemeToggle";
 import { IconLogout } from "../../components/Icons";
@@ -20,8 +20,10 @@ export function SettingsView({ db, locale, account, accounts, email, toast, onAc
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!renaming) return;
+    if (!name.trim()) return toast(t(locale, "common.nameRequired"));
     setBusy(true);
     try { await updateAccount(db, renaming, { name: name.trim() }); await onAccountsChanged(); setRenaming(null); toast(t(locale, "acct.renamed")); }
+    catch (err) { toast(errorText(locale, err)); }
     finally { setBusy(false); }
   }
 

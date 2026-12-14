@@ -8,6 +8,14 @@ test("toMinor parses amounts", () => {
   assert.equal(toMinor("1,240"), 124000);
   assert.equal(toMinor("abc"), null);
   assert.equal(toMinor("1.234"), null);
+  assert.equal(toMinor("10,5"), 1050);
+  assert.equal(toMinor("10,50"), 1050);
+  assert.equal(toMinor("1,240.5"), 124050);
+  assert.equal(toMinor("٥٠"), 5000);
+  assert.equal(toMinor("١٢٫٥"), 1250);
+  assert.equal(toMinor("۲۰"), 2000);
+  assert.equal(toMinor("-5"), null);
+  assert.equal(toMinor("100000000"), null);
 });
 
 test("balance sums charges and payments", () => {
@@ -51,4 +59,36 @@ test("dueWithin keeps late debts and those due inside the window", () => {
 import { rowsToCsv } from "./lists.ts";
 test("rowsToCsv quotes commas and keeps Arabic", () => {
   assert.equal(rowsToCsv(["a", "b"], [["x,y", "علي"], [1, 'say "hi"']]), '﻿a,b\r\n"x,y",علي\r\n1,"say ""hi"""');
+});
+
+test("debtProgress leaves out undone charges", async () => {
+  const { debtProgress } = await import("./api.ts");
+  const txs = [
+    { id: "a", kind: "charge" as const, amount: 10000, reverses: null },
+    { id: "b", kind: "charge" as const, amount: 5000, reverses: null },
+    { id: "c", kind: "adjustment" as const, amount: -5000, reverses: "b" },
+  ];
+  assert.deepEqual(debtProgress(txs, 10000), { charged: 10000, paid: 0, pct: 0 });
+});
+
+test("CSV export keeps the currency and does not run formulas", async () => {
+  const { debtsToCsv } = await import("./lists.ts");
+  const csv = debtsToCsv([{ balance: -1250, due_date: null, status: "paid", title: "", created_at: "", currency: "USD", contact: { name: "=HYPERLINK(1)", phone: null } }],
+    ["n", "p", "t", "b", "c", "d", "s"]);
+  assert.match(csv, /'=HYPERLINK\(1\),,,-12\.50,USD,,paid/);
+});
+
+test("a small late amount is never reported as 0% late", async () => {
+  const { insightSummary } = await import("./insights.ts");
+  const today = new Date("2026-12-14T12:00:00");
+  const s = insightSummary([
+    { id: "1", balance: 100, due_date: "2026-10-01", status: "open", contact_id: "a", contact: null },
+    { id: "2", balance: 10_000_000, due_date: null, status: "open", contact_id: "b", contact: null },
+  ], [], today);
+  assert.equal(s.latePct, 1);
+});
+
+test("count of exactly 1 uses the singular", () => {
+  assert.equal(t("en", "list.count", { count: 1 }), "1 debt");
+  assert.equal(t("en", "list.count", { count: 3 }), "3 debts");
 });
