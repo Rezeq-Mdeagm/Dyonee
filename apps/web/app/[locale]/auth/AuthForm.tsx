@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   PASSWORD_RULES, appName, authErrorKey, isAdmin, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t, type Locale,
 } from "@dyonee/core";
-import { getRememberMe, setRememberMe, supabase } from "../../../lib/supabase";
+import { getRememberMe, setRememberMe, siteOrigin, supabase } from "../../../lib/supabase";
 import { GoogleLogo, IconEye, IconEyeOff, Logo } from "../../components/Icons";
 
 type Mode = "signin" | "signup" | "forgot";
@@ -64,10 +64,10 @@ export function AuthForm({ locale }: { locale: Locale }) {
         await signInWithPassword(db, email, password);
       } else if (mode === "signup") {
         setRememberMe(remember);
-        const { signedIn } = await signUpWithPassword(db, email, password, `${window.location.origin}${dashboard}`);
+        const { signedIn } = await signUpWithPassword(db, email, password, `${siteOrigin()}${dashboard}`);
         if (!signedIn) setInfo(t(locale, "auth.confirmEmail", { email }));
       } else {
-        await sendPasswordReset(db, email, `${window.location.origin}/${locale}/reset`);
+        await sendPasswordReset(db, email, `${siteOrigin()}/${locale}/reset`);
         setInfo(t(locale, "auth.resetSent", { email }));
       }
     } catch (err) {
@@ -83,7 +83,7 @@ export function AuthForm({ locale }: { locale: Locale }) {
     setRememberMe(remember);
     setError(null);
     try {
-      await signInWithGoogle(db, `${window.location.origin}${dashboard}`);
+      await signInWithGoogle(db, `${siteOrigin()}${dashboard}`);
     } catch (err) {
       setError(t(locale, "common.error", { message: (err as Error).message }));
     }

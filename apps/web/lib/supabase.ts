@@ -30,3 +30,13 @@ export function getRememberMe(): boolean {
 
 /** Null until the Supabase project keys are set in .env.local. */
 export const supabase = url && anonKey ? createClient(url, anonKey, { auth: { storage, persistSession: true } }) : null;
+
+const SITE = "https://dyonee.vercel.app";
+/**
+ * Where sign-in emails and Google send people back to. Vercel's per-deployment addresses
+ * (dyonee-xxxx.vercel.app) are behind a Vercel login, so always return to the public site.
+ */
+export function siteOrigin(): string {
+  const host = window.location.hostname;
+  return host.endsWith(".vercel.app") && host !== "dyonee.vercel.app" ? SITE : window.location.origin;
+}
