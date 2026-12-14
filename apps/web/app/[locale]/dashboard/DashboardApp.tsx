@@ -93,7 +93,12 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   }, []);
   useEffect(() => { if (session) loadAccounts(); }, [session, loadAccounts]);
   // The owner's account goes to the admin page instead.
-  useEffect(() => { if (session && supabase) isAdmin(supabase).then((yes) => { if (yes) router.replace(`/${locale}/admin`); }); }, [session, router, locale]);
+  // Keep showing "Loading" until we know, so the admin never sees the shop setup page flash by.
+  const [notAdmin, setNotAdmin] = useState(false);
+  useEffect(() => {
+    if (!session || !supabase) return;
+    isAdmin(supabase).then((yes) => { if (yes) router.replace(`/${locale}/admin`); else setNotAdmin(true); }, () => setNotAdmin(true));
+  }, [session, router, locale]);
   // A suspended account is signed out right away.
   useEffect(() => {
     if (!session || !supabase) return;
@@ -122,7 +127,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
 
   if (!supabase) return <div className="shell"><p className="error">{t(locale, "setup.missing")}</p></div>;
   if (error) return <div className="shell"><p className="error">{t(locale, "common.error", { message: error })}</p></div>;
-  if (!session || !accounts) return <div className="shell"><p className="muted">{t(locale, "common.loading")}</p></div>;
+  if (!session || !accounts || !notAdmin) return <div className="shell"><p className="muted">{t(locale, "common.loading")}</p></div>;
   if (accounts.length === 0 || !account || creatingAccount) {
     return (
       <div className="shell auth-wrap" style={{ flexDirection: "column" }}>
