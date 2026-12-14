@@ -70,3 +70,71 @@ export function topContacts(
   const topSum = top.reduce((s, c) => s + c.balance, 0);
   return { top, sharePct: total > 0 ? Math.round((topSum / total) * 100) : 0 };
 }
+
+/** Whole calendar days from today until a "YYYY-MM-DD" date (negative when it has passed). */
+export function daysUntil(dueDate: string, today = new Date()): number {
+  const [y, m, d] = dueDate.split("-").map(Number);
+  const due = Date.UTC(y ?? 0, (m ?? 1) - 1, d ?? 1);
+  const now = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((due - now) / 86_400_000);
+}
+
+export interface InsightDebt {
+  id: string;
+  name: string;
+  balance: Minor;
+  /** days late (for late debts) or days left (for debts due soon) */
+  days: number;
+}
+
+/**
+ * Plain-language numbers for the Insights screen: how this month went, how much came back,
+ * who to remind first, what is due this week, and how much of the open money is late.
+ */
+export function insightSummary(
+  debts: { id: string; balance: Minor; due_date: string | null; status: string; contact_id: string; contact: { name: string } | null }[],
+  txs: { kind: string; amount: Minor; occurred_at: string }[],
+  today = new Date(),
+) {
+  const series = monthlySeries(txs, 6, today);
+  const thisMonth = series[series.length - 1]!;
+  const lastMonth = series[series.length - 2]!;
+  const added6 = series.reduce((s, p) => s + p.added, 0);
+  const collected6 = series.reduce((s, p) => s + p.collected, 0);
+  const paidBackPct = added6 > 0 ? Math.min(100, Math.round((collected6 / added6) * 100)) : null;
+  const changePct = lastMonth.collected > 0 ? Math.round(((thisMonth.collected - lastMonth.collected) / lastMonth.collected) * 100) : null;
+  const best = series.reduce((b, p) => (p.collected > b.collected ? p : b), series[0]!);
+
+  const open = debts.filter((d) => d.status === "open" && d.balance > 0);
+  const total = open.reduce((s, d) => s + d.balance, 0);
+  const row = (d: (typeof open)[number], days: number): InsightDebt => ({ id: d.id, name: d.contact?.name ?? "?", balance: d.balance, days });
+  const late = open
+    .map((d) => row(d, d.due_date ? -daysUntil(d.due_date, today) : 0))
+    .filter((d) => d.days > 0)
+    .sort((a, b) => b.days - a.days || b.balance - a.balance);
+  const soon = open
+    .map((d) => row(d, d.due_date ? daysUntil(d.due_date, today) : -1))
+    .filter((d) => d.days >= 0 && d.days <= 7)
+    .sort((a, b) => a.days - b.days || b.balance - a.balance);
+  const lateTotal = late.reduce((s, d) => s + d.balance, 0);
+
+  return {
+    series,
+    thisMonth,
+    lastMonth,
+    added6,
+    collected6,
+    /** share of the money added in the last 6 months that came back, 0–100; null with nothing added */
+    paidBackPct,
+    /** collected this month compared with last month, in percent; null when last month had nothing */
+    changePct,
+    /** the month with the most collected, or null when nothing was collected */
+    bestMonth: best.collected > 0 ? best : null,
+    total,
+    customers: new Set(open.map((d) => d.contact_id)).size,
+    late,
+    soon,
+    lateTotal,
+    latePct: total > 0 ? Math.round((lateTotal / total) * 100) : 0,
+  };
+}

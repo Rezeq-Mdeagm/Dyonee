@@ -1,52 +1,113 @@
 "use client";
 
-import { ageBuckets, formatMoney, monthlySeries, summarize, t, topContacts } from "@dyonee/core";
+import { ageBuckets, formatMoney, insightSummary, t, topContacts, type InsightDebt } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 
 const AGE_KEYS = ["current", "d1to30", "d31to60", "d60plus"] as const;
 const AGE_COLORS: Record<(typeof AGE_KEYS)[number], string> = { current: "var(--primary)", d1to30: "var(--bar-2)", d31to60: "var(--amber)", d60plus: "var(--overdue)" };
+const LIST_MAX = 5;
 
-export function Insights({ locale, account, debts, txs }: AppCtx) {
+export function Insights({ locale, account, debts, txs, openDebt }: AppCtx) {
   const money = (v: number) => formatMoney(v, account.currency, locale);
-  const series = monthlySeries(txs);
+  const shop = account.kind === "shop";
+  const s = insightSummary(debts, txs);
   const open = debts.filter((d) => d.status === "open");
   const ages = ageBuckets(open);
   const top = topContacts(open);
-  const sum = summarize(debts);
-  const max = Math.max(1, ...series.flatMap((p) => [p.added, p.collected]));
+  const max = Math.max(1, ...s.series.flatMap((p) => [p.added, p.collected]));
   const month = (m: string) => new Intl.DateTimeFormat(locale, { month: "short" }).format(new Date(m + "-15"));
-  const ageTotal = AGE_KEYS.reduce((s, k) => s + ages[k], 0);
+  const monthLong = (m: string) => new Intl.DateTimeFormat(locale, { month: "long" }).format(new Date(m + "-15"));
+  const ageTotal = AGE_KEYS.reduce((sum, k) => sum + ages[k], 0);
   const H = 170;
   const dot = (c: string) => <span aria-hidden="true" style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: c, marginInlineEnd: 6 }} />;
 
+  const vs = s.changePct === null ? t(locale, "ins.vsNone")
+    : Math.abs(s.changePct) < 5 ? t(locale, "ins.vsSame")
+    : t(locale, s.changePct > 0 ? "ins.vsUp" : "ins.vsDown", { pct: Math.abs(s.changePct) });
+
+  const list = (rows: InsightDebt[], sub: (r: InsightDebt) => string, color: string) => (
+    <>
+      <div className="ins-list">
+        {rows.slice(0, LIST_MAX).map((r) => (
+          <button key={r.id} className="ins-row" onClick={() => openDebt(r.id)}>
+            <span className="avatar" aria-hidden="true">{r.name.trim().charAt(0).toUpperCase()}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <b className="ins-name">{r.name}</b>
+              <span className="ins-sub" style={{ color }}>{sub(r)}</span>
+            </span>
+            <b className="num">{money(r.balance)}</b>
+          </button>
+        ))}
+      </div>
+      {rows.length > LIST_MAX && <p className="muted" style={{ marginTop: 8 }}>{t(locale, "ins.more", { count: rows.length - LIST_MAX })}</p>}
+    </>
+  );
+
   return (
     <>
-      <div className="card" style={{ marginBottom: 16, background: sum.overdueCount ? "var(--overdue-bg)" : "var(--paid-bg)", boxShadow: "none" }}>
-        <p style={{ margin: 0, color: sum.overdueCount ? "var(--overdue)" : "var(--paid)", fontWeight: 600 }}>
-          {sum.overdueCount > 0 ? t(locale, "ins.overdueTip", { count: sum.overdueCount, amount: money(sum.overdue) }) : t(locale, "ins.allGood")}
-        </p>
+      <div className="kpis">
+        <div className="card hero">
+          <div className="kpi-label">{t(locale, "ins.glance")}</div>
+          <div className="kpi-value num">{money(s.thisMonth.collected)}</div>
+          <div className="muted">{t(locale, shop ? "ins.glanceShop" : "ins.glanceMe", { collected: money(s.thisMonth.collected), added: money(s.thisMonth.added) })}</div>
+          <div className="muted" style={{ marginTop: 4, fontWeight: 600 }}>{vs}</div>
+        </div>
+        <div className="card">
+          <div className="kpi-label">{t(locale, "ins.owedNow")}</div>
+          <div className="kpi-value num">{money(s.total)}</div>
+          <div className="muted">{t(locale, "ins.owedBody", { count: s.customers })}</div>
+        </div>
+        <div className="card">
+          <div className="kpi-label">{t(locale, "ins.paidBack")}</div>
+          <div className="kpi-value num" style={{ color: "var(--paid)" }}>{s.paidBackPct === null ? "—" : `${s.paidBackPct}%`}</div>
+          {s.paidBackPct !== null && <div className="progress" style={{ marginBlock: 8 }}><div style={{ width: `${s.paidBackPct}%`, background: "var(--paid)" }} /></div>}
+          <div className="muted">{s.paidBackPct === null ? t(locale, "ins.paidBackNone") : t(locale, "ins.paidBackBody", { collected: money(s.collected6), added: money(s.added6) })}</div>
+        </div>
       </div>
+
+      <div className="grid-2" style={{ marginBottom: 16 }}>
+        <section className="card">
+          <h2 style={{ fontSize: 18 }}>{t(locale, shop ? "ins.remindFirst" : "ins.payFirst")}</h2>
+          {s.late.length === 0 ? <p className="notice ok">{t(locale, "ins.allGood")}</p> : (
+            <>
+              <p className="muted" style={{ marginTop: 0 }}>{t(locale, "ins.remindHelp")}</p>
+              {list(s.late, (r) => t(locale, "ins.daysLate", { count: r.days }), "var(--overdue)")}
+            </>
+          )}
+        </section>
+        <section className="card">
+          <h2 style={{ fontSize: 18 }}>{t(locale, "ins.thisWeek")}</h2>
+          {s.soon.length === 0 ? <p className="muted">{t(locale, "ins.nothingThisWeek")}</p>
+            : list(s.soon, (r) => r.days === 0 ? t(locale, "ins.dueToday") : t(locale, "ins.dueIn", { count: r.days }), "var(--amber)")}
+        </section>
+      </div>
+
       <div className="grid-2">
         <section className="card">
           <h2 style={{ fontSize: 18 }}>{t(locale, "ins.monthly")}</h2>
+          <p className="muted" style={{ marginTop: 0 }}>{t(locale, "ins.monthlyHelp")}</p>
           <p className="muted">{dot("var(--primary)")}{t(locale, "ins.added")} &nbsp; {dot("var(--bar-2)")}{t(locale, "ins.collected")}</p>
           {/* Flexbox bars, so the chart mirrors itself in right-to-left languages. */}
-          <div role="img" aria-label={series.map((p) => `${month(p.month)}: ${money(p.added)} / ${money(p.collected)}`).join("; ")}
+          <div role="img" aria-label={s.series.map((p) => `${month(p.month)}: ${money(p.added)} / ${money(p.collected)}`).join("; ")}
             style={{ display: "flex", alignItems: "flex-end", gap: 10, height: H, borderBottom: "1px solid var(--line-strong)" }}>
-            {series.map((p) => (
+            {s.series.map((p) => (
               <div key={p.month} style={{ flex: 1, display: "flex", justifyContent: "center", alignItems: "flex-end", gap: 4, height: "100%" }}>
-                <div title={money(p.added)} style={{ width: "34%", maxWidth: 22, height: Math.max(3, (p.added / max) * (H - 8)), background: "var(--primary)", borderRadius: "5px 5px 0 0" }} />
-                <div title={money(p.collected)} style={{ width: "34%", maxWidth: 22, height: Math.max(3, (p.collected / max) * (H - 8)), background: "var(--bar-2)", borderRadius: "5px 5px 0 0" }} />
+                <div title={`${t(locale, "ins.added")}: ${money(p.added)}`} style={{ width: "34%", maxWidth: 22, height: Math.max(3, (p.added / max) * (H - 8)), background: "var(--primary)", borderRadius: "5px 5px 0 0" }} />
+                <div title={`${t(locale, "ins.collected")}: ${money(p.collected)}`} style={{ width: "34%", maxWidth: 22, height: Math.max(3, (p.collected / max) * (H - 8)), background: "var(--bar-2)", borderRadius: "5px 5px 0 0" }} />
               </div>
             ))}
           </div>
           <div style={{ display: "flex", gap: 10 }}>
-            {series.map((p) => <div key={p.month} className="muted" style={{ flex: 1, textAlign: "center", fontSize: 12, paddingTop: 6 }}>{month(p.month)}</div>)}
+            {s.series.map((p) => <div key={p.month} className="muted" style={{ flex: 1, textAlign: "center", fontSize: 12, paddingTop: 6 }}>{month(p.month)}</div>)}
           </div>
+          {s.bestMonth && <p style={{ marginBottom: 0 }}>{t(locale, "ins.best", { month: monthLong(s.bestMonth.month), amount: money(s.bestMonth.collected) })}</p>}
         </section>
 
         <section className="card">
-          <h2 style={{ fontSize: 18, marginBottom: 12 }}>{t(locale, "ins.age")}</h2>
+          <h2 style={{ fontSize: 18 }}>{t(locale, "ins.age")}</h2>
+          <p style={{ marginTop: 0, fontWeight: 600, color: s.latePct > 0 ? "var(--overdue)" : "var(--paid)" }}>
+            {s.latePct > 0 ? t(locale, "ins.lateShare", { pct: s.latePct }) : t(locale, "ins.noneLate")}
+          </p>
           {ageTotal > 0 && (
             <div style={{ display: "flex", height: 14, borderRadius: 7, overflow: "hidden", gap: 2 }}>
               {AGE_KEYS.map((k) => ages[k] > 0 && <div key={k} style={{ width: `${(ages[k] / ageTotal) * 100}%`, background: AGE_COLORS[k] }} />)}
@@ -62,10 +123,13 @@ export function Insights({ locale, account, debts, txs }: AppCtx) {
           {top.top.length === 0 ? <p className="muted">{t(locale, "debt.empty")}</p> : (
             <>
               {top.top.map((c) => {
-                const pct = top.top[0]!.balance > 0 ? (c.balance / top.top[0]!.balance) * 100 : 0;
+                const pct = s.total > 0 ? Math.round((c.balance / s.total) * 100) : 0;
                 return (
                   <div key={c.name} style={{ marginBottom: 12 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}><span>{c.name}</span><b className="num">{money(c.balance)}</b></div>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 14 }}>
+                      <span>{c.name}</span>
+                      <span><b className="num">{money(c.balance)}</b> <span className="muted num">· {pct}%</span></span>
+                    </div>
                     <div className="progress" style={{ marginBlock: 6 }}><div style={{ width: `${pct}%`, background: "var(--primary)" }} /></div>
                   </div>
                 );

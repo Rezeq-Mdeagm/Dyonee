@@ -25,6 +25,15 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return { title: `${appName(locale)} · ${t(locale, "brand.tagline")}`, description: t(locale, "web.heroBody") };
 }
 
+/**
+ * Coming back from Google or an email link, the sign-in arrives in the address (#access_token=...).
+ * If it lands on a page that does not read it (like the home page), pass it on to the sign-in page,
+ * which saves it and opens the app. Without this the sign-in was lost and you had to sign in again.
+ */
+function authBootScript(locale: string) {
+  return `(function(){try{var h=location.hash;if(!/access_token=|error_description=/.test(h))return;var p=location.pathname;if(/\\/(auth|dashboard|admin|reset)(\\/|$)/.test(p))return;location.replace("/${locale}/auth"+h);}catch(e){}})();`;
+}
+
 export default async function LocaleLayout({ children, params }: { children: ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
@@ -32,6 +41,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
     <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} className={font.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <script dangerouslySetInnerHTML={{ __html: authBootScript(locale) }} />
       </head>
       <body>{children}</body>
     </html>

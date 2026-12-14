@@ -179,3 +179,9 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .quick-btn { flex: 1; min-width: 44px; min-height: 31px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--primary); font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .quick-btn.pay { color: var(--paid); }
 .quick-btn:hover { border-color: var(--line-strong); }
+/* Insights: who to remind first / due this week */
+.ins-list { display: flex; flex-direction: column; gap: 2px; }
+.ins-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 8px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.ins-row:hover, .ins-row:focus-visible { background: var(--primary-soft); }
+.ins-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ins-sub { display: block; font-size: 13px; font-weight: 600; }
