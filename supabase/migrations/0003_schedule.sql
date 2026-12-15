@@ -1,3 +1,4 @@
+-- Superseded by 0021_debt_reminders.sql, which deploys the schedule with its own secret. Kept for history.
 -- Run the daily-notify Edge Function every day at 09:00 Israel time (07:00 UTC in winter).
 -- Before running this file:
 --   1. Deploy the function:  supabase functions deploy daily-notify --no-verify-jwt

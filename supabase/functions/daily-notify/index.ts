@@ -1,94 +1,88 @@
-// Daily push notifications: due soon, overdue, and a daily summary.
-// Runs once a day (see supabase/migrations/0003_schedule.sql). Uses the service role,
-// which Supabase provides to Edge Functions automatically.
+// Debt reminders by push notification. Only the reminders people set on a debt ("Remind me N days before")
+// are sent: on the day that is N days before the due date, every member of the account with the app gets one.
+// No daily summary and no overdue repeats.
+// Runs once a day from pg_cron (see supabase/migrations/0021_debt_reminders.sql), which sends the secret kept in
+// private.cron_secret. Safe to call more than once a day: each reminder is logged in the reminders table and sent once.
+// Self-contained (no shared imports) so it deploys as one small file.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { formatMoney } from "../../../packages/core/src/money.ts";
-import { isLocale, t } from "../../../packages/core/src/i18n/index.ts";
-import type { CurrencyCode, Locale } from "../../../packages/core/src/types.ts";
 
-const DUE_SOON_DAYS = 2;
-const OVERDUE_REPEAT_DAYS = 3;
+type Lang = "ar" | "he" | "en" | "ru";
+const LANGS: Lang[] = ["ar", "he", "en", "ru"];
 
-interface DebtInfo {
-  id: string;
-  account_id: string;
-  due_date: string;
-  balance: number;
-  currency: CurrencyCode;
-  contact: { name: string } | null;
+const TEXT: Record<Lang, { today: string; tomorrow: string; days: string; body: string }> = {
+  en: { today: "{name}: payment due today", tomorrow: "{name}: payment due tomorrow", days: "{name}: payment due in {days} days", body: "{amount} due on {date}" },
+  ar: { today: "{name}: دفعة مستحقة اليوم", tomorrow: "{name}: دفعة مستحقة غداً", days: "{name}: دفعة مستحقة خلال {days} أيام", body: "{amount} مستحق بتاريخ {date}" },
+  he: { today: "{name}: תשלום היום", tomorrow: "{name}: תשלום מחר", days: "{name}: תשלום בעוד {days} ימים", body: "{amount} לתשלום ב-{date}" },
+  ru: { today: "{name}: платёж сегодня", tomorrow: "{name}: платёж завтра", days: "{name}: платёж через {days} дн.", body: "{amount} к оплате {date}" },
+};
+
+const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
+
+function money(minor: number, currency: string, lang: Lang) {
+  return new Intl.NumberFormat(lang, { style: "currency", currency, minimumFractionDigits: minor % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(minor / 100);
 }
 
-interface PushMessage {
-  to: string;
-  title: string;
-  body: string;
-  data: Record<string, string>;
-  sound: "default";
-  channelId: "debts";
+function shortDate(iso: string, lang: Lang) {
+  return new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso + "T00:00:00Z"));
 }
 
-function isoDay(offset: number): string {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + offset);
+/** Today in Israel, as YYYY-MM-DD. */
+function todayIsrael(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+function addDays(iso: string, n: number): string {
+  const d = new Date(iso + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
 
-function daysBetween(a: string, b: string): number {
-  return Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
-}
+interface DebtInfo { id: string; account_id: string; due_date: string; remind_days: number; balance: number; currency: string; contact: { name: string } | null }
 
 Deno.serve(async (req) => {
-  const secret = Deno.env.get("CRON_SECRET");
-  if (secret && req.headers.get("x-cron-secret") !== secret) return new Response("forbidden", { status: 403 });
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { db: { schema: "public" } });
+  const { data: secret } = await db.rpc("cron_secret_matches", { p_secret: req.headers.get("x-cron-secret") ?? "" });
+  if (secret !== true) return new Response("forbidden", { status: 403 });
 
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  const today = isoDay(0);
-  const soon = isoDay(DUE_SOON_DAYS);
-
-  const { data: debts, error } = await db
+  const today = todayIsrael();
+  // Debts whose reminder day is today: due_date - remind_days = today. Reminders are at most 60 days ahead.
+  const { data: rows, error } = await db
     .from("debt_balances")
-    .select("id, account_id, due_date, balance, currency, contact:contacts(name)")
+    .select("id, account_id, due_date, remind_days, balance, currency, contact:contacts(name)")
     .eq("status", "open")
     .gt("balance", 0)
-    .not("due_date", "is", null)
-    .lte("due_date", soon);
+    .not("remind_days", "is", null)
+    .gte("due_date", today)
+    .lte("due_date", addDays(today, 60));
   if (error) return new Response(error.message, { status: 500 });
+  const due = ((rows ?? []) as unknown as DebtInfo[]).filter((d) => addDays(d.due_date, -d.remind_days) === today);
+  if (due.length === 0) return Response.json({ sent: 0 });
 
-  const byAccount = new Map<string, DebtInfo[]>();
-  for (const d of (debts ?? []) as unknown as DebtInfo[]) {
-    const list = byAccount.get(d.account_id) ?? [];
-    list.push(d);
-    byAccount.set(d.account_id, list);
-  }
-  if (byAccount.size === 0) return Response.json({ sent: 0 });
+  // Send each reminder once: skip ones already logged for this debt and due date.
+  const { data: logged } = await db.from("reminders").select("debt_id, send_at").eq("channel", "push").in("debt_id", due.map((d) => d.id));
+  const done = new Set((logged ?? []).map((r) => `${r.debt_id}|${String(r.send_at).slice(0, 10)}`));
+  const todo = due.filter((d) => !done.has(`${d.id}|${today}`));
+  if (todo.length === 0) return Response.json({ sent: 0 });
 
-  const { data: members } = await db.from("account_members").select("account_id, user_id").in("account_id", [...byAccount.keys()]);
+  const accountIds = [...new Set(todo.map((d) => d.account_id))];
+  const { data: members } = await db.from("account_members").select("account_id, user_id").in("account_id", accountIds);
   const userIds = [...new Set((members ?? []).map((m) => m.user_id as string))];
-  const { data: devices } = await db.from("devices").select("user_id, push_token, locale").in("user_id", userIds);
+  const { data: devices } = userIds.length ? await db.from("devices").select("user_id, push_token, locale").in("user_id", userIds) : { data: [] };
 
-  const messages: PushMessage[] = [];
-  for (const m of members ?? []) {
-    const list = byAccount.get(m.account_id as string) ?? [];
-    for (const dev of (devices ?? []).filter((d) => d.user_id === m.user_id)) {
-      const locale: Locale = isLocale(dev.locale) ? dev.locale : "ar";
-      let overdueCount = 0;
-      for (const d of list) {
-        const name = d.contact?.name ?? "";
-        const amount = formatMoney(d.balance, d.currency, locale);
-        const late = daysBetween(d.due_date, today);
-        if (d.due_date === soon) {
-          messages.push(push(dev.push_token, t(locale, "notify.dueSoonTitle", { name }), t(locale, "notify.dueSoonBody", { amount, date: d.due_date }), d.id));
-        } else if (late > 0) {
-          overdueCount++;
-          // First day overdue, then every few days.
-          if (late === 1 || late % OVERDUE_REPEAT_DAYS === 0) {
-            messages.push(push(dev.push_token, t(locale, "notify.overdueTitle", { name }), t(locale, "notify.overdueBody", { amount, date: d.due_date }), d.id));
-          }
-        }
-      }
-      if (overdueCount > 1) {
-        messages.push(push(dev.push_token, t(locale, "notify.dailyTitle"), t(locale, "notify.dailyBody", { count: list.length, overdue: overdueCount }), ""));
-      }
+  const messages: { to: string; title: string; body: string; data: Record<string, string>; sound: "default"; channelId: "debts" }[] = [];
+  for (const d of todo) {
+    const days = d.remind_days;
+    const people = (members ?? []).filter((m) => m.account_id === d.account_id).map((m) => m.user_id);
+    for (const dev of (devices ?? []).filter((x) => people.includes(x.user_id))) {
+      const lang: Lang = LANGS.includes(dev.locale as Lang) ? (dev.locale as Lang) : "ar";
+      const tx = TEXT[lang];
+      const name = d.contact?.name ?? "";
+      messages.push({
+        to: dev.push_token,
+        title: fill(days === 0 ? tx.today : days === 1 ? tx.tomorrow : tx.days, { name, days }),
+        body: fill(tx.body, { amount: money(d.balance, d.currency, lang), date: shortDate(d.due_date, lang) }),
+        data: { debtId: d.id }, sound: "default", channelId: "debts",
+      });
     }
   }
 
@@ -100,9 +94,6 @@ Deno.serve(async (req) => {
       body: JSON.stringify(messages.slice(i, i + 100)),
     });
   }
-  return Response.json({ sent: messages.length });
+  await db.from("reminders").insert(todo.map((d) => ({ debt_id: d.id, channel: "push", send_at: today, sent_at: new Date().toISOString() })));
+  return Response.json({ reminders: todo.length, sent: messages.length });
 });
-
-function push(to: string, title: string, body: string, debtId: string): PushMessage {
-  return { to, title, body, data: { debtId }, sound: "default", channelId: "debts" };
-}
