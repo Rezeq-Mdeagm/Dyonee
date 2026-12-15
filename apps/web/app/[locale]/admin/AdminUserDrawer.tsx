@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  adminConfirmEmail, adminRemoveMember, adminSignOutUser, adminUpdateUserEmail, adminUserAccounts, adminUserInvites, adminCancelInvite,
+  adminConfirmEmail, adminSignOutUser, adminUpdateUserEmail, adminUserAccounts, adminUserInvites, adminCancelInvite,
   errorText, formatDateTime, t, type AdminUserAccount, type AdminUserInvite, type AdminUserRow, type Locale,
 } from "@dyonee/core";
 import { IconClose } from "../../components/Icons";
 import { ConfirmDialog } from "../dashboard/ConfirmDialog";
+import { AdminPeople } from "./AdminPeople";
 
 /** One user for the admin: their accounts, invites waiting for them, and changes to the user. */
 export function AdminUserDrawer({ db, locale, user, onClose, onChanged, onOpenAccount, onSuspend, onDelete, toast }: {
@@ -20,7 +21,6 @@ export function AdminUserDrawer({ db, locale, user, onClose, onChanged, onOpenAc
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [askSignOut, setAskSignOut] = useState(false);
-  const [removing, setRemoving] = useState<AdminUserAccount | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -32,10 +32,10 @@ export function AdminUserDrawer({ db, locale, user, onClose, onChanged, onOpenAc
   useEffect(() => { setEmail(user.email); }, [user.email]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !askSignOut && !removing) onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !askSignOut && !document.querySelector("[role=alertdialog]")) onClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, askSignOut, removing]);
+  }, [onClose, askSignOut]);
 
   async function act(fn: () => Promise<void>) {
     setBusy(true); setError(null);
@@ -76,18 +76,21 @@ export function AdminUserDrawer({ db, locale, user, onClose, onChanged, onOpenAc
         <section className="card" style={{ marginBottom: 14 }}>
           <h3 style={{ fontSize: 16, marginTop: 0 }}>{t(locale, "admin.userAccounts")}</h3>
           {!accounts ? <p className="muted">{t(locale, "common.loading")}</p> : accounts.length === 0 ? <p className="muted">{t(locale, "admin.noAccounts")}</p> : (
-            <ul className="people">
+            <div style={{ display: "grid", gap: 12 }}>
               {accounts.map((a) => (
-                <li key={a.id}>
-                  <span className="who">
-                    <b>{a.name}</b>
-                    <br /><span className="muted" style={{ fontSize: 13 }}>{t(locale, a.kind === "shop" ? "admin.kind.shop" : "admin.kind.personal")} · {roleName(a.role)}</span>
-                  </span>
-                  <button className="btn btn-sm btn-soft" onClick={() => onOpenAccount(a.id)}>{t(locale, "admin.manage")}</button>
-                  <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setRemoving(a)}>{t(locale, "admin.remove")}</button>
-                </li>
+                <div key={a.id} style={{ border: "1px solid var(--line)", borderRadius: 16, padding: 12 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+                    <span className="who" style={{ flex: 1, minWidth: 160 }}>
+                      <b>{a.name}</b>
+                      <br /><span className="muted" style={{ fontSize: 13 }}>{t(locale, a.kind === "shop" ? "admin.kind.shop" : "admin.kind.personal")} · {t(locale, "admin.theirRole", { role: roleName(a.role) })}</span>
+                    </span>
+                    <button className="btn btn-sm btn-soft" onClick={() => onOpenAccount(a.id)}>{t(locale, "admin.debtsCustomers")}</button>
+                  </div>
+                  <AdminPeople db={db} locale={locale} accountId={a.id} accountName={a.name} highlight={user.id} toast={toast}
+                    onChanged={async () => { await load(); await onChanged(); }} />
+                </div>
               ))}
-            </ul>
+            </div>
           )}
           {invites && invites.length > 0 && (
             <>
@@ -140,11 +143,6 @@ export function AdminUserDrawer({ db, locale, user, onClose, onChanged, onOpenAc
         <ConfirmDialog locale={locale} tone="primary" title={t(locale, "admin.signOutAllQ", { email: user.email })} body={t(locale, "admin.signOutAllBody")}
           confirmLabel={t(locale, "admin.signOutAll")} cancelLabel={t(locale, "debt.cancel")} onCancel={() => setAskSignOut(false)}
           onConfirm={async () => { await adminSignOutUser(db, user.id); setAskSignOut(false); toast(t(locale, "admin.signedOut")); }} />
-      )}
-      {removing && (
-        <ConfirmDialog locale={locale} title={t(locale, "admin.removeQ", { email: user.email, name: removing.name })} body={t(locale, "admin.removeBody")}
-          confirmLabel={t(locale, "admin.remove")} cancelLabel={t(locale, "debt.cancel")} onCancel={() => setRemoving(null)}
-          onConfirm={async () => { await adminRemoveMember(db, removing.id, user.id); setRemoving(null); await load(); await onChanged(); }} />
       )}
     </div>
   );
