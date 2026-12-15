@@ -515,6 +515,121 @@ export async function adminDeleteUser(db: SupabaseClient, userId: string) {
   check(await db.rpc("admin_delete_user", { p_user: userId }));
 }
 
+export interface AdminAccountRow {
+  id: string;
+  kind: AccountKind;
+  name: string;
+  currency: CurrencyCode;
+  created_at: string;
+  /** owners' emails, comma separated */
+  owner_emails: string;
+  members: number;
+  invites: number;
+  customers: number;
+  debts: number;
+  open_debts: number;
+}
+
+export interface AdminPerson {
+  user_id: string | null;
+  email: string;
+  role: MemberRole;
+  /** set for an invite that hasn't been accepted yet */
+  invite_id: string | null;
+  created_at: string | null;
+}
+
+export interface AdminDebtRow {
+  id: string;
+  contact_name: string;
+  contact_phone: string | null;
+  direction: DebtDirection;
+  title: string;
+  currency: CurrencyCode;
+  due_date: string | null;
+  status: DebtStatus;
+  balance: Minor;
+  created_at: string;
+}
+
+export interface AdminContactRow {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  debts: number;
+  created_at: string;
+}
+
+export interface AdminUserAccount { id: string; kind: AccountKind; name: string; role: MemberRole }
+export interface AdminUserInvite { id: string; account_id: string; account_name: string; role: MemberRole; created_at: string }
+
+export async function adminListAccounts(db: SupabaseClient): Promise<AdminAccountRow[]> {
+  return check(await db.rpc("admin_accounts")) as AdminAccountRow[];
+}
+
+export async function adminAccountPeople(db: SupabaseClient, accountId: string): Promise<AdminPerson[]> {
+  return check(await db.rpc("admin_account_people", { p_account: accountId })) as AdminPerson[];
+}
+
+export async function adminAccountDebts(db: SupabaseClient, accountId: string): Promise<AdminDebtRow[]> {
+  const rows = check(await db.rpc("admin_account_debts", { p_account: accountId })) as AdminDebtRow[];
+  return rows.map((r) => ({ ...r, balance: Number(r.balance) }));
+}
+
+export async function adminAccountContacts(db: SupabaseClient, accountId: string): Promise<AdminContactRow[]> {
+  return check(await db.rpc("admin_account_contacts", { p_account: accountId })) as AdminContactRow[];
+}
+
+export async function adminUserAccounts(db: SupabaseClient, userId: string): Promise<AdminUserAccount[]> {
+  return check(await db.rpc("admin_user_accounts", { p_user: userId })) as AdminUserAccount[];
+}
+
+export async function adminUserInvites(db: SupabaseClient, userId: string): Promise<AdminUserInvite[]> {
+  return check(await db.rpc("admin_user_invites", { p_user: userId })) as AdminUserInvite[];
+}
+
+/** Adds the person right away. "invited_new" when nobody uses that email yet (an invite waits for them). */
+export async function adminAddMember(db: SupabaseClient, accountId: string, email: string, role: MemberRole): Promise<"added" | "updated" | "invited_new"> {
+  return check(await db.rpc("admin_add_member", { p_account: accountId, p_email: email, p_role: role })) as "added" | "updated" | "invited_new";
+}
+
+export async function adminSetMemberRole(db: SupabaseClient, accountId: string, userId: string, role: MemberRole) {
+  check(await db.rpc("admin_set_member_role", { p_account: accountId, p_user: userId, p_role: role }));
+}
+
+export async function adminRemoveMember(db: SupabaseClient, accountId: string, userId: string) {
+  check(await db.rpc("admin_remove_member", { p_account: accountId, p_user: userId }));
+}
+
+export async function adminCancelInvite(db: SupabaseClient, inviteId: string) {
+  check(await db.rpc("admin_cancel_invite", { p_invite: inviteId }));
+}
+
+export async function adminRenameAccount(db: SupabaseClient, accountId: string, name: string) {
+  check(await db.rpc("admin_rename_account", { p_account: accountId, p_name: name }));
+}
+
+export async function adminDeleteAccount(db: SupabaseClient, accountId: string) {
+  check(await db.rpc("admin_delete_account", { p_account: accountId }));
+}
+
+export async function adminDeleteDebt(db: SupabaseClient, debtId: string) {
+  check(await db.rpc("admin_delete_debt", { p_debt: debtId }));
+}
+
+export async function adminUpdateUserEmail(db: SupabaseClient, userId: string, email: string) {
+  check(await db.rpc("admin_update_user_email", { p_user: userId, p_email: email }));
+}
+
+export async function adminConfirmEmail(db: SupabaseClient, userId: string) {
+  check(await db.rpc("admin_confirm_email", { p_user: userId }));
+}
+
+export async function adminSignOutUser(db: SupabaseClient, userId: string) {
+  check(await db.rpc("admin_sign_out_user", { p_user: userId }));
+}
+
 /** True when the signed-in user was suspended by the admin. The database also blocks all their data. */
 export async function isSuspended(db: SupabaseClient): Promise<boolean> {
   const { data, error } = await db.rpc("is_suspended");
