@@ -56,10 +56,28 @@ sending side is `supabase/functions/daily-notify` (deploy: `supabase functions d
 ## Deploys
 
 - **Website:** Vercel deploys every push to `main` automatically.
-- **Android app:** GitHub Actions builds `Dyonee.apk` on every push that changes the app (Actions tab → latest run → Artifacts).
+- **Android app:** GitHub Actions builds `Dyonee.apk` on every push to `main` that changes the app (Actions tab → latest run →
+  Artifacts). It is signed with a public test key until you add your own, see [Signing key](#signing-key).
 - **Checks** (`.github/workflows/ci.yml`) run on every pull request and on `main`: lint, types, all tests, website build.
 - **Database backup** every night (`.github/workflows/db-backup.yml`). Set the secret `BACKUP_PASSPHRASE` so it is encrypted;
   see `docs/restore-backup.md`.
+
+## Signing key
+
+Android installs an update only if it is signed with the same key as the app on the phone. Until you add your own key, the app
+is signed with React Native's test key. That key is public, so anyone could build an "update" that phones accept. Once, on your
+computer (needs Java):
+
+```bash
+keytool -genkeypair -keystore dyonee.keystore -alias dyonee -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 dyonee.keystore > keystore.txt   # Mac: base64 -i dyonee.keystore -o keystore.txt
+                                            # Windows PowerShell: [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\dyonee.keystore")) > keystore.txt
+```
+
+On GitHub (Settings → Secrets and variables → Actions) add `ANDROID_KEYSTORE` with the text from `keystore.txt`, and
+`ANDROID_KEYSTORE_PASSWORD` with the password you chose. Then start the Android workflow by hand. Keep `dyonee.keystore` and its
+password in a safe place, never in this repository: without them no later update can be installed. Because the key changes,
+everyone has to remove the old app from their phone once. Their data is online and stays.
 
 ## Run it
 
