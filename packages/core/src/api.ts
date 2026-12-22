@@ -198,10 +198,10 @@ export async function myInvites(db: SupabaseClient): Promise<MyInvite[]> {
   return (check(await db.rpc("my_invites")) ?? []) as MyInvite[];
 }
 
-/** Accept (returns the account id) or decline an invite. Throws "inv.wrongCode" when the code isn't the invite's. */
+/** Accept or decline an invite; returns the account id. Throws "inv.wrongCode" when the code isn't the invite's. */
 export async function respondInvite(db: SupabaseClient, inviteId: string, accept: boolean, code?: string): Promise<string | null> {
   const id = check(await db.rpc("respond_invite", { p_invite_id: inviteId, p_accept: accept, ...(code ? { p_code: code } : {}) })) as string | null;
-  if (accept && !id) throw new Error("inv.wrongCode");
+  if (!id && (accept || code)) throw new Error("inv.wrongCode");
   return id;
 }
 

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { foldText, latinDigits, matchesSearch, newId, onceKey, sameName } from "./text.ts";
 import { filterDebts, findContacts, knownContacts, phoneCell } from "./lists.ts";
-import { reminderLinks, toInternational } from "./reminders.ts";
+import { reminderLinks, remindedText, toInternational } from "./reminders.ts";
 
 const row = (name: string, phone: string | null = null, title = "") => ({ name, balance: 100, due_date: null, status: "open", title, created_at: "", contact: { name, phone } });
 const find = (rows: ReturnType<typeof row>[], q: string) => filterDebts(rows, q, "all", "due").map((r) => r.name);
@@ -76,4 +76,14 @@ test("typing a known name offers the customer; two people can share one", () => 
   assert.deepEqual(findContacts(known, "احمد علي").same.map((c) => c.phone), ["0501111111", "0502222222"]);
   assert.deepEqual(findContacts(known, "احمد").similar.map((c) => c.id), ["a", "b", "c"]);
   assert.deepEqual(findContacts(known, "  "), { same: [], similar: [] });
+});
+
+test("when a customer was last reminded, in words", () => {
+  const now = new Date(2026, 11, 22, 10);
+  const ago = (days: number) => new Date(2026, 11, 22 - days, 9).toISOString();
+  assert.equal(remindedText("en", ago(0), now), "Reminded today");
+  assert.equal(remindedText("en", ago(1), now), "Reminded yesterday");
+  assert.equal(remindedText("ar", ago(2), now), "تم تذكيره قبل يومين");
+  assert.equal(remindedText("en", ago(15), now), null, "too long ago to matter");
+  assert.equal(remindedText("en", undefined, now), null);
 });

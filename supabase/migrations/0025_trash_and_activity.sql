@@ -275,6 +275,7 @@ drop trigger if exists account_members_log on account_members;
 create trigger account_members_log after insert or delete or update of role on account_members for each row execute function private.log_members();
 
 -- Everything that happened in an account, newest first: money entries together with the lines above.
+-- "with ties": entries saved in one go share a moment. They always come together, so the next page (before the last moment) skips none.
 create or replace function account_activity(p_account_id uuid, p_before timestamptz default null, p_limit int default 50)
 returns table (at timestamptz, who text, is_me boolean, action text, subject text, amount bigint, currency text, details jsonb, debt_id uuid)
 language plpgsql stable security definer set search_path = '' as $$
@@ -294,13 +295,13 @@ begin
     from public.debts d join public.transactions t on t.debt_id = d.id join public.contacts c on c.id = d.contact_id
     left join public.transactions o on o.id = t.reverses
     where d.account_id = p_account_id and t.recorded_at < v_before
-    order by t.recorded_at desc limit v_limit)
+    order by t.recorded_at desc fetch first (v_limit) rows with ties)
     union all
     (select a.at, a.user_id, a.action, a.subject, (a.details ->> 'amount')::bigint, a.details ->> 'currency', a.details, a.debt_id
     from public.activity a where a.account_id = p_account_id and a.at < v_before
-    order by a.at desc limit v_limit)
+    order by a.at desc fetch first (v_limit) rows with ties)
   ) x left join auth.users u on u.id = x.user_id
-  order by x.at desc limit v_limit;
+  order by x.at desc fetch first (v_limit) rows with ties;
 end $$;
 
 -- ---------- Admin: the trash is not counted, and deleting there goes to the trash as well ----------

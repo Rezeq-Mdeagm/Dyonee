@@ -36,6 +36,16 @@ test("guessing stops after ten tries; inviting again makes a new code", async ()
   assert.equal(await answer(guesser, id, true, again.code), account);
 });
 
+test("turning an invite down: a wrong code changes nothing, the right one removes it", async () => {
+  const { id, code } = await invite("no-thanks@example.com");
+  const person = await newUser(db, "no-thanks@example.com");
+  assert.equal(await answer(person, id, false, "WRONG234"), null);
+  assert.equal((await mine(person)).length, 1, "still there");
+  assert.equal(await answer(person, id, false, code), account);
+  assert.equal((await mine(person)).filter(Boolean).length, 0);
+  assert.equal(await sees(person), 0, "and no access");
+});
+
 test("a proven address needs no code: Google, or confirmed by email", async () => {
   for (const [email, how] of [["g@example.com", { provider: "google" }], ["c@example.com", { mailSent: true }]]) {
     const { id } = await invite(email, "viewer");

@@ -8,4 +8,4 @@ export * from "./api.ts";
 export * from "./insights.ts";
 export * from "./reminders.ts";
 export * from "./lists.ts";
-export * from "./backup.ts";
+export * from "./activity.ts";

@@ -60,3 +60,6 @@ export function onceKey() {
     done() { key = ""; content = ""; },
   };
 }
+
+/** Keeps a name, email or note in its own direction inside a line of another language, so an email doesn't turn an Arabic line around. */
+export const isolate = (text: string) => `\u2068${text}\u2069`;

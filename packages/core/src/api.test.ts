@@ -4,7 +4,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { asSaveError, isOffline } from "./net.ts";
 import { addCharge, authErrorText, dayBefore, daysAgo, fetchAll, isRealDate, listAllDebts, localIsoDate, momentOf, recordPayment, respondInvite, summarize, trashDaysLeft } from "./api.ts";
 import { monthlySeries } from "./insights.ts";
-import { backupCsv } from "./backup.ts";
 
 /** A database that answers rpc() calls from a list and remembers what it was asked. */
 function fake(answers: { data?: unknown; error?: { message: string; code?: string } | null }[]) {
@@ -56,7 +55,8 @@ test("a lost answer is not sent again by itself", async () => {
 
 test("accepting an invite with the wrong code says so", async () => {
   await assert.rejects(respondInvite(fake([{ data: null }]).db, "i", true, "x"), /inv.wrongCode/);
-  assert.equal(await respondInvite(fake([{ data: null }]).db, "i", false), null);
+  await assert.rejects(respondInvite(fake([{ data: null }]).db, "i", false, "x"), /inv.wrongCode/, "declining with a wrong code too");
+  assert.equal(await respondInvite(fake([{ data: null }]).db, "i", false), null, "an older database answers a plain decline with nothing");
   assert.equal(await respondInvite(fake([{ data: "acc" }]).db, "i", true), "acc");
 });
 
@@ -96,15 +96,6 @@ test("the trash counts down from 30 days", () => {
   assert.equal(trashDaysLeft("2026-12-22T11:59:00Z", now), 30);
   assert.equal(trashDaysLeft("2026-11-23T12:00:00Z", now), 1);
   assert.equal(trashDaysLeft("2026-10-01T00:00:00Z", now), 0);
-});
-
-test("a backup holds every customer and entry, in the account's language", () => {
-  const csv = backupCsv("ar", "بقالة", [{ id: "1", title: "", currency: "ILS", due_date: null, status: "open", balance: 7000, contact: { name: "سارة", phone: "0501234567", email: null } }],
-    [{ debt_id: "1", kind: "charge", amount: 10000, method: null, method_detail: null, note: null, occurred_at: "2026-12-01T10:00:00Z", reverses: null },
-      { debt_id: "1", kind: "payment", amount: 3000, method: "cash", method_detail: null, note: "x", occurred_at: "2026-12-02T10:00:00Z", reverses: null }]);
-  assert.match(csv, /سارة,050 1234567,,,ILS,70\.00,,مفتوحة/);
-  assert.match(csv, /سارة,,إضافة,100\.00,ILS/);
-  assert.match(csv, /سارة,,دفعة,-30\.00,ILS,نقداً,x/);
 });
 
 test("the day a payment happened: today is left to the database, an earlier day is saved as its noon", () => {

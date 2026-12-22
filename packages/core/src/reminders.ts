@@ -1,4 +1,7 @@
+import { daysAgo } from "./api.ts";
+import { t } from "./i18n/index.ts";
 import { latinDigits } from "./text.ts";
+import type { Locale } from "./types.ts";
 
 /**
  * Turn a phone number, however it was typed, into international digits: 050-123-4567, ٠٥٠١٢٣٤٥٦٧, 501234567 (Excel drops
@@ -26,4 +29,10 @@ export function reminderLinks(phone: string | null | undefined, message: string)
     whatsapp: `https://wa.me/${intl}?text=${text}`,
     sms: `sms:+${intl}?&body=${text}`,
   };
+}
+
+/** "Reminded yesterday", for a customer who was reminded in the last two weeks. */
+export function remindedText(locale: Locale, iso: string | undefined, now = new Date()): string | null {
+  const ago = iso ? daysAgo(iso, now) : 99;
+  return ago > 14 ? null : ago <= 0 ? t(locale, "remind.today") : t(locale, "remind.ago", { count: ago });
 }

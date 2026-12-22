@@ -107,6 +107,22 @@ test("activity shows who did what, newest first, and keeps lines about things th
   assert.equal((await owner.rpc("account_activity", { p_account_id: account, p_before: list[2].at, p_limit: 2 })).length, 2);
 });
 
+test("paging through the activity skips nothing, also when many entries were saved in one go", async () => {
+  const { account, debt } = await shop();
+  await db.sql(`insert into transactions (debt_id, kind, amount, created_by) select $1, 'charge', 100 + g, $2 from generate_series(1, 70) g`, [debt, owner.id]); // one moment
+  await db.sql(`insert into transactions (debt_id, kind, amount, created_by, recorded_at) select $1, 'charge', 1000 + g, $2, now() - make_interval(hours => g) from generate_series(1, 40) g`, [debt, owner.id]);
+  const seen = []; let before = null;
+  for (;;) {
+    const page = await owner.rpc("account_activity", { p_account_id: account, p_before: before, p_limit: 25 });
+    seen.push(...page);
+    if (page.length < 25) break;
+    before = page.at(-1).at;
+  }
+  const amounts = seen.filter((a) => a.action === "charge").map((a) => a.amount);
+  assert.equal(amounts.length, 70 + 40 + (await db.sql(`select count(*) as n from transactions t join debts d on d.id = t.debt_id where d.account_id = $1`, [account]))[0].n - 110);
+  assert.equal(new Set(amounts.filter((a) => a > 100 && a < 171)).size, 70);
+});
+
 test("photos of removed customers are listed for the clean-up, others are not", async () => {
   const { contact } = await shop();
   await db.sql(`insert into storage.objects (bucket_id, name, created_at) values ('contact-photos', 'x/kept.jpg', now() - interval '3 days'), ('contact-photos', 'x/gone.jpg', now() - interval '3 days'), ('contact-photos', 'x/new.jpg', now())`);

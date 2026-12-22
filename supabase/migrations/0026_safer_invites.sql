@@ -41,7 +41,7 @@ begin
     where i.email = v_email order by i.created_at;
 end $$;
 
--- Accept or decline one invite. Returns the account id when accepted, and null when the code was wrong.
+-- Accept or decline one invite. Returns the account id, and null when the code was wrong.
 drop function if exists respond_invite(uuid, boolean);
 create function respond_invite(p_invite_id uuid, p_accept boolean, p_code text default null) returns uuid
 language plpgsql security definer set search_path = '' as $$
@@ -61,7 +61,7 @@ begin
     end if;
   end if;
   delete from public.account_invites where id = r.id;
-  if not p_accept then return null; end if;
+  if not p_accept then return r.account_id; end if;
   insert into public.account_members (account_id, user_id, role) values (r.account_id, auth.uid(), r.role::public.member_role) on conflict do nothing;
   return r.account_id;
 end $$;
@@ -137,9 +137,10 @@ end $$;
 drop trigger if exists block_admin_email_change on auth.users;
 create trigger block_admin_email_change before update of email on auth.users for each row execute function public.block_admin_email_change();
 
--- The daily reminder job gave up waiting after 5 seconds, so its answer was never seen. Same job, more patience.
+-- The daily reminder job gave up waiting after 5 seconds, so its answer was never seen. Same job, more patience, and a second
+-- run two hours later: a reminder is written down only once it was really sent, so that run sends just what failed before.
 select cron.unschedule('dyonee-daily-notify') where exists (select 1 from cron.job where jobname = 'dyonee-daily-notify');
-select cron.schedule('dyonee-daily-notify', '0 7 * * *', $$
+select cron.schedule('dyonee-daily-notify', '0 7,9 * * *', $$
   select net.http_post(
     url := 'https://imlfrgsbihsfkavurcaq.supabase.co/functions/v1/daily-notify',
     headers := jsonb_build_object('content-type', 'application/json', 'x-cron-secret', (select secret from private.cron_secret where id = 1)),
