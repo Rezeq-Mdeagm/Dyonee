@@ -12,6 +12,7 @@ import { Button } from "../components/Button";
 import { Gate } from "../components/Gate";
 import { Avatar } from "../components/Avatar";
 import { TabBar } from "../components/TabBar";
+import { TabHead } from "../components/TabHead";
 
 export default function InsightsScreen() {
   return <Gate><Insights /></Gate>;
@@ -70,7 +71,7 @@ function Insights() {
   const late = allLate ? s.late : s.late.slice(0, 5);
   const max = Math.max(1, ...series.flatMap((p) => [p.added, p.collected]));
   const ages = ageBuckets(open);
-  const AGE = [["current", c.amber], ["d1to30", "#F87171"], ["d31to60", c.debt], ["d60plus", "#7F1D1D"]] as const;
+  const AGE = [["current", c.age[0]!], ["d1to30", c.age[1]!], ["d31to60", c.age[2]!], ["d60plus", c.age[3]!]] as const;
   const ageTotal = AGE.reduce((s, [k]) => s + ages[k], 0);
   const top = topContacts(open);
   const month = (m: string) => dateFormat(locale, { month: "short" }).format(new Date(m + "-15"));
@@ -79,7 +80,7 @@ function Insights() {
   return (
     <SafeAreaView style={ui.screen} edges={["top"]}>
       <ScrollView contentContainerStyle={ui.content}>
-        <Text style={ui.h1}>{t(locale, "nav.insights")}</Text>
+        <TabHead title={t(locale, "nav.insights")} />
         {used.length > 1 && (
           <View style={{ gap: 6 }}>
             <Text style={ui.muted}>{t(locale, "ins.currency")}</Text>
@@ -117,7 +118,7 @@ function Insights() {
         <View style={ui.card}>
           <Text style={ui.h2}>{t(locale, "ins.thisWeek")}</Text>
           {s.soon.length === 0 ? <Text style={ui.muted}>{t(locale, "ins.nothingThisWeek")}</Text>
-            : list(s.soon, (r) => r.days === 0 ? t(locale, "ins.dueToday") : t(locale, "ins.dueIn", { count: r.days }), c.amberInk)}
+            : list(s.soon, (r) => r.days === 0 ? t(locale, "ins.dueToday") : t(locale, "ins.dueIn", { count: r.days }), c.soon)}
         </View>
 
         <View style={ui.card}>
@@ -136,7 +137,7 @@ function Insights() {
             ))}
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            {series.map((p) => <Text key={p.month} style={[ui.muted, { flex: 1, textAlign: "center", fontSize: 11 }]}>{month(p.month)}</Text>)}
+            {series.map((p) => <Text key={p.month} style={[ui.muted, { flex: 1, textAlign: "center", fontSize: 12 }]}>{month(p.month)}</Text>)}
           </View>
           {s.bestMonth && <Text style={ui.text}>{t(locale, "ins.best", { month: monthLong(s.bestMonth.month), amount: money(s.bestMonth.collected) })}</Text>}
         </View>

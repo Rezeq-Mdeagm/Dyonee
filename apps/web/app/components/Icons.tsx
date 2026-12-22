@@ -5,7 +5,7 @@ const base = (size = 22) => ({ width: size, height: size, viewBox: "0 0 24 24", 
 export const IconHome = ({ size }: P) => <svg {...base(size)}><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>;
 export const IconList = ({ size }: P) => <svg {...base(size)}><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg>;
 export const IconChart = ({ size }: P) => <svg {...base(size)}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>;
-export const IconGear = ({ size }: P) => <svg {...base(size)}><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" /></svg>;
+export const IconGear = ({ size }: P) => <svg {...base(size)}><circle cx="12" cy="12" r="3" /><path d="M9.5 5.1 9.6 2.3h4.8l.1 2.8 2.2 1.3 2.5-1.3 2.4 4.1-2.4 1.5v2.6l2.4 1.5-2.4 4.1-2.5-1.3-2.2 1.3-.1 2.8H9.6l-.1-2.8-2.2-1.3-2.5 1.3-2.4-4.1 2.4-1.5v-2.6L2.4 9.2l2.4-4.1 2.5 1.3z" /></svg>;
 export const IconPlus = ({ size }: P) => <svg {...base(size)}><path d="M12 5v14M5 12h14" /></svg>;
 export const IconMinus = ({ size }: P) => <svg {...base(size)}><path d="M5 12h14" /></svg>;
 export const IconCamera = ({ size }: P) => <svg {...base(size)}><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" /></svg>;

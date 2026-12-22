@@ -2,25 +2,28 @@ import { StyleSheet } from "react-native";
 
 export type ThemeChoice = "light" | "dark";
 
-// The same colors as the website (apps/web/app/globals.css). Indigo and coin gold come from the app icon.
+// The same colors as the website, with the same names; apps/web/app/globals.css says what each one is for.
+// npm test checks that the two lists are the same and that everything can be read.
 export const LIGHT = {
-  bg: "#F4F4F8", surface: "#FFFFFF", surface2: "#F7F7FB", line: "#E8E8F0", lineStrong: "#CDCDDD",
-  ink: "#17152E", muted: "#5F5D78", primary: "#4338CA", primaryInk: "#FFFFFF", primarySoft: "#ECEBFC",
-  hero: "#1F1A5E", hero2: "#2C2580", heroInk: "#FFFFFF", heroMuted: "#BCB8EA", heroDebt: "#FF9D92", heroPaid: "#5EEAD4",
-  overdue: "#B3380F", overdueBg: "#FDEAE0", paid: "#0B7468", paidBg: "#D9F3ED", soon: "#4338CA", soonBg: "#ECEBFC",
-  bar2: "#9FB0F9", amber: "#D97706", amberInk: "#B45309", debt: "#CF2424", segOn: "#FFFFFF", segBg: "#E8E8F0",
+  bg: "#EDEFF4", surface: "#FFFFFF", surface2: "#F4F6FA", line: "#D5D9E3", lineStrong: "#7E8598",
+  ink: "#13151D", muted: "#474D5E", placeholder: "#646B7E",
+  primary: "#3A2FBF", primarySoft: "#DDDCFB", action: "#4338CA", actionInk: "#FFFFFF", segBg: "#DFE3EC", segOn: "#FFFFFF",
+  hero: "#1F1A5E", hero2: "#2C2580", heroMuted: "#D6D3F6", heroLine: "rgba(255,255,255,.22)", heroRest: "#9A94F0", heroDebt: "#FFB3A8", heroPaid: "#7CF0D6",
+  debt: "#AB1318", overdue: "#AB1318", overdueBg: "#FCE4E1", soon: "#7A4B00", soonBg: "#FBE8C0", paid: "#075F49", paidBg: "#C8EEDE",
+  age: ["#B97700", "#E0604A", "#C02520", "#6F0F0F"],
 };
 export const DARK: typeof LIGHT = {
-  bg: "#0E0D1B", surface: "#181729", surface2: "#201F36", line: "#2A2844", lineStrong: "#434063",
-  ink: "#EEEDFB", muted: "#A8A5C6", primary: "#A09BFF", primaryInk: "#14113A", primarySoft: "#2A2756",
-  hero: "#272168", hero2: "#342C8A", heroInk: "#FFFFFF", heroMuted: "#C3BFF0", heroDebt: "#FF9D92", heroPaid: "#5EEAD4",
-  overdue: "#FDB48C", overdueBg: "#3E2317", paid: "#5EEAD4", paidBg: "#12332F", soon: "#B1ADFF", soonBg: "#2A2756",
-  bar2: "#4B55B8", amber: "#FBBF24", amberInk: "#FBBF24", debt: "#FF8A80", segOn: "#434063", segBg: "#201F36",
+  bg: "#0F1216", surface: "#1B1F27", surface2: "#262B35", line: "#3A414E", lineStrong: "#7D8799",
+  ink: "#F3F5F9", muted: "#BFC6D3", placeholder: "#9AA3B5",
+  primary: "#C3C8FF", primarySoft: "#353A70", action: "#5B53E7", actionInk: "#FFFFFF", segBg: "#2E3440", segOn: "#495161",
+  hero: "#2A2573", hero2: "#332C8B", heroMuted: "#DCD9FA", heroLine: "rgba(255,255,255,.22)", heroRest: "#9A94F0", heroDebt: "#FFB3A8", heroPaid: "#7CF0D6",
+  debt: "#FFADA3", overdue: "#FFADA3", overdueBg: "#582522", soon: "#FFD88C", soonBg: "#4D3C12", paid: "#8AEACA", paidBg: "#164C3D",
+  age: ["#F2C14E", "#FFAB99", "#FF6F61", "#E23A33"],
 };
 /** Avatar colors [background, letter]; each name keeps its own (see avatarTone). */
 export const TONES: Record<ThemeChoice, [string, string][]> = {
-  light: [["#E4E3FB", "#3B31B3"], ["#D8EFE9", "#0A5F55"], ["#FDEAC5", "#7A4D00"], ["#FBE0E6", "#96284A"], ["#DBEAFB", "#1D4F86"], ["#ECE6DA", "#5E4C26"]],
-  dark: [["#312D66", "#C4C0FF"], ["#163D38", "#8BE3D3"], ["#46340F", "#F9D58A"], ["#4A2232", "#F8B4C6"], ["#1B3654", "#A9CFF7"], ["#3B3426", "#DCCDA5"]],
+  light: [["#DCDAFB", "#2F2699"], ["#C9EBE2", "#07503F"], ["#FBE3B2", "#684000"], ["#F9D6DF", "#821D3B"], ["#CFE3FA", "#154478"], ["#E6DECE", "#523F1B"]],
+  dark: [["#413C8C", "#E8E6FF"], ["#1C584D", "#CDF7EC"], ["#644A10", "#FFEBBD"], ["#6B2D46", "#FFD9E3"], ["#244C77", "#D9E9FF"], ["#54472C", "#F5E8CB"]],
 };
 export type Colors = typeof LIGHT;
 
@@ -33,8 +36,8 @@ export function makeUi(c: Colors) {
     h1: { fontSize: 26, fontWeight: "700", color: c.ink, textAlign: "left" },
     h2: { fontSize: 18, fontWeight: "600", color: c.ink, textAlign: "left" },
     text: { fontSize: 15, color: c.ink, textAlign: "left" },
-    muted: { fontSize: 13, color: c.muted, textAlign: "left" },
-    card: { backgroundColor: c.surface, borderRadius: 20, padding: 16, gap: 12 },
+    muted: { fontSize: 14, lineHeight: 20, color: c.muted, textAlign: "left" },
+    card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 20, padding: 16, gap: 12 },
     sheet: { backgroundColor: c.surface, borderRadius: 20, overflow: "hidden" },
     hero: { backgroundColor: c.hero, borderRadius: 24, padding: 20, gap: 8 },
     label: { fontSize: 14, fontWeight: "600", color: c.ink, textAlign: "left" },

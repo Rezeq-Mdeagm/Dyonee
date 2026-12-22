@@ -13,7 +13,7 @@ export function Field({ label, hint, big, password, ...props }: { label: string;
     <View style={{ gap: 6 }}>
       <Text style={ui.label}>{label}</Text>
       <View style={{ justifyContent: "center" }}>
-        <TextInput accessibilityLabel={label} placeholderTextColor={c.muted}
+        <TextInput accessibilityLabel={label} placeholderTextColor={c.placeholder}
           style={[ui.input, big && { fontSize: 24, fontWeight: "700" }, password && { paddingEnd: 52 }]}
           {...props} secureTextEntry={password ? !shown : props.secureTextEntry} />
         {password && (

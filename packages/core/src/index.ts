@@ -11,3 +11,4 @@ export * from "./lists.ts";
 export * from "./activity.ts";
 export * from "./statement.ts";
 export * from "./import.ts";
+export * from "./history.ts";

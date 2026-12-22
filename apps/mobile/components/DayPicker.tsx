@@ -41,7 +41,7 @@ export function DayPicker({ value, onChange, max }: { value: string; onChange: (
       </View>
       <View style={{ flexDirection: "row" }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {/* 1 February 2026 is a Sunday. */}
-        {Array.from({ length: 7 }, (_, i) => <Text key={i} style={{ flex: 1, textAlign: "center", fontSize: 12, color: c.muted, paddingVertical: 4 }}>{dateFormat(locale, { weekday: "narrow" }).format(new Date(2026, 1, 1 + start + i))}</Text>)}
+        {Array.from({ length: 7 }, (_, i) => <Text key={i} style={{ flex: 1, textAlign: "center", fontSize: 13, color: c.muted, paddingVertical: 4 }}>{dateFormat(locale, { weekday: "narrow" }).format(new Date(2026, 1, 1 + start + i))}</Text>)}
       </View>
       {Array.from({ length: cells.length / 7 }, (_, w) => (
         <View key={w} style={{ flexDirection: "row" }}>
@@ -52,8 +52,8 @@ export function DayPicker({ value, onChange, max }: { value: string; onChange: (
               <Pressable key={i} onPress={() => onChange(day)} disabled={off} accessibilityRole="button" accessibilityState={{ selected: on, disabled: off }}
                 accessibilityLabel={`${dateFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(new Date(y, m, d))}${day === today ? ` · ${t(locale, "tx.today")}` : ""}`}
                 style={({ pressed }) => ({ flex: 1, height: 42, alignItems: "center", justifyContent: "center", opacity: off ? 0.3 : pressed ? 0.5 : 1 })}>
-                <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: on ? c.primary : "transparent", borderWidth: day === today && !on ? 1 : 0, borderColor: c.primary }}>
-                  <Text style={{ fontSize: 15, fontWeight: on || day === today ? "700" : "400", color: on ? c.primaryInk : c.ink }}>{d}</Text>
+                <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: on ? c.action : "transparent", borderWidth: day === today && !on ? 1 : 0, borderColor: c.primary }}>
+                  <Text style={{ fontSize: 15, fontWeight: on || day === today ? "700" : "400", color: on ? c.actionInk : c.ink }}>{d}</Text>
                 </View>
               </Pressable>
             );

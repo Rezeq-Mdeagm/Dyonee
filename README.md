@@ -20,6 +20,9 @@ Mobile app (iOS and Android), website and web dashboard, in **Arabic, Hebrew, En
 
 The app name is set in one place: `packages/core/src/brand.ts` (plus `apps/mobile/app.json` for the store name).
 
+The colors for light and dark are in `apps/web/app/globals.css` and, with the same names, in `apps/mobile/lib/theme.ts`. `npm test` fails
+when the two differ or when something would be hard to read.
+
 ## Supabase setup
 
 Database: the files in `supabase/migrations`, in order. **Apply new ones before the website that needs them goes live:**
@@ -93,6 +96,6 @@ npm run lint && npm run typecheck
 
 ## Roadmap
 
-Done: email + password and Google sign-in, dark/light mode, search/filters/export, edit/delete, add to existing debt, shop and personal accounts, add debt, record payment, history, WhatsApp/SMS reminder links, insights, daily push notifications, staff accounts, trash and activity, live statement links for customers, WhatsApp payment receipts, customer import.
+Done: email + password and Google sign-in, dark/light mode, search/filters/export, edit/delete, add to existing debt, shop and personal accounts, add debt, record payment, the history of one customer and of all of them, WhatsApp/SMS reminder links, insights, daily push notifications, staff accounts, trash and activity, live statement links for customers, WhatsApp payment receipts, customer import.
 
 Next: automatic SMS/WhatsApp sending, export to PDF, app store builds.

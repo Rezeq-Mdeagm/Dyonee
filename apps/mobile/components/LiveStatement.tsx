@@ -44,7 +44,7 @@ export function LiveStatement({ from, canEdit, contactId, name, phone, token, on
       {token ? (
         <>
           <View style={{ flexDirection: "row", gap: 10 }}>
-            {whatsapp && <Button flex title={t(locale, "reminder.whatsapp")} icon={<IconSend color={c.primaryInk} size={18} />} onPress={() => open(whatsapp)} />}
+            {whatsapp && <Button flex title={t(locale, "reminder.whatsapp")} icon={<IconSend color={c.actionInk} size={18} />} onPress={() => open(whatsapp)} />}
             <Button flex kind="soft" title={t(locale, "hist.share")} icon={<IconShare color={c.primary} size={18} />} onPress={() => { Share.share({ message }).catch(() => null); }} />
           </View>
           <View style={{ flexDirection: "row", gap: 10 }}>
