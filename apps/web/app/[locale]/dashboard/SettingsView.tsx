@@ -2,16 +2,19 @@
 
 import { useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { errorText, LOCALES, LOCALE_LABELS, deleteAccount, t, updateAccount, type AccountRow } from "@dyonee/core";
+import { errorText, LOCALES, LOCALE_LABELS, deleteAccount, inviteFriendText, t, updateAccount, whatsappShareUrl, type AccountRow } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { ThemePicker } from "../../components/ThemeToggle";
-import { IconLogout } from "../../components/Icons";
+import { IconLogout, IconSend } from "../../components/Icons";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { PeopleSection } from "./PeopleSection";
+import { ImportCustomers } from "./ImportCustomers";
 
-export function SettingsView({ db, locale, account, accounts, email, toast, onAccountsChanged, onAddAccount, onSignOut }: AppCtx & {
+export function SettingsView({ accounts, email, onAccountsChanged, onAddAccount, onSignOut, ...ctx }: AppCtx & {
   db: SupabaseClient; email: string; accounts: AccountRow[]; onAccountsChanged: () => Promise<void>; onAddAccount: () => void; onSignOut: () => void;
 }) {
+  const { db, locale, account, toast, canEdit } = ctx;
+  const [importing, setImporting] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [removing, setRemoving] = useState<AccountRow | null>(null);
   const [name, setName] = useState("");
@@ -76,6 +79,21 @@ export function SettingsView({ db, locale, account, accounts, email, toast, onAc
       </section>
 
       <PeopleSection db={db} locale={locale} account={account} toast={toast} onLeft={onAccountsChanged} />
+
+      {canEdit && account.kind === "shop" && (
+        <section className="card">
+          <h2 style={{ fontSize: 18 }}>{t(locale, "imp.title")}</h2>
+          <p className="muted">{t(locale, "imp.help")}</p>
+          <button className="btn btn-soft" onClick={() => setImporting(true)}>{t(locale, "imp.open")}</button>
+          {importing && <ImportCustomers {...ctx} onClose={() => setImporting(false)} />}
+        </section>
+      )}
+
+      <section className="card">
+        <h2 style={{ fontSize: 18 }}>{t(locale, "friend.title")}</h2>
+        <p className="muted">{t(locale, "friend.help")}</p>
+        <a className="btn btn-soft" href={whatsappShareUrl(inviteFriendText(locale))} target="_blank" rel="noreferrer"><IconSend size={18} /> {t(locale, "friend.send")}</a>
+      </section>
 
       <section className="card">
         <p className="muted" style={{ marginTop: 0 }}>{t(locale, "settings.signedInAs", { email })}</p>

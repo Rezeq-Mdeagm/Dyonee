@@ -12,3 +12,5 @@ export const BRAND = {
 export function appName(locale: string): string {
   return (BRAND as Record<string, string>)[locale] ?? BRAND.latin;
 }
+
+export const SITE_URL = "https://dyonee.vercel.app";

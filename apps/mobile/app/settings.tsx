@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { deleteAccount, t, updateAccount, type AccountRow } from "@dyonee/core";
+import { deleteAccount, inviteFriendText, t, updateAccount, whatsappShareUrl, type AccountRow } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
-import { IconLogout } from "../components/Icons";
+import { IconLogout, IconSend } from "../components/Icons";
 import { useApp } from "../lib/app";
 import { Gate } from "../components/Gate";
 import { TabBar } from "../components/TabBar";
@@ -106,6 +106,12 @@ function Settings() {
         <View style={ui.card}>
           <Text style={ui.h2}>{t(locale, "settings.notifications")}</Text>
           {pushToken ? <Text style={ui.muted}>{t(locale, "settings.pushOn")}</Text> : <Button title={t(locale, "settings.pushOff")} onPress={() => enablePush().catch(() => null)} />}
+        </View>
+
+        <View style={ui.card}>
+          <Text style={ui.h2}>{t(locale, "friend.title")}</Text>
+          <Text style={ui.muted}>{t(locale, "friend.help")}</Text>
+          <Button kind="soft" title={t(locale, "friend.send")} icon={<IconSend color={c.primary} size={18} />} onPress={() => Linking.openURL(whatsappShareUrl(inviteFriendText(locale)))} />
         </View>
 
         <Text style={ui.muted}>{t(locale, "settings.signedInAs", { email: session?.user.email ?? "" })}</Text>

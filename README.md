@@ -53,6 +53,6 @@ npm test          # shared logic tests
 
 ## Roadmap
 
-Done: email + password and Google sign-in, dark/light mode, search/filters/export, edit/delete, add to existing debt, shop and personal accounts, add debt, record payment, history, WhatsApp/SMS reminder links, insights, daily push notifications.
+Done: email + password and Google sign-in, dark/light mode, search/filters/export, edit/delete, add to existing debt, shop and personal accounts, add debt, record payment, history, WhatsApp/SMS reminder links, insights, daily push notifications, live statement links for customers, WhatsApp payment receipts, customer import.
 
 Next: edit and delete debts, customer list with search, staff accounts for shops, automatic SMS/WhatsApp sending, export to Excel/PDF, app store builds.

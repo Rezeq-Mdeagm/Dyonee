@@ -1,9 +1,9 @@
 import "../globals.css";
 import type { ReactNode } from "react";
-import type { Viewport } from "next";
+import type { Metadata, Viewport } from "next";
 import { Rubik } from "next/font/google";
 import { notFound } from "next/navigation";
-import { LOCALES, appName, isLocale, isRtl, t } from "@dyonee/core";
+import { LOCALES, SITE_URL, appName, isLocale, isRtl, t } from "@dyonee/core";
 import { themeBootScript } from "../../lib/useTheme";
 
 // Rubik covers Latin, Hebrew, Arabic and Cyrillic, so all four languages share one look.
@@ -19,10 +19,18 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  return { title: `${appName(locale)} · ${t(locale, "brand.tagline")}`, description: t(locale, "web.heroBody") };
+  const title = `${appName(locale)} · ${t(locale, "brand.tagline")}`;
+  const description = t(locale, "web.heroBody");
+  return {
+    metadataBase: new URL(SITE_URL),
+    title, description,
+    // The picture and text shown when the site is shared on WhatsApp, Facebook and others.
+    openGraph: { title, description, siteName: appName(locale), type: "website", locale, images: [{ url: `/og-${locale}.png`, width: 1200, height: 630 }] },
+    twitter: { card: "summary_large_image" },
+  };
 }
 
 /**

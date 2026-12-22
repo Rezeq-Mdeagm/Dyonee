@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, I18nManager, Linking, Pressable, ScrollView, 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { errorText, currencySymbol,
-  debtProgress, CURRENCIES, PAYMENT_METHODS, addCharge, balanceText, removeContactPhoto, setContactPhoto, formatDateTime, deleteContact, deleteDebt, formatMoney, getDebt, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
+  debtProgress, CURRENCIES, PAYMENT_METHODS, addCharge, balanceText, removeContactPhoto, setContactPhoto, formatDateTime, deleteContact, deleteDebt, formatMoney, getDebt, getStatementLink, withStatementLink, recordPayment, reminderDaysLeft, reminderLinks, t, toMinor, undoTransaction, updateDebt,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import { supabase } from "../../lib/supabase";
@@ -13,6 +13,7 @@ import { Field } from "../../components/Field";
 import { Button } from "../../components/Button";
 import { Chips } from "../../components/Chips";
 import { stateInfo } from "../../components/DebtItem";
+import { LiveStatement } from "../../components/LiveStatement";
 import { Avatar } from "../../components/Avatar";
 import { pickPhoto } from "../../lib/photo";
 import { IconBack, IconSend, IconShare, IconUndo } from "../../components/Icons";
@@ -35,6 +36,10 @@ export default function DebtScreen() {
   const [currency, setCurrency] = useState<CurrencyCode>("ILS");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** the customer's live statement link, when they have one */
+  const [linkToken, setLinkToken] = useState<string | null>(null);
+  /** the payment just saved, to offer a receipt for it */
+  const [receipt, setReceipt] = useState<{ amount: number; balance: number } | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -48,6 +53,16 @@ export default function DebtScreen() {
     } catch (e) { setError(errorText(locale, e)); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
+
+  const contactId = data?.debt.contact_id;
+  const isShop = account?.kind === "shop";
+  useEffect(() => {
+    if (!supabase || !contactId || !isShop) return;
+    let current = true;
+    // Without the link everything else still works, so a failure here stays quiet.
+    getStatementLink(supabase, contactId).then((token) => { if (current) setLinkToken(token); }, () => null);
+    return () => { current = false; };
+  }, [contactId, isShop]);
 
   if (!data || !account || !supabase) {
     return <SafeAreaView style={[ui.screen, { alignItems: "center", justifyContent: "center" }]}>{error ? <Text style={ui.error}>{error}</Text> : <ActivityIndicator color={c.primary} />}</SafeAreaView>;
@@ -63,10 +78,12 @@ export default function DebtScreen() {
   const byId = new Map(txs.map((x) => [x.id, x]));
   const remindLeft = reminderDaysLeft(debt);
   const links = account.kind === "shop" && debt.balance > 0
-    ? reminderLinks(debt.contact?.phone, t(locale, "reminder.message", { name, from: account.name, amount: money(debt.balance) })) : null;
+    ? reminderLinks(debt.contact?.phone, withStatementLink(locale, t(locale, "reminder.message", { name, from: account.name, amount: money(debt.balance) }), linkToken)) : null;
+  const receiptLink = receipt && isShop
+    ? reminderLinks(debt.contact?.phone, withStatementLink(locale, t(locale, receipt.balance > 0 ? "receipt.message" : "receipt.messagePaid", { name, from: account.name, amount: money(receipt.amount), balance: money(receipt.balance) }), linkToken)) : null;
 
   async function run(fn: () => Promise<unknown>, msg: string) {
-    setBusy(true); setError(null);
+    setBusy(true); setError(null); setReceipt(null);
     try { await fn(); setAmount(""); setNote(""); setMethodDetail(""); setDone(msg); setTimeout(() => setDone(null), 2500); await load(); bump(); }
     catch (e) { setError(errorText(locale, e)); }
     finally { setBusy(false); }
@@ -78,7 +95,10 @@ export default function DebtScreen() {
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
     if (panel === "pay") {
-      const pay = () => run(() => recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined), t(locale, "toast.payment"));
+      const pay = () => run(async () => {
+        const left = await recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined);
+        setReceipt({ amount: minor, balance: left });
+      }, t(locale, "toast.payment"));
       if (debt.balance <= 0 || minor <= debt.balance) return pay();
       // More than they owe: keep the extra as credit, after asking.
       const extra = money(minor - debt.balance);
@@ -180,6 +200,8 @@ export default function DebtScreen() {
 
         {done && <Text style={[ui.error, { color: c.paid, backgroundColor: c.paidBg, fontWeight: "600" }]}>✓ {done}</Text>}
 
+        {receiptLink && <Button kind="soft" title={t(locale, "receipt.send")} icon={<IconSend color={c.primary} size={18} />} onPress={() => { Linking.openURL(receiptLink.whatsapp); setReceipt(null); }} />}
+
         {canEdit && <View style={ui.card}>
           <Chips scroll options={panels} value={panel} onChange={(p) => { setPanel(p); setError(null); }} />
           {panel === "edit" ? (
@@ -253,6 +275,7 @@ export default function DebtScreen() {
             );
           })}
         </View>
+        {isShop && <LiveStatement contactId={debt.contact_id} name={name} phone={debt.contact?.phone} token={linkToken} onToken={setLinkToken} />}
         {canEdit && <Button kind="danger" title={t(locale, "debt.delete")} onPress={askDelete} />}
         {canEdit && <Button ghost title={t(locale, "cust.remove")} onPress={askRemoveCustomer} />}
       </ScrollView>
