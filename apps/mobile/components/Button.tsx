@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, Text } from "react-native";
+import { ActivityIndicator, Pressable } from "react-native";
+import { Text } from "./Text";
 import { useApp } from "../lib/app";
 
 type Kind = "primary" | "ghost" | "soft" | "danger";
@@ -17,9 +18,9 @@ export function Button({ title, onPress, kind = "primary", ghost, busy, disabled
       accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy}
       onPress={onPress}
-      style={({ pressed }) => [ui.btn, { backgroundColor: bg, opacity: pressed || disabled ? 0.7 : 1 }, k === "ghost" && { borderWidth: 1.5, borderColor: c.lineStrong }, flex && { flex: 1 }]}
+      style={({ pressed }) => [ui.btn, { backgroundColor: bg, opacity: disabled ? 0.5 : pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }, k === "ghost" && { borderWidth: 1, borderColor: c.lineStrong }, flex && { flex: 1 }]}
     >
-      {busy ? <ActivityIndicator color={fg} /> : <>{icon}<Text style={{ color: fg, fontSize: 15, fontWeight: "600" }}>{title}</Text></>}
+      {busy ? <ActivityIndicator color={fg} /> : <>{icon}<Text style={{ color: fg, fontSize: 16, fontWeight: "600", flexShrink: 1, textAlign: "center" }} numberOfLines={2}>{title}</Text></>}
     </Pressable>
   );
 }

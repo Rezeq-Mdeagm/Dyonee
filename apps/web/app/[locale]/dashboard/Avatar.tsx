@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
-import { photoUrls } from "@dyonee/core";
+import { avatarTone, photoUrls } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
 
 // Rows ask for their photo at the same moment; gather them into one request.
@@ -36,9 +36,9 @@ export function Avatar({ name, photo, size = 40, style }: { name: string; photo?
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [url]);
   return (
-    <span className="avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: Math.round(size * 0.42), overflow: "hidden", ...style }}>
+    <span className={`avatar tone-${avatarTone(name)}`} aria-hidden="true" style={{ width: size, height: size, fontSize: Math.round(size * 0.42), overflow: "hidden", ...style }}>
       {url && !broken
-        ? <img src={url} alt="" width={size} height={size} style={{ width: "100%", height: "100%", objectFit: "cover" }} onError={() => setBroken(true)} />
+        ? <img src={url} alt="" width={size} height={size} loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover" }} onError={() => setBroken(true)} />
         : name.trim().slice(0, 1).toUpperCase() || "?"}
     </span>
   );

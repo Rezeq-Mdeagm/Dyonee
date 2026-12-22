@@ -1,15 +1,18 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "../components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { DUE_SOON_OPTIONS, LOCALE_LABELS, currenciesIn, daysOverdue, dueWithin, formatMoney, formatTotals, monthlySeries, summarize, sumByCurrency, t } from "@dyonee/core";
+import { DUE_SOON_OPTIONS, currenciesIn, daysOverdue, dueWithin, formatMoney, formatTotals, monthlySeries, summarize, sumByCurrency, t } from "@dyonee/core";
 import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
 import { Gate } from "../components/Gate";
 import { TabBar } from "../components/TabBar";
 import { DebtItem } from "../components/DebtItem";
 import { Button } from "../components/Button";
-import { Chips } from "../components/Chips";
+import { Segments } from "../components/Segments";
+import { ListSkeleton } from "../components/Skeleton";
+import { IconBolt, IconCheck, IconDown, IconGlobe } from "../components/Icons";
 import { LanguagePicker } from "../components/LanguagePicker";
 import { InvitesCard } from "../components/InvitesCard";
 
@@ -24,7 +27,7 @@ function greeting(locale: Parameters<typeof t>[0]) {
 
 function Home() {
   const { account, accounts, setAccountId, locale, ui, c, canEdit } = useApp();
-  const { debts, txs, error, reload } = useAccountData(true);
+  const { debts, txs, error, reload } = useAccountData();
   const [refreshing, setRefreshing] = useState(false);
   const acc = account!;
   const shop = acc.kind === "shop";
@@ -34,6 +37,10 @@ function Home() {
   // Different currencies are never added together: one amount per currency.
   const owed = sumByCurrency(open, (d) => d.balance);
   const overdue = sumByCurrency(open.filter((d) => daysOverdue({ dueDate: d.due_date, status: "open" }) > 0), (d) => d.balance);
+  // The bar compares late money with the rest, so it only makes sense inside one currency.
+  const open1 = owed.filter((p) => p.amount !== 0);
+  const latePct = open1.length === 1 && open1[0]!.amount > 0
+    ? Math.min(100, Math.round(((overdue.find((p) => p.currency === open1[0]!.currency)?.amount ?? 0) / open1[0]!.amount) * 100)) : null;
   const collected = currenciesIn([...all, ...txs]).map((cur) => ({ currency: cur, amount: monthlySeries(txs.filter((x) => x.currency === cur), 1)[0]!.collected }));
   const [days, setDays] = useState<number>(3);
   const pickDays = (v: number) => setDays(v); // always starts at 3 days
@@ -47,30 +54,22 @@ function Home() {
     <SafeAreaView style={ui.screen} edges={["top"]}>
       <ScrollView contentContainerStyle={ui.content}
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={c.primary} onRefresh={async () => { setRefreshing(true); await reload(); setRefreshing(false); }} />}>
-        <View style={[ui.row, { alignItems: "flex-start" }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={ui.muted}>{greeting(locale)}</Text>
-            <Text style={ui.h1} numberOfLines={1}>{acc.name}</Text>
-          </View>
-          <Pressable onPress={() => setShowLang((v) => !v)} accessibilityRole="button" accessibilityLabel={t(locale, "settings.language")}
-            style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 20, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface }}>
-            <Text style={{ fontSize: 16 }}>🌐</Text>
-            <Text style={{ color: c.ink, fontWeight: "600" }}>{LOCALE_LABELS[locale]}</Text>
+        {/* The account name is the title; tapping it switches accounts. */}
+        <View style={ui.row}>
+          <Pressable onPress={() => setShowAccounts((v) => !v)} accessibilityRole="button" accessibilityLabel={`${t(locale, "acct.switch")} · ${acc.name}`} accessibilityState={{ expanded: showAccounts }}
+            style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, opacity: pressed ? 0.6 : 1 })}>
+            <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: c.primarySoft, alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ color: c.primary, fontWeight: "700", fontSize: 17 }}>{acc.name.trim().charAt(0).toUpperCase()}</Text>
+            </View>
+            <View style={{ flexShrink: 1 }}>
+              <Text style={ui.muted}>{greeting(locale)}</Text>
+              <Text style={{ fontSize: 19, lineHeight: 27, fontWeight: "600", color: c.ink, textAlign: "left" }} numberOfLines={1}>{acc.name}</Text>
+            </View>
+            <View style={{ transform: [{ rotate: showAccounts ? "180deg" : "0deg" }] }}><IconDown color={c.muted} size={20} /></View>
           </Pressable>
+          <Pressable onPress={() => setShowLang((v) => !v)} accessibilityRole="button" accessibilityLabel={t(locale, "settings.language")} style={ui.iconBtn}><IconGlobe color={c.ink} /></Pressable>
         </View>
         {showLang && <View style={ui.card}><LanguagePicker /></View>}
-
-        <Pressable onPress={() => setShowAccounts((v) => !v)} accessibilityRole="button" accessibilityLabel={t(locale, "acct.switch")}
-          style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 16, borderWidth: 1.5, borderColor: c.primary, backgroundColor: c.primarySoft }}>
-          <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.surface, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ color: c.primary, fontWeight: "700" }}>{acc.name.trim().charAt(0).toUpperCase()}</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[ui.muted, { fontSize: 12 }]}>{t(locale, "acct.label")} · {t(locale, shop ? "mode.shop" : "mode.personal")}</Text>
-            <Text style={ui.label} numberOfLines={1}>{acc.name}</Text>
-          </View>
-          <Text style={{ color: c.primary, fontWeight: "600" }}>{t(locale, "acct.switch")} {showAccounts ? "▴" : "▾"}</Text>
-        </Pressable>
         {showAccounts && (
           <View style={[ui.card, { gap: 4 }]}>
             {(accounts ?? []).map((a) => (
@@ -81,7 +80,7 @@ function Home() {
                   <Text style={ui.label}>{a.name}</Text>
                   <Text style={ui.muted}>{t(locale, a.kind === "shop" ? "mode.shop" : "mode.personal")}{a.role !== "owner" ? ` · ${t(locale, a.role === "viewer" ? "share.viewOnlyBadge" : "share.staff")}` : ""}</Text>
                 </View>
-                {a.id === acc.id && <Text style={{ color: c.primary, fontWeight: "700" }}>✓</Text>}
+                {a.id === acc.id && <IconCheck color={c.primary} size={20} />}
               </Pressable>
             ))}
             <Pressable onPress={() => { setShowAccounts(false); router.push("/new-account"); }} style={{ padding: 10 }}>
@@ -90,29 +89,35 @@ function Home() {
           </View>
         )}
 
-        <View style={ui.hero}>
-          <Text style={{ color: c.heroMuted, fontSize: 13, textAlign: "left" }}>{t(locale, shop ? "home.customersOweYou" : "home.youOwe")}</Text>
-          {(owedLines.length ? owedLines : owed.slice(0, 1)).map((p) => (
-            <Text key={p.currency} style={{ color: "#F87171", fontSize: owedLines.length > 1 ? 28 : 40, fontWeight: "700", textAlign: "left" }}>{formatMoney(p.amount, p.currency, locale)}</Text>
-          ))}
-          {owed.length === 0 && <Text style={{ color: "#F87171", fontSize: 40, fontWeight: "700", textAlign: "left" }}>{formatMoney(0, "ILS", locale)}</Text>}
-          <View style={ui.row}>
-            <Stat label={t(locale, "home.overdue")} value={`${formatTotals(overdue, locale)} · ${sum.overdueCount}`} warn onPress={() => router.replace("/debts")} />
-            <Stat label={t(locale, shop ? "dash.collectedThisMonth" : "ins.paid")} value={formatTotals(collected, locale)} good />
+        <View style={{ backgroundColor: c.hero, borderRadius: 24, overflow: "hidden" }}>
+          <View style={{ padding: 20 }}>
+            <Text style={{ color: c.heroMuted, fontSize: 14, textAlign: "left" }}>{t(locale, shop ? "home.customersOweYou" : "home.youOwe")}</Text>
+            {(owedLines.length ? owedLines : [{ currency: owed[0]?.currency ?? ("ILS" as const), amount: 0 }]).map((p, i) => (
+              <Text key={p.currency} style={{ color: c.heroDebt, fontSize: i ? 24 : 40, lineHeight: i ? 32 : 50, fontWeight: "700", textAlign: "left" }} numberOfLines={1} adjustsFontSizeToFit>{formatMoney(p.amount, p.currency, locale)}</Text>
+            ))}
+            {latePct !== null && (
+              <View style={{ flexDirection: "row", gap: 3, height: 8, borderRadius: 4, overflow: "hidden", marginTop: 12 }} accessibilityLabel={`${t(locale, "home.overdue")} ${latePct}%`}>
+                {latePct > 0 && <View style={{ flex: latePct, backgroundColor: c.heroDebt }} />}
+                {latePct < 100 && <View style={{ flex: 100 - latePct, backgroundColor: "#8B84EA" }} />}
+              </View>
+            )}
+            <Text style={{ color: c.heroMuted, fontSize: 13, textAlign: "left", marginTop: 8 }}>{t(locale, "list.count", { count: sum.open })}</Text>
+          </View>
+          <View style={{ flexDirection: "row", backgroundColor: c.hero2 }}>
+            <Stat label={t(locale, "home.overdue")} value={formatTotals(overdue, locale)} color={c.heroDebt} note={t(locale, "list.count", { count: sum.overdueCount })} onPress={() => router.replace("/debts")} />
+            <View style={{ width: 1, backgroundColor: "rgba(255,255,255,0.13)" }} />
+            <Stat label={t(locale, shop ? "dash.collectedThisMonth" : "ins.paid")} value={formatTotals(collected, locale)} color={c.heroPaid} />
           </View>
         </View>
 
         <InvitesCard />
-        {!canEdit && <Text style={[ui.error, { color: c.primary, backgroundColor: c.primarySoft, fontWeight: "600" }]}>👁 {t(locale, "share.viewOnlyNote")}</Text>}
+        {!canEdit && <Text style={[ui.error, { color: c.primary, backgroundColor: c.primarySoft, fontWeight: "600" }]}>{t(locale, "share.viewOnlyNote")}</Text>}
         {canEdit && debts && debts.length > 0 && (
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <Button flex title={`+ ${t(locale, shop ? "action.addCustomer" : "action.addDebt")}`} onPress={() => router.push("/add")} />
-            <Button flex kind="soft" title={`⚡ ${t(locale, "quick.open")}`} onPress={() => router.push("/quick")} />
-          </View>
+          <Button kind="soft" title={t(locale, "quick.open")} icon={<IconBolt color={c.primary} size={20} />} onPress={() => router.push("/quick")} />
         )}
 
         {error && <Text style={ui.error}>{t(locale, "common.error", { message: error })}</Text>}
-        {!debts ? <ActivityIndicator color={c.primary} /> : debts.length === 0 ? (
+        {!debts ? <ListSkeleton /> : debts.length === 0 ? (
           <View style={[ui.card, { alignItems: "center", paddingVertical: 32 }]}>
             <Text style={[ui.h2, { textAlign: "center" }]}>{t(locale, "debt.empty")}</Text>
             <Text style={[ui.muted, { textAlign: "center" }]}>{t(locale, shop ? "onb.shopDesc" : "onb.personalDesc")}</Text>
@@ -121,14 +126,14 @@ function Home() {
         ) : (
           <>
             <Text style={ui.h2}>{t(locale, "home.dueSoon")}</Text>
-            <Chips options={DUE_SOON_OPTIONS.map((n) => ({ value: n as number, label: t(locale, "home.days", { count: n }) }))} value={days} onChange={pickDays} />
+            <Segments options={DUE_SOON_OPTIONS.map((n) => ({ value: n as number, label: t(locale, "home.days", { count: n }) }))} value={days} onChange={pickDays} />
             <Text style={ui.muted}>{t(locale, "home.dueSoonHelp", { count: days })}</Text>
-            {attention.length === 0 ? <Text style={ui.muted}>{t(locale, "ins.allGood")}</Text> : attention.map((d) => <DebtItem key={d.id} d={d} />)}
+            {attention.length === 0 ? <Text style={ui.muted}>{t(locale, "ins.allGood")}</Text> : <View style={ui.sheet}>{attention.map((d, i) => <DebtItem key={d.id} d={d} first={i === 0} last={i === attention.length - 1} />)}</View>}
             <View style={ui.row}>
               <Text style={ui.h2}>{t(locale, "sort.recent")}</Text>
               <Pressable onPress={() => router.replace("/debts")} hitSlop={10}><Text style={{ color: c.primary, fontWeight: "600" }}>{t(locale, "home.seeAll")}</Text></Pressable>
             </View>
-            {recent.map((d) => <DebtItem key={d.id} d={d} />)}
+            {recent.length > 0 && <View style={ui.sheet}>{recent.map((d, i) => <DebtItem key={d.id} d={d} first={i === 0} last={i === recent.length - 1} />)}</View>}
           </>
         )}
       </ScrollView>
@@ -137,12 +142,13 @@ function Home() {
   );
 }
 
-function Stat({ label, value, warn, good, onPress }: { label: string; value: string; warn?: boolean; good?: boolean; onPress?: () => void }) {
+function Stat({ label, value, color, note, onPress }: { label: string; value: string; color: string; note?: string; onPress?: () => void }) {
   const { c } = useApp();
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={{ flex: 1, backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 14, padding: 12 }}>
-      <Text style={{ fontSize: 11, color: warn ? "#FDBA8C" : c.heroMuted, textAlign: "left" }}>{label}</Text>
-      <Text style={{ fontSize: 15, fontWeight: "600", color: good ? "#5EEAD4" : c.heroInk, marginTop: 2, textAlign: "left" }} numberOfLines={2}>{value}</Text>
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? "button" : undefined} style={({ pressed }) => ({ flex: 1, paddingVertical: 14, paddingHorizontal: 18, opacity: pressed ? 0.6 : 1 })}>
+      <Text style={{ fontSize: 13, color: c.heroMuted, textAlign: "left" }}>{label}</Text>
+      <Text style={{ fontSize: 18, fontWeight: "600", color, marginTop: 2, textAlign: "left" }} numberOfLines={2}>{value}</Text>
+      {note ? <Text style={{ fontSize: 12, color: c.heroMuted, textAlign: "left", marginTop: 2 }}>{note}</Text> : null}
     </Pressable>
   );
 }

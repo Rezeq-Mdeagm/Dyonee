@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { Text } from "./Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
 import Svg, { Path } from "react-native-svg";
@@ -11,6 +12,7 @@ import { useApp } from "../lib/app";
 import { authRedirectUrl } from "../lib/authLink";
 import { Field } from "./Field";
 import { Button } from "./Button";
+import { Segments } from "./Segments";
 import { LanguagePicker } from "./LanguagePicker";
 
 type Mode = "signin" | "signup" | "forgot";
@@ -65,13 +67,6 @@ export function SignIn() {
   }
   const checks = passwordChecks(password);
 
-  const tab = (m: Mode, label: string) => (
-    <Pressable onPress={() => switchTab(m)} accessibilityRole="tab" accessibilityState={{ selected: mode === m }}
-      style={{ flex: 1, minHeight: 42, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: mode === m ? c.surface : "transparent" }}>
-      <Text style={{ fontWeight: "600", color: mode === m ? c.ink : c.muted }}>{label}</Text>
-    </Pressable>
-  );
-
   return (
     <SafeAreaView style={ui.screen}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -85,10 +80,7 @@ export function SignIn() {
 
           {mode !== "forgot" && (
             <>
-              <View style={{ flexDirection: "row", backgroundColor: c.surface2, borderRadius: 14, padding: 4, gap: 4, borderWidth: 1, borderColor: c.line }} accessibilityRole="tablist">
-                {tab("signin", t(locale, "auth.signIn"))}
-                {tab("signup", t(locale, "auth.signUp"))}
-              </View>
+              <Segments options={[{ value: "signin", label: t(locale, "auth.signIn") }, { value: "signup", label: t(locale, "auth.signUp") }]} value={mode} onChange={switchTab} />
               <Button ghost title={t(locale, "auth.google")} onPress={google} icon={
                 <Svg width={20} height={20} viewBox="0 0 48 48">
                   <Path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.5z" />

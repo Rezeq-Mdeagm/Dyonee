@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./Text";
 import { errorText, myInvites, respondInvite, t, type MyInvite } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
@@ -28,8 +29,8 @@ export function InvitesCard() {
   return (
     <View style={{ gap: 10 }}>
       {invites.map((inv) => (
-        <View key={inv.id} style={[ui.card, { borderWidth: 1.5, borderColor: c.primary, backgroundColor: c.primarySoft }]}>
-          <Text style={ui.h2}>✉️ {inv.invited_by ? t(locale, "inv.title", { who: inv.invited_by, account: inv.account_name }) : t(locale, "inv.titleNoName", { account: inv.account_name })}</Text>
+        <View key={inv.id} style={[ui.card, { backgroundColor: c.primarySoft }]}>
+          <Text style={ui.h2}>{inv.invited_by ? t(locale, "inv.title", { who: inv.invited_by, account: inv.account_name }) : t(locale, "inv.titleNoName", { account: inv.account_name })}</Text>
           <Text style={ui.muted}>{t(locale, "inv.role", { role: t(locale, inv.role === "viewer" ? "share.viewerHelp" : "share.staffHelp") })}</Text>
           <View style={{ flexDirection: "row", gap: 10 }}>
             <Button flex title={t(locale, "inv.accept")} onPress={() => answer(inv, true)} busy={busy === inv.id} />

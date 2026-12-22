@@ -68,13 +68,13 @@ export function AdminUserDrawer({ db, locale, user, onClose, onChanged, onOpenAc
               {!user.confirmed && <span className="chip soon">{t(locale, "admin.unconfirmed")}</span>}
             </div>
           </div>
-          <button className="btn btn-ghost btn-sm" aria-label={t(locale, "common.close")} onClick={onClose}><IconClose size={18} /></button>
+          <button className="icon-btn" aria-label={t(locale, "common.close")} onClick={onClose}><IconClose /></button>
         </div>
 
         {error && <p className="error" role="alert">{error}</p>}
 
-        <section className="card" style={{ marginBottom: 14 }}>
-          <h3 style={{ fontSize: 16, marginTop: 0 }}>{t(locale, "admin.userAccounts")}</h3>
+        <section className="section">
+          <h3>{t(locale, "admin.userAccounts")}</h3>
           {!accounts ? <p className="muted">{t(locale, "common.loading")}</p> : accounts.length === 0 ? <p className="muted">{t(locale, "admin.noAccounts")}</p> : (
             <div style={{ display: "grid", gap: 12 }}>
               {accounts.map((a) => (
@@ -109,8 +109,8 @@ export function AdminUserDrawer({ db, locale, user, onClose, onChanged, onOpenAc
 
         {!user.is_admin && (
           <>
-            <section className="card" style={{ marginBottom: 14 }}>
-              <h3 style={{ fontSize: 16, marginTop: 0 }}>{t(locale, "admin.changeEmail")}</h3>
+            <section className="section">
+              <h3>{t(locale, "admin.changeEmail")}</h3>
               {google ? <p className="muted" style={{ margin: 0 }}>{t(locale, "admin.googleEmailNote")}</p> : (
                 <form onSubmit={changeEmail} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <input className="input" type="email" dir="ltr" required aria-label={t(locale, "admin.newEmail")} value={email}
@@ -128,8 +128,8 @@ export function AdminUserDrawer({ db, locale, user, onClose, onChanged, onOpenAc
               </div>
             </section>
 
-            <section className="card">
-              <h3 style={{ fontSize: 16, marginTop: 0 }}>{t(locale, "admin.dangerZone")}</h3>
+            <section className="section">
+              <h3>{t(locale, "admin.dangerZone")}</h3>
               <div className="cta-row" style={{ gap: 8 }}>
                 <button className="btn btn-ghost" onClick={onSuspend}>{t(locale, user.suspended ? "admin.unsuspend" : "admin.suspend")}</button>
                 <button className="btn btn-danger" onClick={onDelete}>{t(locale, "admin.delete")}</button>

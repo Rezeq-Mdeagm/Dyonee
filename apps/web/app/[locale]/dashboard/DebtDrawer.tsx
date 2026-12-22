@@ -8,7 +8,7 @@ import { currencySymbol, debtProgress,
 } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { stateLabel, formatDate } from "./DebtItem";
-import { IconBell, IconClose, IconDownload, IconSend, IconUndo } from "../../components/Icons";
+import { IconBell, IconCheck, IconCamera, IconClose, IconDownload, IconSend, IconUndo } from "../../components/Icons";
 import { CurrencyPicker } from "./Totals";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Avatar, squareJpeg } from "./Avatar";
@@ -17,13 +17,16 @@ import { NO_SCHEDULE, ScheduleFields, fromSchedule, remindLabel, toSchedule, typ
 type Panel = "pay" | "add" | "edit" | null;
 
 export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload, toast, canEdit }: AppCtx & { db: SupabaseClient; debtId: string; onClose: () => void }) {
+  // Open at once with what the list already knows; the history follows a moment later.
+  const known = debts.find((d) => d.id === debtId);
   const [data, setData] = useState<{ debt: DebtRow; txs: TxRow[] } | null>(null);
+  const shown = data ?? (known ? { debt: known, txs: [] as TxRow[] } : null);
   const [panel, setPanel] = useState<Panel>("add");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [note, setNote] = useState("");
-  const [edit, setEdit] = useState({ name: "", phone: "", email: "", title: "" });
-  const [schedule, setSchedule] = useState<Schedule>(NO_SCHEDULE);
+  const [edit, setEdit] = useState({ name: known?.contact?.name ?? "", phone: known?.contact?.phone ?? "", email: known?.contact?.email ?? "", title: known?.title ?? "" });
+  const [schedule, setSchedule] = useState<Schedule>(known ? toSchedule(known) : NO_SCHEDULE);
   const [methodDetail, setMethodDetail] = useState("");
   const [undoId, setUndoId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -32,9 +35,9 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [currency, setCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
+  const [currency, setCurrency] = useState<CurrencyCode>(known?.currency ?? DEFAULT_CURRENCY);
   // Each debt has its own currency; its payments are in that currency too.
-  const money = (v: number) => formatMoney(v, data?.debt.currency ?? DEFAULT_CURRENCY, locale);
+  const money = (v: number) => formatMoney(v, shown?.debt.currency ?? DEFAULT_CURRENCY, locale);
 
   const load = useCallback(async () => {
     try {
@@ -56,15 +59,15 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
   async function run(fn: () => Promise<unknown>, msg: string, after: "load" | "none" = "load"): Promise<boolean> {
     setBusy(true);
     setError(null);
-    try { await fn(); toast(msg); setAmount(""); setNote(""); setMethodDetail(""); if (after === "load") await load(); await reload(); return true; }
+    try { await fn(); toast(msg); setAmount(""); setNote(""); setMethodDetail(""); await Promise.all([after === "load" ? load() : null, reload()]); return true; }
     catch (e) { setError(errorText(locale, e)); return false; }
     finally { setBusy(false); }
   }
 
-  if (!data) {
+  if (!shown) {
     return <div className="overlay"><div className="drawer">{error ? <p className="error">{error}</p> : <p className="muted">{t(locale, "common.loading")}</p>}</div></div>;
   }
-  const { debt, txs } = data;
+  const { debt, txs } = shown;
   const { charged, paid, pct } = debtProgress(txs, debt.balance);
   const name = debt.contact?.name ?? "";
   const { st, label } = stateLabel(locale, debt);
@@ -150,12 +153,12 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
             {canEdit ? (
               <button type="button" className="photo-btn" onClick={() => fileRef.current?.click()} title={t(locale, debt.contact?.photo_path ? "photo.change" : "photo.add")} aria-label={t(locale, debt.contact?.photo_path ? "photo.change" : "photo.add")}>
                 <Avatar name={name} photo={debt.contact?.photo_path} size={56} />
-                <span className="photo-badge" aria-hidden="true">📷</span>
+                <span className="photo-badge" aria-hidden="true"><IconCamera size={13} /></span>
               </button>
             ) : <Avatar name={name} photo={debt.contact?.photo_path} size={56} />}
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} />
             <div style={{ minWidth: 0 }}>
-              <h2 id="debt-title" className="row-name">{name}</h2>
+              <h2 id="debt-title" className="row-name" dir="auto">{name}</h2>
               {debt.contact?.phone && <a className="muted" dir="ltr" href={`tel:${debt.contact.phone}`}>{debt.contact.phone}</a>}
               {debt.contact?.email && <><br /><a className="muted" dir="ltr" href={`mailto:${debt.contact.email}`}>{debt.contact.email}</a></>}
               {canEdit && debt.contact?.photo_path && <><br /><button type="button" className="link-btn" onClick={() => run(() => removeContactPhoto(db, debt.contact_id, debt.contact!.photo_path!), t(locale, "toast.saved"))}>{t(locale, "photo.remove")}</button></>}
@@ -164,17 +167,17 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
           <button className="icon-btn" onClick={onClose} aria-label={t(locale, "common.close")}><IconClose /></button>
         </div>
 
-        <div className="card hero" style={{ marginBottom: 12 }}>
-          <div className="kpi-label">{t(locale, "debt.balance")}{debt.title ? ` · ${debt.title}` : ""}</div>
-          <div className="kpi-value num" style={{ color: debt.balance <= 0 ? "#5eead4" : "#f87171" }}>{debt.balance < 0 ? balanceText(locale, debt.balance, debt.currency) : debt.status === "paid" ? t(locale, "debt.paidInFull") : money(debt.balance)}</div>
-          {debt.balance < 0 && <div style={{ fontSize: 13, color: "var(--hero-muted)" }}>{t(locale, "debt.creditNote", { name, amount: money(-debt.balance) })}</div>}
-          <div className="progress" style={{ background: "rgba(255,255,255,.15)" }} role="img" aria-label={`${pct}%`}><div style={{ width: `${pct}%`, background: "#5eead4" }} /></div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--hero-muted)" }}>
-            <span>{t(locale, "ins.paid")} {money(paid)} / {money(charged)}</span>
+        <div className="money solo">
+          <div className="money-label">{t(locale, "debt.balance")}{debt.title ? ` · ${debt.title}` : ""}</div>
+          <div className={`money-value num ${debt.balance <= 0 ? "good" : "late"}`}>{debt.balance < 0 ? balanceText(locale, debt.balance, debt.currency) : debt.status === "paid" ? t(locale, "debt.paidInFull") : money(debt.balance)}</div>
+          {debt.balance < 0 && <div className="money-note">{t(locale, "debt.creditNote", { name, amount: money(-debt.balance) })}</div>}
+          <div className="money-bar" role="img" aria-label={`${data ? pct : 0}%`}><span className="paid" style={{ width: `${data ? pct : 0}%` }} /></div>
+          <div className="money-foot">
+            <span className="num">{data ? `${t(locale, "ins.paid")} ${money(paid)} / ${money(charged)}` : "\u00a0"}</span>
             <span className={`chip ${st}`}>{label}</span>
           </div>
           {(debt.repeat_day || debt.remind_days != null) && (
-            <div style={{ fontSize: 13, color: "var(--hero-muted)", display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <div className="money-note" style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 8 }}>
               {debt.repeat_day ? <span>↻ {t(locale, "debt.repeatEvery", { day: debt.repeat_day })}</span> : null}
               {debt.remind_days != null ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><IconBell size={14} /> {remindLabel(locale, debt.remind_days)}</span> : null}
             </div>
@@ -252,11 +255,12 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
           <div className="page-head" style={{ marginBottom: 4 }}>
             <h3>{t(locale, "debt.history")}</h3>
             <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              <button className="btn btn-sm btn-soft" onClick={share}>{t(locale, "hist.share")}</button>
-              <button className="btn btn-sm btn-ghost" onClick={exportHistory}><IconDownload size={16} /> {t(locale, "hist.export")}</button>
-              <button className="btn btn-sm btn-ghost" onClick={copyHistory}>{t(locale, "hist.copyShort")}</button>
+              <button className="btn btn-sm btn-soft" disabled={!data} onClick={share}>{t(locale, "hist.share")}</button>
+              <button className="btn btn-sm btn-ghost" disabled={!data} onClick={exportHistory}><IconDownload size={16} /> {t(locale, "hist.export")}</button>
+              <button className="btn btn-sm btn-ghost" disabled={!data} onClick={copyHistory}>{t(locale, "hist.copyShort")}</button>
             </span>
           </div>
+          {!data && <div aria-hidden="true"><span className="skel" style={{ height: 16, width: "60%", marginTop: 12 }} /><span className="skel" style={{ height: 16, width: "45%", marginBlock: 14 }} /></div>}
           <ul className="history">
             {txs.map((x) => {
               if (x.reverses) {
@@ -309,7 +313,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, reload
         )}
         {canEdit && <button className="btn btn-ghost btn-block" style={{ marginTop: 8, color: "var(--overdue)" }} onClick={() => setRemoveCustomer(true)}>{t(locale, "cust.remove")}</button>}
         {overpay != null && (
-          <ConfirmDialog locale={locale} tone="primary" icon="💰"
+          <ConfirmDialog locale={locale} tone="primary" icon={<IconCheck />}
             title={t(locale, "pay.overTitle", { name })}
             body={t(locale, "pay.overBody", { name, balance: money(debt.balance), amount: money(overpay), extra: money(overpay - debt.balance) })}
             confirmLabel={t(locale, "pay.overYes", { extra: money(overpay - debt.balance) })} cancelLabel={t(locale, "pay.overFix")}

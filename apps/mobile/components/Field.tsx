@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, Text, TextInput, View, type TextInputProps } from "react-native";
+import { Pressable, View, type TextInputProps } from "react-native";
+import { Text, TextInput } from "./Text";
 import { t } from "@dyonee/core";
 import { useApp } from "../lib/app";
 import { IconEye, IconEyeOff } from "./Icons";

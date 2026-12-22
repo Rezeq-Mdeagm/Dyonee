@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ageBuckets, currenciesIn, formatMoney, insightSummary, t, topContacts, type CurrencyCode, type InsightDebt } from "@dyonee/core";
+import { avatarTone, dateFormat, ageBuckets, currenciesIn, formatMoney, insightSummary, t, topContacts, type CurrencyCode, type InsightDebt } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 
 const AGE_KEYS = ["current", "d1to30", "d31to60", "d60plus"] as const;
@@ -22,8 +22,8 @@ export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDe
   const ages = ageBuckets(open);
   const top = topContacts(open);
   const max = Math.max(1, ...s.series.flatMap((p) => [p.added, p.collected]));
-  const month = (m: string) => new Intl.DateTimeFormat(locale, { month: "short" }).format(new Date(m + "-15"));
-  const monthLong = (m: string) => new Intl.DateTimeFormat(locale, { month: "long" }).format(new Date(m + "-15"));
+  const month = (m: string) => dateFormat(locale, { month: "short" }).format(new Date(m + "-15"));
+  const monthLong = (m: string) => dateFormat(locale, { month: "long" }).format(new Date(m + "-15"));
   const ageTotal = AGE_KEYS.reduce((sum, k) => sum + ages[k], 0);
   const H = 170;
   const dot = (c: string) => <span aria-hidden="true" style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: c, marginInlineEnd: 6 }} />;
@@ -37,7 +37,7 @@ export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDe
       <div className="ins-list">
         {rows.slice(0, LIST_MAX).map((r) => (
           <button key={r.id} className="ins-row" onClick={() => openDebt(r.id)}>
-            <span className="avatar" aria-hidden="true">{r.name.trim().charAt(0).toUpperCase()}</span>
+            <span className={`avatar tone-${avatarTone(r.name)}`} aria-hidden="true">{r.name.trim().charAt(0).toUpperCase()}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
               <b className="ins-name">{r.name}</b>
               <span className="ins-sub" style={{ color }}>{sub(r)}</span>
@@ -80,7 +80,7 @@ export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDe
 
       <div className="grid-2" style={{ marginBottom: 16 }}>
         <section className="card">
-          <h2 style={{ fontSize: 18 }}>{t(locale, shop ? "ins.remindFirst" : "ins.payFirst")}</h2>
+          <h2>{t(locale, shop ? "ins.remindFirst" : "ins.payFirst")}</h2>
           {s.late.length === 0 ? <p className="notice ok">{t(locale, "ins.allGood")}</p> : (
             <>
               <p className="muted" style={{ marginTop: 0 }}>{t(locale, "ins.remindHelp")}</p>
@@ -89,7 +89,7 @@ export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDe
           )}
         </section>
         <section className="card">
-          <h2 style={{ fontSize: 18 }}>{t(locale, "ins.thisWeek")}</h2>
+          <h2>{t(locale, "ins.thisWeek")}</h2>
           {s.soon.length === 0 ? <p className="muted">{t(locale, "ins.nothingThisWeek")}</p>
             : list(s.soon, (r) => r.days === 0 ? t(locale, "ins.dueToday") : t(locale, "ins.dueIn", { count: r.days }), "var(--amber)")}
         </section>
@@ -97,7 +97,7 @@ export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDe
 
       <div className="grid-2">
         <section className="card">
-          <h2 style={{ fontSize: 18 }}>{t(locale, "ins.monthly")}</h2>
+          <h2>{t(locale, "ins.monthly")}</h2>
           <p className="muted" style={{ marginTop: 0 }}>{t(locale, "ins.monthlyHelp")}</p>
           <p className="muted">{dot("var(--debt)")}{t(locale, "ins.added")} &nbsp; {dot("var(--paid)")}{t(locale, "ins.collected")}</p>
           {/* Flexbox bars, so the chart mirrors itself in right-to-left languages. */}
@@ -117,7 +117,7 @@ export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDe
         </section>
 
         <section className="card">
-          <h2 style={{ fontSize: 18 }}>{t(locale, "ins.age")}</h2>
+          <h2>{t(locale, "ins.age")}</h2>
           <p style={{ marginTop: 0, fontWeight: 600, color: s.latePct > 0 ? "var(--overdue)" : "var(--paid)" }}>
             {s.latePct > 0 ? t(locale, "ins.lateShare", { pct: s.latePct }) : t(locale, "ins.noneLate")}
           </p>
@@ -132,7 +132,7 @@ export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDe
         </section>
 
         <section className="card">
-          <h2 style={{ fontSize: 18, marginBottom: 12 }}>{t(locale, "ins.top")}</h2>
+          <h2>{t(locale, "ins.top")}</h2>
           {top.top.length === 0 ? <p className="muted">{t(locale, "debt.empty")}</p> : (
             <>
               {top.top.map((c) => {

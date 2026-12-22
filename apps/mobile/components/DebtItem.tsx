@@ -1,14 +1,17 @@
-import { Pressable, Text, View } from "react-native";
+import { memo, type ReactNode } from "react";
+import { Pressable, View } from "react-native";
+import { Text } from "./Text";
 import { router } from "expo-router";
-import { balanceText, daysOverdue, daysUntil, debtState, t, type DebtRow, type Locale } from "@dyonee/core";
+import { dateFormat, balanceText, daysOverdue, daysUntil, debtState, t, type DebtRow, type Locale } from "@dyonee/core";
 import { useApp } from "../lib/app";
 import { Avatar } from "./Avatar";
+import { IconMinus, IconPlus } from "./Icons";
 
 /** "Due Dec 18 · 4 days left", or "Due today". */
 function dueLabel(locale: Locale, due: string) {
   const left = daysUntil(due);
   if (left <= 0) return t(locale, "debt.dueTodayShort");
-  const shown = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(new Date(due + "T12:00:00"));
+  const shown = dateFormat(locale, { day: "numeric", month: "short" }).format(new Date(due + "T12:00:00"));
   return `${t(locale, "debt.dueOn", { date: shown })} · ${left === 1 ? t(locale, "debt.dayLeft") : t(locale, "debt.daysLeft", { count: left })}`;
 }
 
@@ -21,42 +24,47 @@ export function stateInfo(locale: Locale, d: DebtRow) {
   return { st, label };
 }
 
-export function DebtItem({ d }: { d: DebtRow }) {
+/**
+ * One customer in a list, with quick buttons to add to the debt or record a payment.
+ * Rows share one sheet: `first` and `last` round its corners.
+ */
+export const DebtItem = memo(function DebtItem({ d, first, last }: { d: DebtRow; first?: boolean; last?: boolean }) {
   const { c, locale, canEdit } = useApp();
   const { st, label } = stateInfo(locale, d);
-  // Settled customers are dimmed so the open ones stand out.
+  // Settled customers are quiet so the open ones stand out.
   const closed = st === "paid" && d.balance >= 0; // customers with credit stay bright
-  const color = st === "overdue" ? c.overdue : st === "soon" ? c.soon : st === "paid" ? c.muted : c.paid;
-  const bg = st === "overdue" ? c.overdueBg : st === "soon" ? c.soonBg : st === "paid" ? c.surface2 : c.paidBg;
+  const state = st === "overdue" ? c.overdue : st === "soon" ? c.soon : c.muted;
   const name = d.contact?.name ?? "?";
-  const qb = (kind: "add" | "pay", label: string, color: string) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${t(locale, kind === "add" ? "quick.addDebt" : "quick.payment")} · ${name}`} hitSlop={4}
-      onPress={() => router.push(`/quick?debt=${d.id}&kind=${kind}`)}
-      style={({ pressed }) => ({ flex: 1, minWidth: 44, minHeight: 32, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}>
-      <Text style={{ fontSize: 18, fontWeight: "700", color }}>{label}</Text>
-    </Pressable>
-  );
-  // Quick buttons beside the row: add to this debt, or record a payment, without opening it.
   return (
-    <View style={{ flexDirection: "row", gap: 6, alignItems: "stretch" }}>
-    <Pressable accessibilityRole="button" onPress={() => router.push(`/debt/${d.id}`)}
-      style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: closed ? "transparent" : c.surface, borderRadius: 18, padding: 14, minHeight: 68, borderWidth: 1, borderColor: c.line, opacity: pressed ? 0.8 : closed ? 0.55 : 1 })}>
-      <Avatar name={name} photo={d.contact?.photo_path} bg={bg} color={color} />
-      <View style={{ flex: 1, gap: 3 }}>
-        <Text style={{ fontSize: 15, fontWeight: "600", color: c.ink, textAlign: "left" }} numberOfLines={1}>{name}</Text>
-        <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
-          <Text style={{ fontSize: 12, fontWeight: "600", color, backgroundColor: bg, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" }}>{label}</Text>
-          {d.title ? <Text style={{ fontSize: 12, color: c.muted, flexShrink: 1 }} numberOfLines={1}>{d.title}</Text> : null}
+    <View style={{ flexDirection: "row", alignItems: "center", paddingEnd: 10, backgroundColor: c.surface, borderTopWidth: first ? 0 : 1, borderColor: c.line,
+      borderTopLeftRadius: first ? 20 : 0, borderTopRightRadius: first ? 20 : 0, borderBottomLeftRadius: last ? 20 : 0, borderBottomRightRadius: last ? 20 : 0 }}>
+      <Pressable accessibilityRole="button" onPress={() => router.push(`/debt/${d.id}`)}
+        style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 11, paddingStart: 14, paddingEnd: 10, minHeight: 70, opacity: pressed ? 0.6 : 1 })}>
+        <Avatar name={name} photo={d.contact?.photo_path} style={closed ? { opacity: 0.55 } : undefined} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 16, lineHeight: 23, fontWeight: closed ? "500" : "600", color: closed ? c.muted : c.ink, textAlign: "left" }} numberOfLines={1}>{name}</Text>
+          <Text style={{ fontSize: 13, lineHeight: 19, color: c.muted, textAlign: "left" }} numberOfLines={1}>
+            <Text style={{ fontWeight: st === "overdue" || st === "soon" ? "600" : "400", color: state }}>{label}</Text>{d.title ? ` · ${d.title}` : ""}
+          </Text>
         </View>
-      </View>
-      <Text style={{ fontSize: 16, fontWeight: "700", color: d.balance < 0 ? c.paid : closed ? c.ink : c.debt }}>{balanceText(locale, d.balance, d.currency)}</Text>
-    </Pressable>
+        <Text style={{ fontSize: 16, fontWeight: "600", color: d.balance < 0 ? c.paid : closed ? c.muted : c.debt }}>{balanceText(locale, d.balance, d.currency)}</Text>
+      </Pressable>
       {canEdit && (
-        <View style={{ gap: 6 }}>
-          {qb("add", "+", c.primary)}
-          {d.status !== "cancelled" && qb("pay", "−", c.paid)}
+        // Add and pay sit together as one slim control, so names and amounts keep their room.
+        <View style={{ borderRadius: 12, overflow: "hidden" }}>
+          <Quick label={`${t(locale, "quick.addDebt")} · ${name}`} bg={c.primarySoft} onPress={() => router.push(`/quick?debt=${d.id}&kind=add`)}><IconPlus color={c.primary} size={17} /></Quick>
+          {d.status !== "cancelled" && <Quick label={`${t(locale, "quick.payment")} · ${name}`} bg={c.paidBg} onPress={() => router.push(`/quick?debt=${d.id}&kind=pay`)}><IconMinus color={c.paid} size={17} /></Quick>}
         </View>
       )}
     </View>
+  );
+});
+
+function Quick({ label, bg, onPress, children }: { label: string; bg: string; onPress: () => void; children: ReactNode }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => ({ width: 46, height: 32, alignItems: "center", justifyContent: "center", backgroundColor: bg, opacity: pressed ? 0.6 : 1 })}>
+      {children}
+    </Pressable>
   );
 }

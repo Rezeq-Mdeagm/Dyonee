@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
+import { Text } from "./Text";
 import { useApp } from "../lib/app";
 
 export function Chips<T extends string | number>({ options, value, onChange, scroll }: {
@@ -14,7 +15,7 @@ export function Chips<T extends string | number>({ options, value, onChange, scr
     );
   });
   return scroll ? (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{items}</ScrollView>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">{items}</ScrollView>
   ) : (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{items}</View>
   );

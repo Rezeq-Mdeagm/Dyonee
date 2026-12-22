@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { errorText, currencySymbol, PAYMENT_METHODS, addCharge, formatMoney, recordPayment, t, toMinor, type PaymentMethod } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
-import { IconClose, IconSearch } from "../../components/Icons";
+import { IconCheck, IconClose, IconSearch } from "../../components/Icons";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Avatar } from "./Avatar";
 
@@ -80,23 +80,23 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
             <div className="field" role="group" aria-label={t(locale, "quick.customer")}>
               {t(locale, "quick.customer")}
               {debt ? (
-                <button type="button" className="row-btn" onClick={() => setDebtId(null)} style={{ border: "1.5px solid var(--primary)", borderRadius: 14 }}>
+                <button type="button" className="row-btn picked" onClick={() => setDebtId(null)}>
                   <Avatar name={debt.contact?.name ?? "?"} photo={debt.contact?.photo_path} />
-                  <span className="row-main"><span className="row-name" style={{ display: "block" }}>{debt.contact?.name}</span>
+                  <span className="row-main"><span className="row-name" dir="auto">{debt.contact?.name}</span>
                     <span className="muted" style={{ fontSize: 13 }}>{debt.title}</span></span>
                   <span className="row-amount num">{money(debt.balance)}</span>
                 </button>
               ) : (
                 <>
-                  <span className="search" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span className="search-box">
                     <IconSearch size={18} />
-                    <input type="search" autoFocus placeholder={t(locale, "quick.pick")} aria-label={t(locale, "quick.pick")} value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
+                    <input type="search" autoFocus placeholder={t(locale, "quick.pick")} aria-label={t(locale, "quick.pick")} value={q} onChange={(e) => setQ(e.target.value)} />
                   </span>
-                  <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
+                  <div className="list panel" style={{ marginTop: 8 }}>
                     {list.map((d) => (
                       <button type="button" key={d.id} className="row-btn" onClick={() => { setDebtId(d.id); setError(null); }}>
                         <Avatar name={d.contact?.name ?? "?"} photo={d.contact?.photo_path} />
-                        <span className="row-main"><span className="row-name" style={{ display: "block" }}>{d.contact?.name}</span>
+                        <span className="row-main"><span className="row-name" dir="auto">{d.contact?.name}</span>
                           <span className="muted" style={{ fontSize: 13 }}>{d.title}</span></span>
                         <span className="row-amount num">{money(d.balance, d.currency)}</span>
                       </button>
@@ -144,7 +144,7 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
         )}
       </form>
       {overpay != null && debt && (
-        <ConfirmDialog locale={locale} tone="primary" icon="💰"
+        <ConfirmDialog locale={locale} tone="primary" icon={<IconCheck />}
           title={t(locale, "pay.overTitle", { name: debt.contact?.name ?? "" })}
           body={t(locale, "pay.overBody", { name: debt.contact?.name ?? "", balance: money(debt.balance), amount: money(overpay), extra: money(overpay - debt.balance) })}
           confirmLabel={t(locale, "pay.overYes", { extra: money(overpay - debt.balance) })} cancelLabel={t(locale, "pay.overFix")}

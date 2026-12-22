@@ -30,21 +30,21 @@ export function SettingsView({ db, locale, account, accounts, email, toast, onAc
   return (
     <div className="grid-2">
       <section className="card">
-        <h2 style={{ fontSize: 18, marginBottom: 14 }}>{t(locale, "settings.theme")}</h2>
+        <h2>{t(locale, "settings.theme")}</h2>
         <ThemePicker locale={locale} />
-        <h2 style={{ fontSize: 18, marginBlock: 22 }}>{t(locale, "settings.language")}</h2>
+        <h2 style={{ marginTop: 26 }}>{t(locale, "settings.language")}</h2>
         <div className="chips">
           {LOCALES.map((l) => <a key={l} lang={l} className="chip-btn" aria-pressed={l === locale} style={{ display: "inline-flex", alignItems: "center" }} href={`/${l}/dashboard#settings`}>{LOCALE_LABELS[l]}</a>)}
         </div>
       </section>
 
       <section className="card">
-        <h2 style={{ fontSize: 18, marginBottom: 14 }}>{t(locale, "settings.accounts")}</h2>
+        <h2>{t(locale, "settings.accounts")}</h2>
         <ul className="history">
           {accounts.map((a) => renaming === a.id ? (
             <li key={a.id}>
               <form onSubmit={save} style={{ display: "flex", gap: 8, width: "100%", flexWrap: "wrap" }}>
-                <input aria-label={t(locale, "settings.accountName")} required autoFocus value={name} onChange={(e) => setName(e.target.value)} style={{ flex: 1, minWidth: 140 }} />
+                <input aria-label={t(locale, "settings.accountName")} required autoFocus value={name} onChange={(e) => setName(e.target.value)} style={{ flex: 1, minWidth: 140 }} className="input" />
                 <button className="btn btn-sm btn-primary" disabled={busy}>{t(locale, "settings.save")}</button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => setRenaming(null)}>{t(locale, "acct.cancel")}</button>
               </form>

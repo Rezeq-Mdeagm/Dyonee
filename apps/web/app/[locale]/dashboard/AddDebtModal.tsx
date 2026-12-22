@@ -4,7 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { errorText, currencySymbol, DEFAULT_CURRENCY, QUICK_AMOUNTS, addCharge, addDebt, formatMoney, t, toMinor, type CurrencyCode } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
-import { IconClose } from "../../components/Icons";
+import { IconClose, IconUsers } from "../../components/Icons";
 import { CurrencyPicker } from "./Totals";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { NO_SCHEDULE, ScheduleFields, fromSchedule, type Schedule } from "./ScheduleFields";
@@ -98,7 +98,7 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
             <datalist id="contacts">{contacts.map((c) => <option key={c.id} value={c.name} />)}</datalist>
             {match && <span className="hint">✓ {match.phone ?? ""}</span>}
           </label>
-          {canPickContact && <button type="button" className="btn btn-sm btn-soft" style={{ marginBottom: 14 }} onClick={pickContact}>📇 {t(locale, "contacts.pick")}</button>}
+          {canPickContact && <button type="button" className="btn btn-sm btn-soft" style={{ marginBottom: 14 }} onClick={pickContact}><IconUsers size={18} /> {t(locale, "contacts.pick")}</button>}
           {!match && (
             <label className="field">{t(locale, "debt.phone")}
               <input type="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" />
@@ -135,7 +135,7 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
         const minor = toMinor(amount) ?? 0;
         const money = (v: number) => formatMoney(v, currency, locale);
         return (
-          <ConfirmDialog locale={locale} tone="primary" icon="👤"
+          <ConfirmDialog locale={locale} tone="primary" icon={<IconUsers />}
             title={t(locale, "add.existsTitle", { name: match.name })}
             body={openDebt
               ? t(locale, "add.existsBody", { name: match.name, amount: money(minor), total: money(openDebt.balance + minor) })
