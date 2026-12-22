@@ -126,7 +126,7 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
           {match && (
             <div className="picked-who">
               <Avatar name={match.name} photo={match.photo} size={34} />
-              <span style={{ flex: 1, minWidth: 0 }}><b>{t(locale, "add.existing")}</b>{match.phone && <><br /><bdi dir="ltr" className="muted">{match.phone}</bdi></>}</span>
+              <span style={{ flex: "1 0 120px" }}><b>{t(locale, "add.existing")}</b>{match.phone && <><br /><bdi dir="ltr" className="muted">{match.phone}</bdi></>}</span>
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setPicked(null); setNewPerson(true); }}>{t(locale, "add.otherPerson")}</button>
             </div>
           )}

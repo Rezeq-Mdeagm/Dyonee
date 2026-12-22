@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { DEFAULT_LOCALE, isLocale, t, type MessageKey } from "@dyonee/core";
 import { Logo } from "./Icons";
@@ -17,7 +16,8 @@ export function Trouble({ title, body, onRetry }: { title: MessageKey; body: Mes
         <p className="muted" style={{ marginBlock: "8px 20px" }}>{t(locale, body)}</p>
         <div className="cta-row" style={{ justifyContent: "center" }}>
           {onRetry && <button className="btn btn-primary" onClick={onRetry}>{t(locale, "common.retry")}</button>}
-          <Link className={`btn ${onRetry ? "btn-ghost" : "btn-primary"}`} href={`/${locale}`}>{t(locale, "page.home")}</Link>
+          {/* A plain link: it starts the page afresh, and every page would otherwise carry the link code for this one along. */}
+          <a className={`btn ${onRetry ? "btn-ghost" : "btn-primary"}`} href={`/${locale}`}>{t(locale, "page.home")}</a>
         </div>
       </div>
     </main>
