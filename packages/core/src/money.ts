@@ -1,5 +1,24 @@
 import { CURRENCIES, DEFAULT_CURRENCY, type CurrencyCode, type Debt, type Locale, type Minor, type Transaction } from "./types.ts";
 
+// Building an Intl formatter is slow (very slow on Android), and a list needs one per row, so each kind is built once.
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
+function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = `${locale}|${options.currency}|${options.minimumFractionDigits}|${options.currencyDisplay}`;
+  let f = numberFormats.get(key);
+  if (!f) numberFormats.set(key, (f = new Intl.NumberFormat(locale, options)));
+  return f;
+}
+
+/** A shared date formatter. Use it instead of `new Intl.DateTimeFormat`. */
+export function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let f = dateFormats.get(key);
+  if (!f) dateFormats.set(key, (f = new Intl.DateTimeFormat(locale, options)));
+  return f;
+}
+
 /** Largest amount a single entry can hold: 99,999,999.99. */
 export const MAX_AMOUNT: Minor = 9_999_999_999;
 
@@ -24,7 +43,7 @@ export function toMinor(input: string): Minor | null {
 
 export function formatMoney(amount: Minor, currency: CurrencyCode, locale: string): string {
   const fractional = amount % 100 !== 0;
-  return new Intl.NumberFormat(locale, {
+  return numberFormat(locale, {
     style: "currency",
     currency,
     minimumFractionDigits: fractional ? 2 : 0,
@@ -60,7 +79,7 @@ export function ageBucket(days: number): "0-30" | "31-60" | "60+" {
 
 /** Date and time in the person's own time zone, e.g. "14 Dec 2026, 13:29". */
 export function formatDateTime(locale: Locale, iso: string): string {
-  return new Intl.DateTimeFormat(locale, {
+  return dateFormat(locale, {
     day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
   }).format(new Date(iso));
 }
@@ -89,5 +108,5 @@ export function formatTotals(parts: CurrencyAmount[], locale: string, zeroCurren
 
 /** "₪", "$", "€", "£"; the code itself (like "JOD") when there is no short sign. */
 export function currencySymbol(c: CurrencyCode, locale = "en"): string {
-  return new Intl.NumberFormat(locale, { style: "currency", currency: c, currencyDisplay: "narrowSymbol" }).formatToParts(0).find((p) => p.type === "currency")?.value ?? c;
+  return numberFormat(locale, { style: "currency", currency: c, currencyDisplay: "narrowSymbol" }).formatToParts(0).find((p) => p.type === "currency")?.value ?? c;
 }

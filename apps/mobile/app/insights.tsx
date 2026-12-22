@@ -2,7 +2,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useState } from "react";
-import { ageBuckets, currenciesIn, formatMoney, insightSummary, t, topContacts, type CurrencyCode, type InsightDebt } from "@dyonee/core";
+import { dateFormat, ageBuckets, currenciesIn, formatMoney, insightSummary, t, topContacts, type CurrencyCode, type InsightDebt } from "@dyonee/core";
 import { Chips } from "../components/Chips";
 import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
@@ -31,7 +31,7 @@ function Insights() {
   const vs = s.changePct === null ? t(locale, "ins.vsNone")
     : Math.abs(s.changePct) < 5 ? t(locale, "ins.vsSame")
     : t(locale, s.changePct > 0 ? "ins.vsUp" : "ins.vsDown", { pct: Math.abs(s.changePct) });
-  const monthLong = (m: string) => new Intl.DateTimeFormat(locale, { month: "long" }).format(new Date(m + "-15"));
+  const monthLong = (m: string) => dateFormat(locale, { month: "long" }).format(new Date(m + "-15"));
   const list = (rows: InsightDebt[], sub: (r: InsightDebt) => string, color: string) => (
     <>
       {rows.slice(0, 5).map((r) => (
@@ -57,7 +57,7 @@ function Insights() {
   const AGE = [["current", c.amber], ["d1to30", "#F87171"], ["d31to60", c.debt], ["d60plus", "#7F1D1D"]] as const;
   const ageTotal = AGE.reduce((s, [k]) => s + ages[k], 0);
   const top = topContacts(open);
-  const month = (m: string) => new Intl.DateTimeFormat(locale, { month: "short" }).format(new Date(m + "-15"));
+  const month = (m: string) => dateFormat(locale, { month: "short" }).format(new Date(m + "-15"));
   const dot = (color: string) => <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: color }} />;
 
   return (

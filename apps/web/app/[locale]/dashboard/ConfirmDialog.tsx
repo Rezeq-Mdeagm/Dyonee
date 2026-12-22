@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { errorText, type Locale } from "@dyonee/core";
 
 /** A centered "are you sure?" box. Danger tone for steps that can't be undone, primary for friendly questions. */
 export function ConfirmDialog({ title, body, confirmLabel, cancelLabel, onConfirm, onCancel, locale = "en", tone = "danger", icon = "!", secondary }: {
   title: string; body: string; confirmLabel: string; cancelLabel: string; onConfirm: () => Promise<void>; onCancel: () => void;
-  locale?: Locale; tone?: "danger" | "primary"; icon?: string; secondary?: { label: string; onClick: () => Promise<void> };
+  locale?: Locale; tone?: "danger" | "primary"; icon?: ReactNode; secondary?: { label: string; onClick: () => Promise<void> };
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

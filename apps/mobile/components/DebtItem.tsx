@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
-import { balanceText, daysOverdue, daysUntil, debtState, t, type DebtRow, type Locale } from "@dyonee/core";
+import { dateFormat, balanceText, daysOverdue, daysUntil, debtState, t, type DebtRow, type Locale } from "@dyonee/core";
 import { useApp } from "../lib/app";
 import { Avatar } from "./Avatar";
 
@@ -8,7 +8,7 @@ import { Avatar } from "./Avatar";
 function dueLabel(locale: Locale, due: string) {
   const left = daysUntil(due);
   if (left <= 0) return t(locale, "debt.dueTodayShort");
-  const shown = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(new Date(due + "T12:00:00"));
+  const shown = dateFormat(locale, { day: "numeric", month: "short" }).format(new Date(due + "T12:00:00"));
   return `${t(locale, "debt.dueOn", { date: shown })} · ${left === 1 ? t(locale, "debt.dayLeft") : t(locale, "debt.daysLeft", { count: left })}`;
 }
 

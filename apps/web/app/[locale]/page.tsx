@@ -2,96 +2,85 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { appName, formatMoney, isLocale, t } from "@dyonee/core";
 import { SiteHeader } from "../components/SiteHeader";
-import type { Locale } from "@dyonee/core";
-import { IconBell, IconChart, IconGlobe, IconList, IconCheck } from "../components/Icons";
-
-// Example names for the illustration, in each language.
-const SAMPLE_NAMES: Record<Locale, [string, string, string]> = {
-  ar: ["يوسف", "نور", "خالد"],
-  he: ["יוסי", "נועה", "דניאל"],
-  en: ["Yousef", "Noa", "Khaled"],
-  ru: ["Андрей", "Мария", "Олег"],
-};
+import { AppMock, SAMPLE_NAMES } from "../components/AppMock";
+import { IconCheck } from "../components/Icons";
 
 export default async function Landing({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const m = (v: number) => formatMoney(v, "ILS", locale);
-  const features = [
-    { icon: <IconList />, title: "landing.f1Title", body: "landing.f1Body" },
-    { icon: <IconBell />, title: "landing.f2Title", body: "landing.f2Body" },
-    { icon: <IconChart />, title: "landing.f3Title", body: "landing.f3Body" },
-    { icon: <IconGlobe />, title: "landing.f4Title", body: "landing.f4Body" },
-  ] as const;
+  const [first, second] = SAMPLE_NAMES[locale];
+  const steps = [["landing.s1Title", "landing.s1Body"], ["landing.s2Title", "landing.s2Body"], ["landing.s3Title", "landing.s3Body"]] as const;
 
   return (
-    <div className="shell">
-      <SiteHeader locale={locale} />
-      <main>
-        <section className="hero-grid">
-          <div>
-            <h1>{t(locale, "web.heroTitle")}</h1>
-            <p className="lead">{t(locale, "web.heroBody")}</p>
-            <div className="cta-row">
-              <Link className="btn btn-primary" href={`/${locale}/auth?mode=signup`}>{t(locale, "auth.signUp")}</Link>
-              <Link className="btn btn-ghost" href={`/${locale}/auth`}>{t(locale, "auth.signIn")}</Link>
-            </div>
-            <p className="muted" style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 6 }}><IconCheck size={16} /> {t(locale, "landing.free")}</p>
-          </div>
-
-          {/* Illustration of the app, built in HTML so it follows the language and theme. */}
-          <div className="mock" aria-hidden="true">
-            <div className="card hero" style={{ borderRadius: 22 }}>
-              <div className="kpi-label">{t(locale, "home.customersOweYou")}</div>
-              <div className="kpi-value num">{m(1842000)}</div>
-              <div className="chips" style={{ marginTop: 10 }}>
-                <span className="chip ok">{t(locale, "dash.collectedThisMonth")}: {m(931000)}</span>
+    <>
+      <div className="lp-top">
+        <div className="shell">
+          <SiteHeader locale={locale} />
+          <section className="lp-hero">
+            <div>
+              <h1>{t(locale, "web.heroTitle")}</h1>
+              <p className="lead">{t(locale, "web.heroBody")}</p>
+              <div className="cta-row">
+                <Link className="btn btn-gold btn-lg" href={`/${locale}/auth?mode=signup`}>{t(locale, "auth.signUp")}</Link>
+                <Link className="btn btn-line btn-lg" href={`/${locale}/auth`}>{t(locale, "auth.signIn")}</Link>
               </div>
+              <p className="lp-free"><IconCheck size={16} /> {t(locale, "landing.free")}</p>
             </div>
-            {SAMPLE_NAMES[locale].map((n, idx) => {
-              const [a, st, label] = [
-                [124000, "overdue", t(locale, "home.overdueDays", { count: 6 })],
-                [68000, "soon", t(locale, "home.dueTomorrow")],
-                [41500, "ok", t(locale, "status.ok")],
-              ][idx]!;
-              return (
-              <div className="mock-row" key={n}>
-                <span className="avatar">{n.slice(0, 1)}</span>
-                <span style={{ flex: 1 }}><b>{n}</b><br /><span className={`chip ${st}`}>{label}</span></span>
-                <b className="num">{m(Number(a))}</b>
-              </div>
-              );
-            })}
-          </div>
+            {/* Drawn in HTML, so it follows the language and the light or dark look. */}
+            <AppMock locale={locale} />
+          </section>
+        </div>
+      </div>
+
+      <main className="shell">
+        <section className="lp-section">
+          <h2>{t(locale, "landing.howTitle")}</h2>
+          <ol className="lp-steps">
+            {steps.map(([title, body]) => <li key={title}><h3>{t(locale, title)}</h3><p>{t(locale, body)}</p></li>)}
+          </ol>
         </section>
 
-        <section className="features">
-          {features.map((f) => (
-            <div className="card feature" key={f.title}>
-              <div className="ficon">{f.icon}</div>
-              <h3>{t(locale, f.title)}</h3>
-              <p className="muted" style={{ margin: 0 }}>{t(locale, f.body)}</p>
+        <section className="lp-section lp-bento">
+          <article className="lp-tile wide">
+            <div><h3>{t(locale, "landing.f2Title")}</h3><p>{t(locale, "landing.f2Body")}</p></div>
+            <div className="lp-chat" aria-hidden="true">
+              <p>{t(locale, "reminder.message", { name: first, from: t(locale, "landing.sampleShop"), amount: m(124000) })}<span>10:24 ✓✓</span></p>
             </div>
-          ))}
+          </article>
+          <article className="lp-tile">
+            <div><h3>{t(locale, "landing.f3Title")}</h3><p>{t(locale, "landing.f3Body")}</p></div>
+            <div className="lp-bars" aria-hidden="true">{[[62, 40], [48, 52], [70, 58], [44, 66], [52, 84]].map(([a, b], i) => <span key={i}><i style={{ height: `${a}%` }} /><i style={{ height: `${b}%` }} /></span>)}</div>
+          </article>
+          <article className="lp-tile">
+            <div><h3>{t(locale, "landing.f1Title")}</h3><p>{t(locale, "landing.f1Body")}</p></div>
+            <ul className="lp-ledger" aria-hidden="true">
+              <li><span>{t(locale, "debt.charge")}</span><b className="plus num">+{m(38000)}</b></li>
+              <li><span>{t(locale, "debt.payment")}</span><b className="minus num">−{m(20000)}</b></li>
+              <li><span>{second}</span><b className="num">{m(68000)}</b></li>
+            </ul>
+          </article>
+          <article className="lp-tile wide">
+            <div><h3>{t(locale, "landing.f4Title")}</h3><p>{t(locale, "landing.f4Body")}</p></div>
+            <p className="lp-langs" aria-hidden="true"><span lang="ar">ديوني</span><span lang="he">חובות</span><span lang="en">Debts</span><span lang="ru">Долги</span></p>
+          </article>
         </section>
 
-        <section className="split">
-          <div className="card">
-            <span className="chip soon">{t(locale, "landing.forShops")}</span>
-            <h2 style={{ marginTop: 12 }}>{t(locale, "mode.shop")}</h2>
-            <p className="muted">{t(locale, "onb.shopDesc")}</p>
-          </div>
-          <div className="card">
-            <span className="chip ok">{t(locale, "landing.forPeople")}</span>
-            <h2 style={{ marginTop: 12 }}>{t(locale, "mode.personal")}</h2>
-            <p className="muted">{t(locale, "onb.personalDesc")}</p>
-          </div>
+        <section className="lp-section lp-who">
+          <div><h3>{t(locale, "landing.forShops")}</h3><p>{t(locale, "onb.shopDesc")}</p></div>
+          <div><h3>{t(locale, "landing.forPeople")}</h3><p>{t(locale, "onb.personalDesc")}</p></div>
         </section>
+
+        <section className="lp-end">
+          <div><h2>{t(locale, "landing.ctaTitle")}</h2><p>{t(locale, "landing.ctaBody")}</p></div>
+          <Link className="btn btn-gold btn-lg" href={`/${locale}/auth?mode=signup`}>{t(locale, "auth.signUp")}</Link>
+        </section>
+
+        <footer className="footer">
+          <span>© 2026 {appName(locale)}</span>
+          <span>{t(locale, "brand.tagline")}</span>
+        </footer>
       </main>
-      <footer className="footer">
-        <span>© 2026 {appName(locale)}</span>
-        <span>{t(locale, "brand.tagline")}</span>
-      </footer>
-    </div>
+    </>
   );
 }

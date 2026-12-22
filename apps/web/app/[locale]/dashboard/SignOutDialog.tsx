@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { signOut, t, type Locale } from "@dyonee/core";
+import { clearCache } from "../../../lib/cache";
 import { IconLogout } from "../../components/Icons";
 
 /** Asks before signing out, and shows which email is signed in. */
@@ -22,7 +23,7 @@ export function SignOutDialog({ db, locale, email, onClose }: { db: SupabaseClie
         <p id="signout-desc">{t(locale, "auth.signOutConfirm")}</p>
         <p className="muted">{t(locale, "settings.signedInAs", { email })}</p>
         <div className="cta-row" style={{ marginTop: 18 }}>
-          <button className="btn btn-danger" autoFocus disabled={busy} onClick={async () => { setBusy(true); await signOut(db); }}>
+          <button className="btn btn-danger" autoFocus disabled={busy} onClick={async () => { setBusy(true); clearCache(); await signOut(db); }}>
             <IconLogout size={18} /> {t(locale, "auth.signOut")}
           </button>
           <button className="btn btn-ghost" onClick={onClose}>{t(locale, "debt.cancel")}</button>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { IconMail } from "../../components/Icons";
 import { errorText, myInvites, respondInvite, t, type Locale, type MyInvite } from "@dyonee/core";
 
 /** Invites waiting for me: Accept to start working in that account, or Decline. */
@@ -27,7 +28,7 @@ export function InvitesBanner({ db, locale, onJoined, toast }: { db: SupabaseCli
     <div style={{ display: "grid", gap: 10, marginBottom: 16 }}>
       {invites.map((inv) => (
         <div key={inv.id} className="invite-card" role="status">
-          <span className="avatar" aria-hidden="true" style={{ width: 46, height: 46, fontSize: 22 }}>✉️</span>
+          <span className="avatar" aria-hidden="true" style={{ width: 46, height: 46 }}><IconMail /></span>
           <div style={{ flex: 1, minWidth: 180 }}>
             <b>{inv.invited_by ? t(locale, "inv.title", { who: `\u2068${inv.invited_by}\u2069`, account: inv.account_name }) : t(locale, "inv.titleNoName", { account: inv.account_name })}</b>
             <div className="muted" style={{ fontSize: 14 }}>{t(locale, "inv.role", { role: t(locale, inv.role === "viewer" ? "share.viewerHelp" : "share.staffHelp") })}</div>

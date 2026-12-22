@@ -230,17 +230,15 @@ export async function listDebts(db: SupabaseClient, accountId: string, status: D
 }
 
 export async function getDebt(db: SupabaseClient, debtId: string): Promise<{ debt: DebtRow; txs: TxRow[] }> {
-  const debt = check(
-    await db
+  const [debt, txs] = await Promise.all([
+    db
       .from("debt_balances")
       .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email, photo_path)")
       .eq("id", debtId)
       .single(),
-  ) as unknown as DebtRow;
-  const txs = check(
-    await db.from("transactions").select("id, kind, amount, method, method_detail, note, occurred_at, reverses").eq("debt_id", debtId).order("occurred_at", { ascending: false }),
-  ) as TxRow[];
-  return { debt, txs };
+    db.from("transactions").select("id, kind, amount, method, method_detail, note, occurred_at, reverses").eq("debt_id", debtId).order("occurred_at", { ascending: false }),
+  ]);
+  return { debt: check(debt) as unknown as DebtRow, txs: check(txs) as TxRow[] };
 }
 
 export interface NewDebt {

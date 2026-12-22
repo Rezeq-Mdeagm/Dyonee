@@ -61,7 +61,7 @@ export function PeopleSection({ db, locale, account, toast, onLeft }: {
 
   return (
     <section className="card">
-      <h2 style={{ fontSize: 18, marginBottom: 6 }}>{t(locale, "share.title")}</h2>
+      <h2>{t(locale, "share.title")}</h2>
       <p className="muted" style={{ marginTop: 0 }}>{owner ? t(locale, "share.help") : t(locale, "share.onlyOwner")}</p>
 
       {!people ? <p className="muted">{t(locale, "common.loading")}</p> : (
