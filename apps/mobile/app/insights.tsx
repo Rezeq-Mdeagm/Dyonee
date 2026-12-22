@@ -1,12 +1,14 @@
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, ScrollView, View } from "react-native";
 import { Text } from "../components/Text";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useState } from "react";
-import { dateFormat, ageBuckets, currenciesIn, formatMoney, insightSummary, t, topContacts, type CurrencyCode, type InsightDebt } from "@dyonee/core";
+import { ageBuckets, currenciesIn, dateFormat, errorText, formatMoney, insightSummary, remindedText, reminderLinks, t, topContacts, type CurrencyCode, type InsightDebt } from "@dyonee/core";
 import { Chips } from "../components/Chips";
 import { useApp } from "../lib/app";
-import { useAccountData } from "../lib/data";
+import { remind, useAccountData } from "../lib/data";
+import { IconSend } from "../components/Icons";
+import { Button } from "../components/Button";
 import { Gate } from "../components/Gate";
 import { Avatar } from "../components/Avatar";
 import { TabBar } from "../components/TabBar";
@@ -16,10 +18,15 @@ export default function InsightsScreen() {
 }
 
 function Insights() {
-  const { account, locale, ui, c } = useApp();
-  const { debts: allDebts, txs: allTxs } = useAccountData();
+  const { account, locale, ui, c, toast } = useApp();
+  const { debts: allDebts, txs: allTxs, reminded, error, reload } = useAccountData();
   const [picked, setPicked] = useState<CurrencyCode | null>(null);
-  if (!allDebts) return <SafeAreaView style={[ui.screen, { justifyContent: "center" }]}><ActivityIndicator color={c.primary} /></SafeAreaView>;
+  const [allLate, setAllLate] = useState(false);
+  if (!allDebts) return (
+    <SafeAreaView style={[ui.screen, { justifyContent: "center", padding: 24, gap: 14 }]}>
+      {error ? <><Text style={ui.error}>{error}</Text><Button title={t(locale, "common.retry")} onPress={reload} /></> : <ActivityIndicator color={c.primary} />}
+    </SafeAreaView>
+  );
   // Different currencies are never added together: pick which one to look at.
   const used = currenciesIn([...allDebts, ...allTxs]);
   const cur = picked && used.includes(picked) ? picked : used[0]!;
@@ -34,24 +41,33 @@ function Insights() {
     : Math.abs(s.changePct) < 5 ? t(locale, "ins.vsSame")
     : t(locale, s.changePct > 0 ? "ins.vsUp" : "ins.vsDown", { pct: Math.abs(s.changePct) });
   const monthLong = (m: string) => dateFormat(locale, { month: "long" }).format(new Date(m + "-15"));
-  const list = (rows: InsightDebt[], sub: (r: InsightDebt) => string, color: string) => (
-    <>
-      {rows.slice(0, 5).map((r) => (
-        <Pressable key={r.id} accessibilityRole="button" onPress={() => router.push(`/debt/${r.id}`)}
-          style={({ pressed }) => [ui.row, { paddingVertical: 6, opacity: pressed ? 0.6 : 1 }]}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }}>
-            <Avatar name={r.name} size={38} />
-            <View style={{ flex: 1 }}>
-              <Text style={ui.text} numberOfLines={1}>{r.name}</Text>
-              <Text style={{ color, fontSize: 13, fontWeight: "600", textAlign: "left" }}>{sub(r)}</Text>
-            </View>
+  const byId = new Map(debts.map((d) => [d.id, d]));
+  const list = (rows: InsightDebt[], sub: (r: InsightDebt) => string, color: string) => rows.map((r) => {
+    const contact = byId.get(r.id)?.contact;
+    const link = shop ? reminderLinks(contact?.phone, t(locale, "reminder.message", { name: r.name, from: account!.name, amount: money(r.balance) }))?.whatsapp : undefined;
+    const sent = remindedText(locale, reminded[r.id]);
+    return (
+      <View key={r.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <Pressable accessibilityRole="button" onPress={() => router.push(`/debt/${r.id}`)}
+          style={({ pressed }) => [ui.row, { flex: 1, paddingVertical: 6, opacity: pressed ? 0.6 : 1 }]}>
+          <Avatar name={r.name} photo={contact?.photo_path} size={38} />
+          <View style={{ flex: 1 }}>
+            <Text style={ui.text} numberOfLines={1}>{r.name}</Text>
+            <Text style={ui.muted}><Text style={{ color, fontWeight: "600" }}>{sub(r)}</Text>{sent ? ` · ${sent}` : ""}</Text>
           </View>
           <Text style={ui.label}>{money(r.balance)}</Text>
         </Pressable>
-      ))}
-      {rows.length > 5 && <Text style={ui.muted}>{t(locale, "ins.more", { count: rows.length - 5 })}</Text>}
-    </>
-  );
+        {link ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t(locale, "remind.send", { name: r.name })} hitSlop={4}
+            onPress={() => { remind(account!.id, r.id, "whatsapp"); Linking.openURL(link).catch((e) => toast(errorText(locale, e))); }}
+            style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: c.primarySoft, opacity: pressed ? 0.6 : 1 })}>
+            <IconSend color={c.primary} size={18} />
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  });
+  const late = allLate ? s.late : s.late.slice(0, 5);
   const max = Math.max(1, ...series.flatMap((p) => [p.added, p.collected]));
   const ages = ageBuckets(open);
   const AGE = [["current", c.amber], ["d1to30", "#F87171"], ["d31to60", c.debt], ["d60plus", "#7F1D1D"]] as const;
@@ -94,13 +110,14 @@ function Insights() {
           <Text style={ui.h2}>{t(locale, shop ? "ins.remindFirst" : "ins.payFirst")}</Text>
           {s.late.length === 0
             ? <Text style={{ color: c.paid, fontWeight: "600", textAlign: "left" }}>{t(locale, "ins.allGood")}</Text>
-            : <><Text style={ui.muted}>{t(locale, "ins.remindHelp")}</Text>{list(s.late, (r) => t(locale, "ins.daysLate", { count: r.days }), c.overdue)}</>}
+            : <><Text style={ui.muted}>{t(locale, "ins.remindHelp")}</Text>{list(late, (r) => t(locale, "ins.daysLate", { count: r.days }), c.overdue)}
+              {s.late.length > late.length && <Button kind="soft" title={t(locale, "ins.more", { count: s.late.length - late.length })} onPress={() => setAllLate(true)} />}</>}
         </View>
 
         <View style={ui.card}>
           <Text style={ui.h2}>{t(locale, "ins.thisWeek")}</Text>
           {s.soon.length === 0 ? <Text style={ui.muted}>{t(locale, "ins.nothingThisWeek")}</Text>
-            : list(s.soon, (r) => r.days === 0 ? t(locale, "ins.dueToday") : t(locale, "ins.dueIn", { count: r.days }), c.amber)}
+            : list(s.soon, (r) => r.days === 0 ? t(locale, "ins.dueToday") : t(locale, "ins.dueIn", { count: r.days }), c.amberInk)}
         </View>
 
         <View style={ui.card}>
@@ -145,7 +162,7 @@ function Insights() {
         <View style={ui.card}>
           <Text style={ui.h2}>{t(locale, "ins.top")}</Text>
           {top.top.length === 0 ? <Text style={ui.muted}>{t(locale, "debt.empty")}</Text> : top.top.map((p) => (
-            <View key={p.name} style={{ gap: 6 }}>
+            <View key={p.id} style={{ gap: 6 }}>
               <View style={ui.row}><Text style={ui.text}>{p.name}</Text><Text style={ui.label}>{money(p.balance)} · {s.total > 0 ? Math.round((p.balance / s.total) * 100) : 0}%</Text></View>
               <View style={{ height: 8, borderRadius: 4, backgroundColor: c.line, overflow: "hidden" }}>
                 <View style={{ height: "100%", width: `${(p.balance / top.top[0]!.balance) * 100}%`, backgroundColor: c.debt }} />

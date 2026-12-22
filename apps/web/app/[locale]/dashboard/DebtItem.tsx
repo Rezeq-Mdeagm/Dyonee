@@ -1,34 +1,19 @@
 "use client";
 
-import { dateFormat, balanceText, daysOverdue, daysUntil, debtState, reminderDaysLeft, t, type DebtRow, type Locale } from "@dyonee/core";
-import { IconBell, IconMinus, IconPlus } from "../../components/Icons";
+import { balanceText, remindedText, reminderDaysLeft, stateText, t, type DebtRow, type Locale } from "@dyonee/core";
+import { IconBell, IconMinus, IconPlus, IconSend } from "../../components/Icons";
 import { Avatar } from "./Avatar";
 
-export function stateLabel(locale: Locale, d: DebtRow) {
-  const st = debtState(d);
-  const late = daysOverdue({ dueDate: d.due_date, status: d.status });
-  if (st === "paid") return { st, label: t(locale, d.balance < 0 ? "debt.hasCredit" : "debt.paidInFull") };
-  if (late > 0) return { st, label: t(locale, "home.overdueDays", { count: late }) };
-  if (d.due_date) return { st, label: dueLabel(locale, d.due_date, formatDate(locale, d.due_date)) };
-  return { st, label: t(locale, "debt.noDue") };
-}
-
-/** "Due Dec 18 · 4 days left", or "Due today". */
-export function dueLabel(locale: Locale, due: string, shown: string) {
-  const left = daysUntil(due);
-  if (left <= 0) return t(locale, "debt.dueTodayShort");
-  return `${t(locale, "debt.dueOn", { date: shown })} · ${left === 1 ? t(locale, "debt.dayLeft") : t(locale, "debt.daysLeft", { count: left })}`;
-}
-
-export function formatDate(locale: Locale, iso: string) {
-  return dateFormat(locale, { day: "numeric", month: "short" }).format(new Date(iso.slice(0, 10) + "T12:00:00"));
-}
-
 /** One debt in a list: avatar, name, state and balance, with quick buttons to add or record a payment. */
-export function DebtItem({ d, locale, onOpen, onQuick }: { d: DebtRow; locale: Locale; onOpen: () => void; onQuick?: (kind: "add" | "pay") => void }) {
-  const { st, label } = stateLabel(locale, d);
+export function DebtItem({ d, locale, onOpen, onQuick, reminded }: {
+  d: DebtRow; locale: Locale; onOpen: () => void; onQuick?: (kind: "add" | "pay") => void;
+  /** when the customer was last reminded */
+  reminded?: string;
+}) {
+  const { st, label } = stateText(locale, d);
   const name = d.contact?.name ?? "?";
   const remind = reminderDaysLeft(d);
+  const sent = d.balance > 0 ? remindedText(locale, reminded) : null;
   const closed = st === "paid" && d.balance >= 0; // customers with credit stay bright
   return (
     <div className={`row-wrap${closed ? " is-closed" : ""}`}>
@@ -38,7 +23,8 @@ export function DebtItem({ d, locale, onOpen, onQuick }: { d: DebtRow; locale: L
           <span className="row-name" dir="auto">{name}</span>
           <span className="row-sub">
             <span className={`state ${st}`}>{label}</span>
-            {remind != null && <span className="row-bell" title={remind === 0 ? t(locale, "debt.remindToday") : t(locale, "debt.remindSoon", { days: remind })}><IconBell size={13} /></span>}
+            {remind != null && <span className="row-bell" title={remind === 0 ? t(locale, "debt.remindToday") : t(locale, "debt.remindSoon", { count: remind })}><IconBell size={13} /></span>}
+            {sent && <span className="row-bell sent" title={sent}><IconSend size={12} /><span className="sr-only">{sent}</span></span>}
             {d.title ? <><span aria-hidden="true">·</span><span className="row-note" dir="auto">{d.title}</span></> : null}
           </span>
         </span>

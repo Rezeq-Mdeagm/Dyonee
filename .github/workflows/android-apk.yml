@@ -45,8 +45,23 @@ jobs:
         working-directory: apps/mobile/android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
 
-      - name: Name the file
-        run: cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk Dyonee.apk
+      # The build signs with React Native's public test key. With your own key in the repository's secrets it is signed again with that one.
+      - name: Sign the app
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          built=apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning title=Test key::This app is signed with a public test key. How to use your own: README, Signing key."
+            cp "$built" Dyonee.apk
+          else
+            printf '%s' "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/dyonee.keystore"
+            "$tools/apksigner" sign --ks "$RUNNER_TEMP/dyonee.keystore" --ks-pass env:KEYSTORE_PASSWORD --out Dyonee.apk "$built"
+            rm "$RUNNER_TEMP/dyonee.keystore"
+          fi
+          "$tools/apksigner" verify --print-certs Dyonee.apk | grep -E "certificate (DN|SHA-256)"
 
       - uses: actions/upload-artifact@v4
         with:

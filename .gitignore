@@ -10,3 +10,8 @@ dist/
 # generated native projects (made by expo prebuild)
 apps/mobile/android/
 apps/mobile/ios/
+
+# signing keys (README, Signing key)
+*.keystore
+*.jks
+keystore.txt

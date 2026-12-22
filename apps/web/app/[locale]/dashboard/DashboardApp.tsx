@@ -5,11 +5,12 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import {
-  appName, canEditRole, isAdmin, isSuspended, signOut, listAccountTransactions, listAccounts, listAllDebts, t,
+  appName, canEditRole, errorText, isAdmin, isSuspended, lastReminders, logReminder, signOut, listAccountTransactions, listAccounts, listAllDebts, t,
   type AccountRow, type AccountTxRow, type DebtRow, type Locale,
 } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
 import { clearCache, readCache, writeCache } from "../../../lib/cache";
+import { catchInviteCode } from "../../../lib/invite";
 import { IconBolt, IconChart, IconGear, IconHome, IconList, IconLogout, IconPlus, Logo } from "../../components/Icons";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { Onboarding } from "./Onboarding";
@@ -37,6 +38,9 @@ const QuickEntry = dynamic(() => loadQuick().then((m) => m.QuickEntry));
 
 export type View = "overview" | "debts" | "insights" | "settings";
 const VIEWS: View[] = ["overview", "debts", "insights", "settings"];
+const VIEW_LABEL = { overview: "dash.overview", debts: "nav.debts", insights: "nav.insights", settings: "nav.settings" } as const;
+
+export interface ToastAction { label: string; run: () => Promise<void> }
 
 export interface AppCtx {
   locale: Locale;
@@ -48,7 +52,12 @@ export interface AppCtx {
   openAdd: () => void;
   /** quick add-to-debt or payment for one customer, without opening it */
   openQuick: (debtId: string, kind: QuickKind) => void;
-  toast: (msg: string) => void;
+  /** a short message at the bottom, with one button when there is something to take back */
+  toast: (msg: string, action?: ToastAction) => void;
+  /** when each debt's customer was last reminded, by debt id */
+  reminded: Record<string, string>;
+  /** remember that a reminder was opened */
+  remind: (debtId: string, channel: "whatsapp" | "sms") => void;
   go: (v: View) => void;
   /** false for view-only members: hide every button that changes data */
   canEdit: boolean;
@@ -65,22 +74,31 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   const [error, setError] = useState<string | null>(null);
   // The open tab lives in the address (#customers etc.), so switching language or reloading keeps you on it.
   const [view, setViewState] = useState<View>("overview");
+  const viewNow = useRef<View>("overview");
+  viewNow.current = view;
   useEffect(() => {
+    catchInviteCode();
     const fromHash = () => {
-      const h = window.location.hash.slice(1);
+      const h = window.location.hash.slice(1) || "overview";
       if (VIEWS.includes(h as View)) setViewState(h as View);
     };
     fromHash();
     window.addEventListener("hashchange", fromHash);
-    return () => window.removeEventListener("hashchange", fromHash);
+    window.addEventListener("popstate", fromHash);
+    return () => { window.removeEventListener("hashchange", fromHash); window.removeEventListener("popstate", fromHash); };
   }, []);
+  // Back goes from any screen to the first one, and only from there out of the app.
   const setView = useCallback((v: View) => {
+    if (v === viewNow.current) return;
+    const url = v === "overview" ? window.location.pathname + window.location.search : `#${v}`;
+    history[viewNow.current === "overview" ? "pushState" : "replaceState"](null, "", url);
     setViewState(v);
-    history.replaceState(null, "", v === "overview" ? window.location.pathname + window.location.search : `#${v}`);
   }, []);
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<{ text: string; action?: ToastAction } | null>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
+  const [reminded, setReminded] = useState<Record<string, string>>({});
   const [creatingAccount, setCreatingAccount] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [quick, setQuick] = useState<{ debtId?: string; kind?: QuickKind } | null>(null);
@@ -102,10 +120,10 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (!supabase) return;
     // No connection while renewing the sign-in is not the same as signed out: keep showing the saved copy.
-    supabase.auth.getSession().then(({ data, error }) => { if (data.session || !error) setSession(data.session); else setError(error.message); });
+    supabase.auth.getSession().then(({ data, error }) => { if (data.session || !error) setSession(data.session); else setError(errorText(locale, error.message)); });
     const { data } = supabase.auth.onAuthStateChange((e, s) => { if (e !== "INITIAL_SESSION") setSession(s); });
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [locale]);
 
   // Everything below follows the person, not the session: the session object is renewed every time the tab
   // comes back into view, and reloading the whole app each time made it flash.
@@ -122,18 +140,23 @@ export function DashboardApp({ locale }: { locale: Locale }) {
     router.replace(`/${locale}/auth${suspended.current ? "?suspended=1" : ""}`);
   }, [session, router, locale]);
 
+  const loadedAt = useRef(0);
   const loadData = useCallback(async (id: string) => {
     if (!supabase || !user.current) return;
     const who = user.current;
+    const db = supabase;
+    // Nice to know, never in the way.
+    lastReminders(db, id).then((r) => { if (shownAccount.current === id) setReminded(r); }, () => null);
     try {
       const since = new Date();
       since.setMonth(since.getMonth() - 6, 1);
-      const [d, tx] = await Promise.all([listAllDebts(supabase, id), listAccountTransactions(supabase, id, since.toISOString())]);
+      const [d, tx] = await Promise.all([listAllDebts(db, id), listAccountTransactions(db, id, since.toISOString())]);
       writeCache(who, { accountId: id, data: { debts: d, txs: tx } });
       if (shownAccount.current !== id) return; // switched to another account meanwhile
       setDebts(d); setTxs(tx); setError(null);
-    } catch (e) { if (shownAccount.current === id) setError((e as Error).message); }
-  }, []);
+      loadedAt.current = Date.now();
+    } catch (e) { if (shownAccount.current === id) setError(errorText(locale, e)); }
+  }, [locale]);
 
   const loadAccounts = useCallback(async () => {
     if (!supabase || !user.current) return;
@@ -144,8 +167,9 @@ export function DashboardApp({ locale }: { locale: Locale }) {
       setAccounts(rows);
       const saved = localStorage.getItem("dyonee-account");
       setAccountId((cur) => (cur && rows.some((r) => r.id === cur) ? cur : rows.some((r) => r.id === saved) ? saved : rows[0]?.id ?? null));
-    } catch (e) { setError((e as Error).message); }
-  }, []);
+      setError(null);
+    } catch (e) { setError(errorText(locale, e)); }
+  }, [locale]);
 
   useEffect(() => {
     if (!userId || !supabase) return;
@@ -165,12 +189,38 @@ export function DashboardApp({ locale }: { locale: Locale }) {
     if (!userId || !accountId) return;
     const c = readCache();
     const hit = c?.userId === userId ? c.data[accountId] : undefined;
-    setDebts(hit?.debts ?? null); setTxs(hit?.txs ?? []);
+    setDebts(hit?.debts ?? null); setTxs(hit?.txs ?? []); setReminded({});
     loadData(accountId);
   }, [userId, accountId, loadData]);
 
   const account = accounts?.find((a) => a.id === accountId) ?? null;
   const reload = useCallback(async () => { if (accountId) await loadData(accountId); }, [accountId, loadData]);
+
+  // Coming back to the tab after a minute, or online again: fetch what others changed meanwhile.
+  useEffect(() => {
+    if (!userId) return;
+    const refresh = () => { if (accountId && document.visibilityState === "visible" && Date.now() - loadedAt.current > 60_000) loadData(accountId); };
+    const online = () => { if (accountId) loadData(accountId); else loadAccounts(); };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", online);
+    return () => { document.removeEventListener("visibilitychange", refresh); window.removeEventListener("online", online); };
+  }, [userId, accountId, loadData, loadAccounts]);
+
+  // Say it at once when the connection goes, instead of after every request has given up.
+  useEffect(() => {
+    const offline = () => setError(t(locale, "common.offline"));
+    if (!navigator.onLine) offline();
+    window.addEventListener("offline", offline);
+    return () => window.removeEventListener("offline", offline);
+  }, [locale]);
+
+  const retry = useCallback(async () => {
+    setError(null);
+    if (!supabase) return;
+    if (!user.current) { const { data, error: e } = await supabase.auth.getSession(); if (e) return setError(errorText(locale, e.message)); return setSession(data.session); }
+    await loadAccounts();
+    if (accountId) await loadData(accountId);
+  }, [accountId, loadAccounts, loadData, locale]);
 
   // Fetch the other screens once this one is done, so opening them is instant.
   const ready = !!debts;
@@ -180,13 +230,36 @@ export function DashboardApp({ locale }: { locale: Locale }) {
     return () => window.clearTimeout(id);
   }, [ready]);
 
-  const toast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    window.setTimeout(() => setToastMsg(null), 2600);
+  const toast = useCallback((text: string, action?: ToastAction) => {
+    setToastMsg({ text, action });
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToastMsg(null), action ? 8000 : 2600);
+  }, []);
+  const remind = useCallback((debtId: string, channel: "whatsapp" | "sms") => {
+    if (!supabase) return;
+    setReminded((r) => ({ ...r, [debtId]: new Date().toISOString() }));
+    logReminder(supabase, debtId, channel);
   }, []);
 
+  // The name of the open screen in the browser's tab and history.
+  const kind = account?.kind;
+  useEffect(() => {
+    if (kind) document.title = `${t(locale, view === "debts" && kind === "shop" ? "nav.customers" : VIEW_LABEL[view])} · ${appName(locale)}`;
+  }, [view, kind, locale]);
+
   if (!supabase) return <div className="shell"><p className="error">{t(locale, "setup.missing")}</p></div>;
-  if (error && !debts) return <div className="shell"><p className="error" role="alert">{t(locale, "common.error", { message: error })}</p></div>;
+  // Nothing to show yet and no answer: say so, with a way to try again.
+  if (error && (!accounts || (!debts && accounts.length > 0))) {
+    return (
+      <div className="shell auth-wrap">
+        <div className="card empty" role="alert" style={{ width: "min(440px, 100%)" }}>
+          <Logo size={56} />
+          <p style={{ marginBlock: 16 }}>{error}</p>
+          <button className="btn btn-primary" onClick={retry}>{t(locale, "common.retry")}</button>
+        </div>
+      </div>
+    );
+  }
   if (session === null || !accounts || !notAdmin) return <AppSkeleton label={t(locale, "common.loading")} name={appName(locale)} />;
   if (accounts.length === 0 || !account || creatingAccount) {
     return (
@@ -201,16 +274,16 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   }
 
   const ctx: AppCtx = {
-    locale, account, debts: debts ?? [], txs, reload, toast, canEdit: canEditRole(account.role),
+    locale, account, debts: debts ?? [], txs, reload, toast, reminded, remind, canEdit: canEditRole(account.role),
     openDebt: (id) => setOpenId(id), openAdd: () => setAdding(true), openQuick: (debtId, kind) => setQuick({ debtId, kind }), go: setView,
   };
   // "Owed to me" accounts add a customer; "I owe" accounts add a debt.
   const addLabel = t(locale, account.kind === "shop" ? "action.addCustomer" : "action.addDebt");
   const nav: { id: View; label: string; icon: React.ReactNode }[] = [
-    { id: "overview", label: t(locale, "dash.overview"), icon: <IconHome /> },
-    { id: "debts", label: t(locale, account.kind === "shop" ? "nav.customers" : "nav.debts"), icon: <IconList /> },
-    { id: "insights", label: t(locale, "nav.insights"), icon: <IconChart /> },
-    { id: "settings", label: t(locale, "nav.settings"), icon: <IconGear /> },
+    { id: "overview", label: t(locale, VIEW_LABEL.overview), icon: <IconHome /> },
+    { id: "debts", label: t(locale, account.kind === "shop" ? "nav.customers" : VIEW_LABEL.debts), icon: <IconList /> },
+    { id: "insights", label: t(locale, VIEW_LABEL.insights), icon: <IconChart /> },
+    { id: "settings", label: t(locale, VIEW_LABEL.settings), icon: <IconGear /> },
   ];
 
   const tab = (n: (typeof nav)[number]) => (
@@ -250,7 +323,10 @@ export function DashboardApp({ locale }: { locale: Locale }) {
           </div>
         </header>
 
-        {error && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
+        {error && (
+          <div className="error with-btn" role="alert"><span>{error === t(locale, "common.offline") ? t(locale, "common.oldCopy") : error}</span>
+            <button className="btn btn-sm btn-ghost" onClick={retry}>{t(locale, "common.retry")}</button></div>
+        )}
         <InvitesBanner db={supabase} locale={locale} toast={toast}
           onJoined={async (id) => { setAccountId(id); localStorage.setItem("dyonee-account", id); await loadAccounts(); setView("overview"); }} />
         {!ctx.canEdit && <p className="notice info" role="status">{t(locale, "share.viewOnlyNote")}</p>}
@@ -274,8 +350,12 @@ export function DashboardApp({ locale }: { locale: Locale }) {
       {quick && <QuickEntry {...ctx} db={supabase} initialDebtId={quick.debtId} initialKind={quick.kind} onClose={() => setQuick(null)} />}
       {signingOut && <SignOutDialog db={supabase} locale={locale} email={email} onClose={() => setSigningOut(false)} />}
       {adding && <AddDebtModal {...ctx} db={supabase} onClose={(newId) => { setAdding(false); if (newId) { reload(); setOpenId(newId); toast(t(locale, "toast.added")); } }} />}
-      {openId && <DebtDrawer {...ctx} db={supabase} debtId={openId} onClose={() => setOpenId(null)} />}
-      {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+      {openId && <DebtDrawer key={openId} {...ctx} db={supabase} debtId={openId} onClose={() => setOpenId(null)} />}
+      {toastMsg && (
+        <div className={`toast${toastMsg.action ? " with-btn" : ""}`} role="status"><span>{toastMsg.text}</span>
+          {toastMsg.action && <button onClick={() => { const { run } = toastMsg.action!; setToastMsg(null); run().catch((e) => toast(errorText(locale, e))); }}>{toastMsg.action.label}</button>}
+        </div>
+      )}
     </div>
   );
 }

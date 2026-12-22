@@ -24,7 +24,16 @@ export const viewport: Viewport = {
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  return { title: `${appName(locale)} · ${t(locale, "brand.tagline")}`, description: t(locale, "web.heroBody") };
+  const name = appName(locale);
+  return {
+    // Other pages only give their own name: "Sign in · Dyonee".
+    title: { default: `${name} · ${t(locale, "brand.tagline")}`, template: `%s · ${name}` },
+    description: t(locale, "web.heroBody"),
+    manifest: `/${locale}/manifest.webmanifest`,
+    appleWebApp: { capable: true, title: name },
+    // A row of digits in a list isn't always a phone number; the real ones are links already.
+    formatDetection: { telephone: false },
+  };
 }
 
 /**

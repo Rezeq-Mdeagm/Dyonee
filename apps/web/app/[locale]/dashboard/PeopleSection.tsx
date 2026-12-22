@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { accountPeople, cancelInvite, emailHasAccount, errorText, inviteMember, myKnownPeople, removeMember, setMemberRole, t, type AccountRow, type Locale, type Person } from "@dyonee/core";
+import { accountPeople, cancelInvite, emailHasAccount, errorText, inviteMember, inviteUrl, myKnownPeople, removeMember, setMemberRole, showCode, t, type AccountRow, type Locale, type Person } from "@dyonee/core";
+import { siteOrigin } from "../../../lib/supabase";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 type Role = "staff" | "viewer";
@@ -17,7 +18,8 @@ export function PeopleSection({ db, locale, account, toast, onLeft }: {
   const [role, setRole] = useState<Role>("staff");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [invited, setInvited] = useState<string | null>(null);
+  /** the invite that was just made: its link still has to be sent */
+  const [invited, setInvited] = useState<{ email: string; known: boolean } | null>(null);
   const [removing, setRemoving] = useState<Person | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [known, setKnown] = useState<string[]>([]);
@@ -47,8 +49,7 @@ export function PeopleSection({ db, locale, account, toast, onLeft }: {
       const clean = email.trim().toLowerCase();
       const res = await inviteMember(db, account.id, clean, role);
       if (res === "updated") toast(t(locale, "share.updated", { email: clean }));
-      else if (res === "invited") toast(t(locale, "share.sentExisting", { email: clean }));
-      else setInvited(clean);
+      else setInvited({ email: clean, known: res === "invited" });
       setEmail("");
       await load();
     } catch (err) { setError(errorText(locale, err)); }
@@ -56,8 +57,12 @@ export function PeopleSection({ db, locale, account, toast, onLeft }: {
   }
 
   const roleName = (r: string) => t(locale, r === "owner" ? "share.owner" : r === "viewer" ? "share.viewer" : "share.staff");
-  const url = typeof window !== "undefined" ? `${window.location.origin}/${locale}/dashboard` : "";
-  const message = (to: string) => t(locale, "share.message", { account: account.name, email: to, url });
+  /** The code in the link proves it came from the owner, so it has to be the one of this invite. */
+  const codeOf = (to: string) => people?.find((p) => p.email === to && p.invite_id)?.code ?? null;
+  const message = (to: string) => {
+    const code = codeOf(to);
+    return t(locale, "share.message", { account: account.name, email: to, url: inviteUrl(siteOrigin(), locale, code) }) + (code ? `\n${t(locale, "share.codeIs", { code: showCode(code) })}` : "");
+  };
 
   return (
     <section className="card">
@@ -71,7 +76,7 @@ export function PeopleSection({ db, locale, account, toast, onLeft }: {
               <span className="avatar" aria-hidden="true" style={{ width: 34, height: 34, fontSize: 14 }}>{p.email.charAt(0).toUpperCase()}</span>
               <span className="who">
                 <span dir="ltr">{p.email}</span>{p.is_me && <span className="muted"> ({t(locale, "share.you")})</span>}
-                <br /><span className="muted" style={{ fontSize: 13 }}>{p.invite_id ? `⏳ ${t(locale, "share.waiting")} · ${roleName(p.role)}` : roleName(p.role)}</span>
+                <br /><span className="muted" style={{ fontSize: 13 }}>{p.invite_id ? `${t(locale, "share.waiting")} · ${roleName(p.role)}` : roleName(p.role)}{p.code && <> · <bdi dir="ltr" className="code">{showCode(p.code)}</bdi></>}</span>
               </span>
               {owner && p.role !== "owner" && !p.invite_id && (
                 <select aria-label={t(locale, "share.role")} value={p.role} onChange={async (e) => {
@@ -97,10 +102,10 @@ export function PeopleSection({ db, locale, account, toast, onLeft }: {
 
       {invited && (
         <div className="notice ok" role="status" style={{ flexDirection: "column" }}>
-          <span>✓ {t(locale, "share.invited", { email: invited })}</span>
+          <span>✓ {t(locale, invited.known ? "share.sentExisting" : "share.invited", { email: invited.email })}</span>
           <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <a className="btn btn-sm btn-primary" href={`https://wa.me/?text=${encodeURIComponent(message(invited))}`} target="_blank" rel="noreferrer">{t(locale, "share.tellThem")} (WhatsApp)</a>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={async () => { await navigator.clipboard.writeText(message(invited)); toast("✓"); }}>{t(locale, "hist.copyShort")}</button>
+            <a className="btn btn-sm btn-primary" href={`https://wa.me/?text=${encodeURIComponent(message(invited.email))}`} target="_blank" rel="noreferrer">{t(locale, "share.tellThem")} (WhatsApp)</a>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => navigator.clipboard.writeText(message(invited.email)).then(() => toast(t(locale, "hist.copied")), (e) => setError(errorText(locale, e)))}>{t(locale, "hist.copyShort")}</button>
           </span>
         </div>
       )}

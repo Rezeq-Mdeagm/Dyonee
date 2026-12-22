@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
-  PASSWORD_RULES, authErrorKey, isAdmin, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t, type Locale,
+  PASSWORD_RULES, authErrorText, isAdmin, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t, type Locale,
 } from "@dyonee/core";
 import { getRememberMe, setRememberMe, siteOrigin, supabase } from "../../../lib/supabase";
 import { GoogleLogo, IconEye, IconEyeOff } from "../../components/Icons";
@@ -34,8 +34,7 @@ export function AuthForm({ locale }: { locale: Locale }) {
   useEffect(() => {
     const from = new URLSearchParams(window.location.hash.slice(1)).get("error_description") ?? new URLSearchParams(window.location.search).get("error_description");
     if (!from) return;
-    const k = authErrorKey(from);
-    setError(k ? t(locale, k) : t(locale, "common.error", { message: from }));
+    setError(authErrorText(locale, from));
     history.replaceState(null, "", window.location.pathname);
   }, [locale]);
   const dashboard = `/${locale}/dashboard`;
@@ -51,11 +50,12 @@ export function AuthForm({ locale }: { locale: Locale }) {
     return () => data.subscription.unsubscribe();
   }, [router, dashboard, locale]);
 
-  // Sign in and Create account are separate forms: switching tabs starts with empty boxes.
-  function switchTab(m: Mode) {
+  /** Between signing in and a forgotten password the address stays; Create account starts with empty boxes. */
+  function show(m: Mode) {
     if (m === mode) return;
+    if (m === "signup" || mode === "signup") setEmail("");
     setMode(m);
-    setEmail(""); setPassword(""); setConfirm("");
+    setPassword(""); setConfirm("");
     setShowPw(false); setShowConfirm(false);
     setError(null); setInfo(null);
   }
@@ -83,9 +83,7 @@ export function AuthForm({ locale }: { locale: Locale }) {
         setInfo(t(locale, "auth.resetSent", { email }));
       }
     } catch (err) {
-      const m = (err as Error).message;
-      const k = authErrorKey(m);
-      setError(k ? t(locale, k) : t(locale, "common.error", { message: m }));
+      setError(authErrorText(locale, err));
     } finally {
       setBusy(false);
     }
@@ -97,7 +95,7 @@ export function AuthForm({ locale }: { locale: Locale }) {
     try {
       await signInWithGoogle(db, `${siteOrigin()}${dashboard}`);
     } catch (err) {
-      setError(t(locale, "common.error", { message: (err as Error).message }));
+      setError(authErrorText(locale, err));
     }
   }
 
@@ -107,11 +105,11 @@ export function AuthForm({ locale }: { locale: Locale }) {
     <div className="card auth-card">
       <h1>{title}</h1>
 
-      {mode !== "forgot" && (
+      {mode === "forgot" ? <p className="muted" style={{ marginTop: 8 }}>{t(locale, "auth.resetHelp")}</p> : (
         <>
           <div className="tabs" role="tablist">
-            <button role="tab" aria-selected={mode === "signin"} onClick={() => switchTab("signin")}>{t(locale, "auth.signIn")}</button>
-            <button role="tab" aria-selected={mode === "signup"} onClick={() => switchTab("signup")}>{t(locale, "auth.signUp")}</button>
+            <button role="tab" aria-selected={mode === "signin"} onClick={() => show("signin")}>{t(locale, "auth.signIn")}</button>
+            <button role="tab" aria-selected={mode === "signup"} onClick={() => show("signup")}>{t(locale, "auth.signUp")}</button>
           </div>
           {/* One "Remember me" for every way of signing in, Google included. */}
           <label className="check-row" style={{ marginBottom: 12 }}>
@@ -149,13 +147,13 @@ export function AuthForm({ locale }: { locale: Locale }) {
         {error && <p className="error" role="alert">{error}</p>}
         {info && <p className="notice ok" role="status">{info}</p>}
         <button className="btn btn-primary btn-block" disabled={busy}>
-          {mode === "signin" ? t(locale, "auth.signIn") : mode === "signup" ? t(locale, "auth.signUp") : t(locale, "auth.sendLink")}
+          {mode === "signin" ? t(locale, "auth.signIn") : mode === "signup" ? t(locale, "auth.signUp") : t(locale, "auth.sendReset")}
         </button>
       </form>
 
       <p className="muted" style={{ textAlign: "center", marginBottom: 0 }}>
-        {mode === "signin" && <button className="btn btn-sm" style={{ background: "none", color: "var(--primary)" }} onClick={() => setMode("forgot")}>{t(locale, "auth.forgot")}</button>}
-        {mode === "forgot" && <button className="btn btn-sm" style={{ background: "none", color: "var(--primary)" }} onClick={() => setMode("signin")}>{t(locale, "common.back")}</button>}
+        {mode === "signin" && <button className="btn btn-sm" style={{ background: "none", color: "var(--primary)" }} onClick={() => show("forgot")}>{t(locale, "auth.forgot")}</button>}
+        {mode === "forgot" && <button className="btn btn-sm" style={{ background: "none", color: "var(--primary)" }} onClick={() => show("signin")}>{t(locale, "common.back")}</button>}
       </p>
     </div>
   );

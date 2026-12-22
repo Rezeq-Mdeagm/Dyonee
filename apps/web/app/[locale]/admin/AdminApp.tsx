@@ -8,6 +8,7 @@ import {
 } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
 import { IconLogout, IconSearch, Logo } from "../../components/Icons";
+import { Overlay } from "../../components/Overlay";
 import { SignOutDialog } from "../dashboard/SignOutDialog";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { LanguageSelect } from "../../components/LanguageSelect";
@@ -136,7 +137,7 @@ export function AdminApp({ locale }: { locale: Locale }) {
             <input type="search" dir="ltr" placeholder={t(locale, "admin.search")} aria-label={t(locale, "admin.search")} value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
         </div>
-        {error && !pending && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
+        {error && !pending && <p className="error" role="alert">{error}</p>}
         {!users ? <ListSkeleton /> : (
           <div className="table-wrap">
             <table className="admin-table stack">
@@ -183,7 +184,7 @@ export function AdminApp({ locale }: { locale: Locale }) {
             <input type="search" placeholder={t(locale, "admin.searchAccounts")} aria-label={t(locale, "admin.searchAccounts")} value={aq} onChange={(e) => setAq(e.target.value)} />
           </label>
         </div>
-        {error && !pending && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
+        {error && !pending && <p className="error" role="alert">{error}</p>}
         {!accounts ? <ListSkeleton /> : (
           <div className="table-wrap">
             <table className="admin-table stack">
@@ -229,8 +230,8 @@ export function AdminApp({ locale }: { locale: Locale }) {
 
       {signingOut && <SignOutDialog db={supabase} locale={locale} email={email} onClose={() => setSigningOut(false)} />}
       {pending && (
-        <div className="overlay center" style={{ zIndex: 60 }} onClick={(e) => { if (e.target === e.currentTarget) setPending(null); }}>
-          <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="admin-q">
+        <Overlay onClose={() => setPending(null)} locked={busy} style={{ zIndex: 60 }}>
+          <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="admin-q" tabIndex={-1}>
             <h2 style={{ fontSize: 20 }}>{t(locale, `admin.${pending.kind}`)}</h2>
             <p id="admin-q">{t(locale, `admin.${pending.kind}Confirm`, { email: pending.user.email })}</p>
             {pending.kind === "delete" && (
@@ -243,10 +244,10 @@ export function AdminApp({ locale }: { locale: Locale }) {
               <button className={`btn ${pending.kind === "unsuspend" ? "btn-primary" : "btn-danger"}`} disabled={busy || (pending.kind === "delete" && typed.trim() !== "DELETE")} onClick={confirm}>
                 {t(locale, pending.kind === "delete" ? "admin.delete" : pending.kind === "suspend" ? "admin.suspend" : "admin.unsuspend")}
               </button>
-              <button className="btn btn-ghost" onClick={() => setPending(null)}>{t(locale, "debt.cancel")}</button>
+              <button className="btn btn-ghost" disabled={busy} onClick={() => setPending(null)}>{t(locale, "debt.cancel")}</button>
             </div>
           </div>
-        </div>
+        </Overlay>
       )}
     </div>
   );

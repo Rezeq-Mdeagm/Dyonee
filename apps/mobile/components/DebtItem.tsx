@@ -2,27 +2,10 @@ import { memo, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "./Text";
 import { router } from "expo-router";
-import { dateFormat, balanceText, daysOverdue, daysUntil, debtState, t, type DebtRow, type Locale } from "@dyonee/core";
+import { balanceText, stateText, t, type DebtRow } from "@dyonee/core";
 import { useApp } from "../lib/app";
 import { Avatar } from "./Avatar";
 import { IconMinus, IconPlus } from "./Icons";
-
-/** "Due Dec 18 · 4 days left", or "Due today". */
-function dueLabel(locale: Locale, due: string) {
-  const left = daysUntil(due);
-  if (left <= 0) return t(locale, "debt.dueTodayShort");
-  const shown = dateFormat(locale, { day: "numeric", month: "short" }).format(new Date(due + "T12:00:00"));
-  return `${t(locale, "debt.dueOn", { date: shown })} · ${left === 1 ? t(locale, "debt.dayLeft") : t(locale, "debt.daysLeft", { count: left })}`;
-}
-
-export function stateInfo(locale: Locale, d: DebtRow) {
-  const st = debtState(d);
-  const late = daysOverdue({ dueDate: d.due_date, status: d.status });
-  const label = st === "paid" ? t(locale, d.balance < 0 ? "debt.hasCredit" : "debt.paidInFull")
-    : late > 0 ? t(locale, "home.overdueDays", { count: late })
-    : d.due_date ? dueLabel(locale, d.due_date) : t(locale, "debt.noDue");
-  return { st, label };
-}
 
 /**
  * One customer in a list, with quick buttons to add to the debt or record a payment.
@@ -30,7 +13,7 @@ export function stateInfo(locale: Locale, d: DebtRow) {
  */
 export const DebtItem = memo(function DebtItem({ d, first, last }: { d: DebtRow; first?: boolean; last?: boolean }) {
   const { c, locale, canEdit } = useApp();
-  const { st, label } = stateInfo(locale, d);
+  const { st, label } = stateText(locale, d);
   // Settled customers are quiet so the open ones stand out.
   const closed = st === "paid" && d.balance >= 0; // customers with credit stay bright
   const state = st === "overdue" ? c.overdue : st === "soon" ? c.soon : c.muted;
@@ -47,7 +30,7 @@ export const DebtItem = memo(function DebtItem({ d, first, last }: { d: DebtRow;
             <Text style={{ fontWeight: st === "overdue" || st === "soon" ? "600" : "400", color: state }}>{label}</Text>{d.title ? ` · ${d.title}` : ""}
           </Text>
         </View>
-        <Text style={{ fontSize: 16, fontWeight: "600", color: d.balance < 0 ? c.paid : closed ? c.muted : c.debt }}>{balanceText(locale, d.balance, d.currency)}</Text>
+        <Text style={{ fontSize: 16, fontWeight: "600", color: d.balance < 0 ? c.paid : closed || d.balance === 0 ? c.muted : c.debt }}>{balanceText(locale, d.balance, d.currency)}</Text>
       </Pressable>
       {canEdit && (
         // Add and pay sit together as one slim control, so names and amounts keep their room.

@@ -1,39 +1,50 @@
-import { useMemo, useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { useMemo, useRef, useState } from "react";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { Text } from "../components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Contact, requestPermissionsAsync } from "expo-contacts";
-import { errorText, currencySymbol, CURRENCIES, DEFAULT_CURRENCY, QUICK_AMOUNTS, addCharge, addDebt, formatMoney, t, toMinor, type CurrencyCode } from "@dyonee/core";
+import {
+  CURRENCIES, DEFAULT_CURRENCY, QUICK_AMOUNTS, addCharge, addDebt, currencySymbol, errorText, findContacts, formatMoney, knownContacts, localIsoDate, momentOf, onceKey, saveErrorText, t, toMinor,
+  type CurrencyCode, type KnownContact,
+} from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
+import { Avatar } from "../components/Avatar";
 import { Field } from "../components/Field";
 import { Button } from "../components/Button";
 import { IconContact } from "../components/Icons";
 import { Chips } from "../components/Chips";
 import { NO_SCHEDULE, ScheduleFields, fromSchedule, type Schedule } from "../components/ScheduleFields";
+import { WhenField } from "../components/WhenField";
 
 export default function AddDebt() {
-  const { account, c, locale, bump, ui } = useApp();
+  const { account, c, locale, bump, ui, toast } = useApp();
   const { debts } = useAccountData();
   const [name, setName] = useState("");
+  /** the existing customer this debt is for, once picked from the list */
+  const [picked, setPicked] = useState<KnownContact | null>(null);
+  /** "someone else with the same name" was chosen */
+  const [newPerson, setNewPerson] = useState(false);
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
   const [email, setEmail] = useState("");
   const [currency, setCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
   const [title, setTitle] = useState("");
+  const [day, setDay] = useState(localIsoDate());
   const [schedule, setSchedule] = useState<Schedule>(NO_SCHEDULE);
+  const once = useRef(onceKey()).current;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const contacts = useMemo(() => {
-    const map = new Map<string, { id: string; name: string; phone: string | null }>();
-    for (const d of debts ?? []) if (d.contact) map.set(d.contact_id, { id: d.contact_id, name: d.contact.name, phone: d.contact.phone });
-    return [...map.values()];
-  }, [debts]);
-  const match = contacts.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase());
-  const suggestions = name.trim() && !match ? contacts.filter((c) => c.name.toLowerCase().includes(name.trim().toLowerCase())).slice(0, 4) : !name ? contacts.slice(0, 6) : [];
+  // Existing people, so a repeat customer is picked instead of typed again. Two people can have the same name: the phone number tells them apart.
+  const contacts = useMemo(() => knownContacts(debts ?? []), [debts]);
+  const { same, similar } = useMemo(() => findContacts(contacts, name), [contacts, name]);
+  // One person with exactly this name is almost always who is meant.
+  const match = newPerson ? null : picked ?? (same.length === 1 ? same[0]! : null);
+  const choices = match || newPerson ? [] : same.length > 1 ? same : similar;
+  function typeName(v: string) { setName(v); setPicked(null); setNewPerson(false); }
 
   if (!account || !supabase) return null;
   const db = supabase;
@@ -45,22 +56,24 @@ export default function AddDebt() {
     const minor = amount.trim() === "" ? 0 : toMinor(amount) ?? 0;
     setBusy(true); setError(null);
     try {
-      const id = await addDebt(db, {
+      const debt = {
         accountId: acc.id, contactName: match?.name ?? name, contactPhone: match ? undefined : phone, contactEmail: match ? undefined : email, contactId: match?.id ?? null,
-        direction: acc.kind === "shop" ? "owed_to_me" : "i_owe", title, amount: minor, currency, ...fromSchedule(schedule),
-      });
-      bump();
+        direction: acc.kind === "shop" ? "owed_to_me" as const : "i_owe" as const, title, amount: minor, currency, ...fromSchedule(schedule),
+      };
+      const id = await addDebt(db, debt, { key: once.for(debt, day), at: momentOf(day) });
+      bump(); toast(t(locale, "toast.added"));
       router.replace(`/debt/${id}`);
-    } catch (e) { setError(errorText(locale, e)); setBusy(false); }
+    } catch (e) { setError(saveErrorText(locale, e)); setBusy(false); }
   }
 
   async function addToOpen(debtId: string) {
     setBusy(true); setError(null);
     try {
-      await addCharge(db, debtId, toMinor(amount)!, title || undefined);
-      bump();
+      const minor = toMinor(amount)!;
+      await addCharge(db, debtId, minor, title || undefined, { key: once.for(debtId, minor, title, day), at: momentOf(day) });
+      bump(); toast(t(locale, "toast.added"));
       router.replace(`/debt/${debtId}`);
-    } catch (e) { setError(errorText(locale, e)); setBusy(false); }
+    } catch (e) { setError(saveErrorText(locale, e)); setBusy(false); }
   }
 
   // Fill name, phone and email from the phone's contact list.
@@ -71,7 +84,7 @@ export default function AddDebt() {
       const picked = await Contact.presentPicker();
       if (!picked) return;
       const [full, phones, emails] = await Promise.all([picked.getFullName(), picked.getPhones(), picked.getEmails()]);
-      if (full) setName(full);
+      if (full) typeName(full);
       const num = phones[0]?.number?.replace(/[^\d+]/g, "");
       if (num) setPhone(num);
       const mail = emails[0]?.address;
@@ -111,21 +124,43 @@ export default function AddDebt() {
             <Button ghost title={t(locale, "debt.cancel")} onPress={() => router.back()} />
           </View>
           <View style={ui.card}>
-            <Field label={t(locale, acc.kind === "shop" ? "debt.customerName" : "debt.creditorName")} value={name} onChangeText={setName} autoFocus
-              hint={match ? `✓ ${match.phone ?? ""}` : undefined} />
-            <Button kind="soft" title={t(locale, "contacts.pick")} icon={<IconContact color={c.primary} size={20} />} onPress={pickContact} />
-            {suggestions.length > 0 && <Chips options={suggestions.map((c) => ({ value: c.name, label: c.name }))} value={null} onChange={setName} />}
-            {!match && <Field label={t(locale, "debt.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" textContentType="telephoneNumber" />}
-            {!match && <Field label={t(locale, "debt.email")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />}
+            <Field label={t(locale, acc.kind === "shop" ? "debt.customerName" : "debt.creditorName")} value={name} onChangeText={typeName} autoFocus maxLength={200} />
+            {choices.length > 0 && (
+              <View style={{ borderWidth: 1, borderColor: c.line, borderRadius: 14, overflow: "hidden" }}>
+                {choices.map((p, i) => <Person key={p.id} p={p} first={i === 0} onPress={() => { setPicked(p); setName(p.name); }} />)}
+                {same.length > 1 && (
+                  <Pressable accessibilityRole="button" onPress={() => setNewPerson(true)} style={{ minHeight: 48, justifyContent: "center", paddingHorizontal: 14, borderTopWidth: 1, borderColor: c.line }}>
+                    <Text style={{ color: c.primary, fontWeight: "600", textAlign: "left" }}>+ {t(locale, "add.otherPerson")}</Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+            {match && (
+              <View style={{ gap: 10, padding: 12, borderRadius: 14, backgroundColor: c.paidBg }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                  <Avatar name={match.name} photo={match.photo} size={36} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: c.paid, fontWeight: "600", textAlign: "left" }}>{t(locale, "add.existing")}</Text>
+                    {match.phone ? <Text style={ui.muted}>{match.phone}</Text> : null}
+                  </View>
+                </View>
+                <Button ghost title={t(locale, "add.otherPerson")} onPress={() => { setPicked(null); setNewPerson(true); }} />
+              </View>
+            )}
+            {newPerson && same.length > 0 && <Text style={ui.muted}>{t(locale, "add.newPerson")}</Text>}
+            {!match && <Button kind="soft" title={t(locale, "contacts.pick")} icon={<IconContact color={c.primary} size={20} />} onPress={pickContact} />}
+            {!match && <Field label={t(locale, "debt.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" textContentType="telephoneNumber" maxLength={60} />}
+            {!match && <Field label={t(locale, "debt.email")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={320} />}
           </View>
           <View style={ui.card}>
             <Text style={ui.label}>{t(locale, "settings.currency")}</Text>
             <Chips options={CURRENCIES.map((cur) => ({ value: cur, label: cur }))} value={currency} onChange={setCurrency} />
-            <Field big label={t(locale, "debt.amount", { cur: currencySymbol(currency) })} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" hint={t(locale, "add.zeroHint")} />
+            <Field big label={t(locale, "debt.amount", { cur: currencySymbol(currency) })} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" maxLength={20} placeholder="0" hint={t(locale, "add.zeroHint")} />
             <Chips options={QUICK_AMOUNTS.map((a) => ({ value: String(a / 100), label: formatMoney(a, currency, locale) }))} value={amount} onChange={setAmount} />
           </View>
           <View style={ui.card}>
-            <Field label={t(locale, "debt.note")} value={title} onChangeText={setTitle} />
+            <Field label={t(locale, "debt.note")} value={title} onChangeText={setTitle} maxLength={200} />
+            <WhenField value={day} onChange={setDay} />
           </View>
           <View style={ui.card}>
             <ScheduleFields value={schedule} onChange={setSchedule} />
@@ -135,5 +170,19 @@ export default function AddDebt() {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+function Person({ p, first, onPress }: { p: KnownContact; first: boolean; onPress: () => void }) {
+  const { c, ui } = useApp();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, paddingHorizontal: 12, borderTopWidth: first ? 0 : 1, borderColor: c.line, opacity: pressed ? 0.6 : 1 })}>
+      <Avatar name={p.name} photo={p.photo} size={34} />
+      <View style={{ flex: 1 }}>
+        <Text style={ui.label} numberOfLines={1}>{p.name}</Text>
+        {p.phone ? <Text style={ui.muted}>{p.phone}</Text> : null}
+      </View>
+    </Pressable>
   );
 }

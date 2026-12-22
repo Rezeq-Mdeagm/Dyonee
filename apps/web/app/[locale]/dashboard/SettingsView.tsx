@@ -5,13 +5,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { errorText, LOCALES, LOCALE_LABELS, deleteAccount, t, updateAccount, type AccountRow } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { ThemePicker } from "../../components/ThemeToggle";
-import { IconLogout } from "../../components/Icons";
+import { IconHistory, IconLogout, IconTrash } from "../../components/Icons";
+import { ActivityPanel } from "./ActivityPanel";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { PeopleSection } from "./PeopleSection";
+import { TrashPanel } from "./TrashPanel";
 
-export function SettingsView({ db, locale, account, accounts, email, toast, onAccountsChanged, onAddAccount, onSignOut }: AppCtx & {
+export function SettingsView(props: AppCtx & {
   db: SupabaseClient; email: string; accounts: AccountRow[]; onAccountsChanged: () => Promise<void>; onAddAccount: () => void; onSignOut: () => void;
 }) {
+  const { db, locale, account, accounts, email, toast, onAccountsChanged, onAddAccount, onSignOut } = props;
+  const [panel, setPanel] = useState<"activity" | "trash" | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [removing, setRemoving] = useState<AccountRow | null>(null);
   const [name, setName] = useState("");
@@ -28,13 +32,26 @@ export function SettingsView({ db, locale, account, accounts, email, toast, onAc
   }
 
   return (
-    <div className="grid-2">
+    <div className="settings-grid">
+      <section className="card">
+        <h2>{t(locale, "act.title")}</h2>
+        <p className="muted">{t(locale, "act.help")}</p>
+        <button className="btn btn-soft" onClick={() => setPanel("activity")}><IconHistory size={18} /> {t(locale, "act.open")}</button>
+        <h2 style={{ marginTop: 26 }}>{t(locale, "trash.title")}</h2>
+        <p className="muted">{t(locale, "trash.help")}</p>
+        <button className="btn btn-ghost" onClick={() => setPanel("trash")}><IconTrash size={18} /> {t(locale, "trash.open")}</button>
+      </section>
+      {panel === "activity" && <ActivityPanel {...props} onClose={() => setPanel(null)} />}
+      {panel === "trash" && <TrashPanel {...props} onClose={() => setPanel(null)} />}
+
+      <PeopleSection db={db} locale={locale} account={account} toast={toast} onLeft={onAccountsChanged} />
+
       <section className="card">
         <h2>{t(locale, "settings.theme")}</h2>
         <ThemePicker locale={locale} />
         <h2 style={{ marginTop: 26 }}>{t(locale, "settings.language")}</h2>
         <div className="chips">
-          {LOCALES.map((l) => <a key={l} lang={l} className="chip-btn" aria-pressed={l === locale} style={{ display: "inline-flex", alignItems: "center" }} href={`/${l}/dashboard#settings`}>{LOCALE_LABELS[l]}</a>)}
+          {LOCALES.map((l) => <a key={l} lang={l} className="chip-btn" aria-current={l === locale ? "true" : undefined} style={{ display: "inline-flex", alignItems: "center" }} href={`/${l}/dashboard#settings`}>{LOCALE_LABELS[l]}</a>)}
         </div>
       </section>
 
@@ -44,7 +61,7 @@ export function SettingsView({ db, locale, account, accounts, email, toast, onAc
           {accounts.map((a) => renaming === a.id ? (
             <li key={a.id}>
               <form onSubmit={save} style={{ display: "flex", gap: 8, width: "100%", flexWrap: "wrap" }}>
-                <input aria-label={t(locale, "settings.accountName")} required autoFocus value={name} onChange={(e) => setName(e.target.value)} style={{ flex: 1, minWidth: 140 }} className="input" />
+                <input aria-label={t(locale, "settings.accountName")} required autoFocus dir="auto" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} style={{ flex: 1, minWidth: 140 }} className="input" />
                 <button className="btn btn-sm btn-primary" disabled={busy}>{t(locale, "settings.save")}</button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => setRenaming(null)}>{t(locale, "acct.cancel")}</button>
               </form>
@@ -52,7 +69,7 @@ export function SettingsView({ db, locale, account, accounts, email, toast, onAc
           ) : (
             <li key={a.id} style={{ alignItems: "center" }}>
               <span>
-                <b>{a.name}</b>{a.id === account.id && <span className="muted"> · {t(locale, "acct.current")}</span>}
+                <b><bdi>{a.name}</bdi></b>{a.id === account.id && <span className="muted"> · {t(locale, "acct.current")}</span>}
                 <br /><span className="muted">{t(locale, a.kind === "shop" ? "mode.shop" : "mode.personal")}</span>
                 {a.role !== "owner" && <span className="chip" style={{ marginInlineStart: 6 }}>{t(locale, a.role === "viewer" ? "share.viewOnlyBadge" : "share.staff")}</span>}
               </span>
@@ -65,7 +82,7 @@ export function SettingsView({ db, locale, account, accounts, email, toast, onAc
         </ul>
         <button className="btn btn-soft" style={{ marginTop: 12 }} onClick={onAddAccount}>{t(locale, "settings.addAccount")}</button>
         {removing && (
-          <ConfirmDialog locale={locale} title={t(locale, "acct.removeQ", { name: removing.name })} body={t(locale, "acct.removeBody")}
+          <ConfirmDialog locale={locale} title={t(locale, "acct.removeQ", { name: removing.name })} body={t(locale, "acct.removeBody")} typeToConfirm={removing.name}
             confirmLabel={t(locale, "acct.removeYes")} cancelLabel={t(locale, "debt.cancel")} onCancel={() => setRemoving(null)}
             onConfirm={async () => {
               await deleteAccount(db, removing.id);
@@ -74,8 +91,6 @@ export function SettingsView({ db, locale, account, accounts, email, toast, onAc
             }} />
         )}
       </section>
-
-      <PeopleSection db={db} locale={locale} account={account} toast={toast} onLeft={onAccountsChanged} />
 
       <section className="card">
         <p className="muted" style={{ marginTop: 0 }}>{t(locale, "settings.signedInAs", { email })}</p>

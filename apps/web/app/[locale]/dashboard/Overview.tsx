@@ -7,11 +7,11 @@ import { Totals } from "./Totals";
 import { DebtItem } from "./DebtItem";
 import { IconPlus } from "../../components/Icons";
 
-export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQuick, go, canEdit }: AppCtx) {
+export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQuick, go, canEdit, reminded }: AppCtx) {
   const sum = summarize(debts);
   const shop = account.kind === "shop";
   const open = debts.filter((d) => d.status === "open");
-  const late = open.filter((d) => daysOverdue({ dueDate: d.due_date, status: "open" }) > 0);
+  const late = open.filter((d) => d.balance > 0 && daysOverdue({ dueDate: d.due_date, status: "open" }) > 0);
   // Money in different currencies is never added together: one line per currency.
   const owed = sumByCurrency(open, (d) => d.balance);
   const overdue = sumByCurrency(late, (d) => d.balance);
@@ -79,7 +79,7 @@ export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQ
           </div>
           <p className="muted" style={{ margin: "10px 0 6px" }}>{t(locale, "home.dueSoonHelp", { count: days })}</p>
           {due.length === 0 ? <p className="muted">{t(locale, "ins.allGood")}</p> : (
-            <div className="list">{due.slice(0, 8).map((d) => <DebtItem key={d.id} d={d} locale={locale} onOpen={() => openDebt(d.id)} onQuick={canEdit ? (k) => openQuick(d.id, k) : undefined} />)}</div>
+            <div className="list">{due.slice(0, 8).map((d) => <DebtItem key={d.id} d={d} locale={locale} reminded={reminded[d.id]} onOpen={() => openDebt(d.id)} onQuick={canEdit ? (k) => openQuick(d.id, k) : undefined} />)}</div>
           )}
         </section>
         <section className="card with-list">
@@ -88,7 +88,7 @@ export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQ
           </div>
           <div className="list">
             {[...debts].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5).map((d) => (
-              <DebtItem key={d.id} d={d} locale={locale} onOpen={() => openDebt(d.id)} onQuick={canEdit ? (k) => openQuick(d.id, k) : undefined} />
+              <DebtItem key={d.id} d={d} locale={locale} reminded={reminded[d.id]} onOpen={() => openDebt(d.id)} onQuick={canEdit ? (k) => openQuick(d.id, k) : undefined} />
             ))}
           </div>
         </section>

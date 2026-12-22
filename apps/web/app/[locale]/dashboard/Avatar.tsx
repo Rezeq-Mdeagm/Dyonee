@@ -35,6 +35,8 @@ export function Avatar({ name, photo, size = 40, style }: { name: string; photo?
   const url = usePhotoUrl(photo);
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [url]);
+  // A plain <img>: the picture is already small, and its private link changes every hour, so Next couldn't keep a copy of it.
+  /* eslint-disable @next/next/no-img-element */
   return (
     <span className={`avatar tone-${avatarTone(name)}`} aria-hidden="true" style={{ width: size, height: size, fontSize: Math.round(size * 0.42), overflow: "hidden", ...style }}>
       {url && !broken

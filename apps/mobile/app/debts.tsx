@@ -1,8 +1,9 @@
 import { useDeferredValue, useMemo, useState } from "react";
-import { FlatList, Pressable, Share, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, Share, View } from "react-native";
+import { Button } from "../components/Button";
 import { Text, TextInput } from "../components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { filterDebts, formatMoney, formatTotals, sumByCurrency, t, type DebtFilter, type DebtSort } from "@dyonee/core";
+import { balanceText, filterDebts, formatTotals, sumByCurrency, t, type DebtFilter, type DebtSort } from "@dyonee/core";
 import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
 import { Gate } from "../components/Gate";
@@ -21,7 +22,8 @@ export default function Debts() {
 
 function DebtsList() {
   const { locale, account, ui, c } = useApp();
-  const { debts } = useAccountData();
+  const { debts, error, reload } = useAccountData();
+  const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<DebtFilter>("all");
   const [sort, setSort] = useState<DebtSort>("due");
@@ -32,8 +34,8 @@ function DebtsList() {
   const total = formatTotals(sumByCurrency(rows.filter((d) => d.status === "open"), (d) => d.balance), locale);
 
   async function shareList() {
-    const text = rows.map((d) => `${d.contact?.name ?? ""}: ${formatMoney(d.balance, d.currency, locale)}${d.due_date ? ` (${d.due_date})` : ""}`).join("\n");
-    await Share.share({ message: `${account!.name}\n${text}\n= ${total}` });
+    const text = rows.map((d) => `${d.contact?.name ?? ""}: ${balanceText(locale, d.balance, d.currency)}${d.due_date ? ` (${d.due_date})` : ""}`).join("\n");
+    await Share.share({ message: `${account!.name}\n${text}\n= ${total}` }).catch(() => null);
   }
 
   return (
@@ -62,10 +64,11 @@ function DebtsList() {
           </Pressable>
         </View>
       </View>
-      {!debts ? <View style={{ paddingHorizontal: 16 }}><ListSkeleton /></View> : (
+      {!debts ? <View style={{ paddingHorizontal: 16, gap: 10 }}>{error ? <><Text style={ui.error}>{error}</Text><Button ghost title={t(locale, "common.retry")} onPress={reload} /></> : <ListSkeleton />}</View> : (
         <FlatList data={rows} keyExtractor={(d) => d.id} renderItem={({ item, index }) => <DebtItem d={item} first={index === 0} last={index === rows.length - 1} />}
           initialNumToRender={12} maxToRenderPerBatch={12} windowSize={9} removeClippedSubviews keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 124 }}
+          refreshControl={<RefreshControl refreshing={refreshing} tintColor={c.primary} onRefresh={async () => { setRefreshing(true); await reload(); setRefreshing(false); }} />}
           ListEmptyComponent={<Text style={[ui.muted, { textAlign: "center", marginTop: 32 }]}>{debts.length ? t(locale, "list.noResults") : t(locale, "debt.empty")}</Text>} />
       )}
       <TabBar />

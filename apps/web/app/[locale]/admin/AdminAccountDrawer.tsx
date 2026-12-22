@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  adminAccountContacts, adminAccountDebts, adminDeleteAccount, adminDeleteDebt, adminRenameAccount, balanceText, errorText, formatDateTime, t,
+  adminAccountContacts, adminAccountDebts, adminDeleteAccount, adminDeleteDebt, adminRenameAccount, balanceText, dateFormat, errorText, formatDateTime, t,
   type AdminAccountRow, type AdminContactRow, type AdminDebtRow, type Locale,
 } from "@dyonee/core";
 import { IconClose } from "../../components/Icons";
+import { Overlay } from "../../components/Overlay";
 import { ConfirmDialog } from "../dashboard/ConfirmDialog";
-import { formatDate } from "../dashboard/DebtItem";
 import { AdminPeople } from "./AdminPeople";
 
 type Ask =
@@ -35,12 +35,6 @@ export function AdminAccountDrawer({ db, locale, account, onClose, onChanged, to
   }, [db, account.id, locale]);
   useEffect(() => { load(); }, [load]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !ask && !document.querySelector("[role=alertdialog]")) onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, ask]);
-
   async function act(fn: () => Promise<void>) {
     setBusy(true); setError(null);
     try { await fn(); await load(); await onChanged(); }
@@ -49,10 +43,11 @@ export function AdminAccountDrawer({ db, locale, account, onClose, onChanged, to
   }
 
   const date = (iso: string) => formatDateTime(locale, iso);
+  const day = (iso: string) => dateFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso.slice(0, 10) + "T12:00:00"));
 
   return (
-    <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="acc-title" style={{ width: "min(620px, 100%)" }}>
+    <Overlay place="end" onClose={onClose} locked={busy}>
+      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="acc-title" tabIndex={-1} style={{ width: "min(620px, 100%)" }}>
         <div className="drawer-head">
           <div>
             <h2 id="acc-title" style={{ fontSize: 20, margin: 0 }}>{account.name}</h2>
@@ -91,7 +86,7 @@ export function AdminAccountDrawer({ db, locale, account, onClose, onChanged, to
                       <td>
                         <b>{d.contact_name}</b>{d.title && <span className="muted"> · {d.title}</span>}
                         <div className="muted" style={{ fontSize: 12 }}>
-                          {t(locale, `admin.dir.${d.direction}`)} · {d.due_date ? t(locale, "debt.dueOn", { date: formatDate(locale, d.due_date) }) : t(locale, "debt.noDue")}
+                          {t(locale, `admin.dir.${d.direction}`)} · {d.due_date ? t(locale, "debt.dueOn", { date: day(d.due_date) }) : t(locale, "debt.noDue")}
                         </div>
                       </td>
                       <td className="num"><b>{balanceText(locale, d.balance, d.currency)}</b></td>
@@ -140,6 +135,6 @@ export function AdminAccountDrawer({ db, locale, account, onClose, onChanged, to
           confirmLabel={t(locale, "admin.deleteAccount")} cancelLabel={t(locale, "debt.cancel")} onCancel={() => setAsk(null)}
           onConfirm={async () => { await adminDeleteAccount(db, account.id); setAsk(null); await onChanged(); onClose(); }} />
       )}
-    </div>
+    </Overlay>
   );
 }

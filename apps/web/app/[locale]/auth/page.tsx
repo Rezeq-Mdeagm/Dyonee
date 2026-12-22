@@ -4,6 +4,11 @@ import { SiteHeader } from "../../components/SiteHeader";
 import { AppMock } from "../../components/AppMock";
 import { AuthForm } from "./AuthForm";
 
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  return isLocale(locale) ? { title: t(locale, "auth.signIn") } : {};
+}
+
 export default async function AuthPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();

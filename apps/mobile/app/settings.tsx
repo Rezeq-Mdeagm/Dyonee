@@ -1,11 +1,12 @@
-import { useState } from "react";
-import { Alert, Pressable, ScrollView, Switch, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, AppState, Linking, Pressable, ScrollView, Switch, View } from "react-native";
 import { Text } from "../components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { deleteAccount, t, updateAccount, type AccountRow } from "@dyonee/core";
+import { deleteAccount, errorText, t, updateAccount, type AccountRow } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
-import { IconLogout } from "../components/Icons";
+import { IconHistory, IconLogout, IconTrash } from "../components/Icons";
+import { remindersAllowed, type Allowed } from "../lib/notifications";
 import { useApp } from "../lib/app";
 import { Gate } from "../components/Gate";
 import { TabBar } from "../components/TabBar";
@@ -22,36 +23,46 @@ export default function SettingsScreen() {
 }
 
 function Settings() {
-  const { locale, ui, c, themeChoice, setThemeChoice, account, accounts, reloadAccounts, session, pushToken, enablePush } = useApp();
+  const { locale, ui, c, themeChoice, setThemeChoice, account, accounts, reloadAccounts, session, toast } = useApp();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [saved, setSaved] = useState(false);
   const lock = useLock();
 
-  function askRemove(a: AccountRow) {
-    Alert.alert(t(locale, "acct.removeQ", { name: a.name }), t(locale, "acct.removeBody"), [
-      { text: t(locale, "debt.cancel"), style: "cancel" },
-      { text: t(locale, "acct.removeYes"), style: "destructive", onPress: async () => {
-        if (!supabase) return;
-        try { await deleteAccount(supabase, a.id); await reloadAccounts(); }
-        catch (e) { Alert.alert(t(locale, "common.error", { message: (e as Error).message })); }
-      } },
-    ]);
+  // An account is gone for good, with everything in it, so its name has to be typed first.
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function remove(a: AccountRow) {
+    if (!supabase) return;
+    setBusy(true);
+    try { await deleteAccount(supabase, a.id); setRemoving(null); await reloadAccounts(); }
+    catch (e) { toast(errorText(locale, e)); }
+    finally { setBusy(false); }
   }
 
   async function save() {
     if (!supabase || !renaming || !name.trim()) return;
-    await updateAccount(supabase, renaming, { name: name.trim() });
-    await reloadAccounts();
-    setRenaming(null);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    try {
+      await updateAccount(supabase, renaming, { name: name.trim() });
+      await reloadAccounts();
+      setRenaming(null);
+      toast(t(locale, "acct.renamed"));
+    } catch (e) { toast(errorText(locale, e)); }
   }
 
   return (
     <SafeAreaView style={ui.screen} edges={["top"]}>
       <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
         <Text style={ui.h1}>{t(locale, "nav.settings")}</Text>
+
+        <View style={ui.card}>
+          <Text style={ui.h2}>{t(locale, "act.title")}</Text>
+          <Text style={ui.muted}>{t(locale, "act.help")}</Text>
+          <Button kind="soft" title={t(locale, "act.open")} icon={<IconHistory color={c.primary} size={18} />} onPress={() => router.push("/activity")} />
+          <Text style={[ui.h2, { marginTop: 10 }]}>{t(locale, "trash.title")}</Text>
+          <Text style={ui.muted}>{t(locale, "trash.help")}</Text>
+          <Button ghost title={t(locale, "trash.open")} icon={<IconTrash color={c.ink} size={18} />} onPress={() => router.push("/trash")} />
+        </View>
 
         <View style={ui.card}>
           <Text style={ui.h2}>{t(locale, "settings.theme")}</Text>
@@ -62,13 +73,22 @@ function Settings() {
 
         <View style={ui.card}>
           <Text style={ui.h2}>{t(locale, "settings.accounts")}</Text>
-          {saved && <Text style={{ color: c.paid, fontWeight: "600", textAlign: "left" }}>✓ {t(locale, "acct.renamed")}</Text>}
           {accounts?.map((a) => renaming === a.id ? (
             <View key={a.id} style={{ gap: 8 }}>
-              <Field label={t(locale, "settings.accountName")} value={name} onChangeText={setName} autoFocus />
+              <Field label={t(locale, "settings.accountName")} value={name} onChangeText={setName} autoFocus maxLength={200} />
               <View style={{ flexDirection: "row", gap: 8 }}>
                 <Button flex title={t(locale, "settings.save")} onPress={save} disabled={!name.trim()} />
                 <Button flex kind="soft" title={t(locale, "acct.cancel")} onPress={() => setRenaming(null)} />
+              </View>
+            </View>
+          ) : removing === a.id ? (
+            <View key={a.id} style={{ gap: 8 }}>
+              <Text style={ui.label}>{t(locale, "acct.removeQ", { name: a.name })}</Text>
+              <Text style={ui.muted}>{t(locale, "acct.removeBody")}</Text>
+              <Field label={t(locale, "acct.typeName", { name: a.name })} value={typed} onChangeText={setTyped} autoFocus autoCorrect={false} />
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <Button flex kind="danger" title={t(locale, "acct.removeYes")} onPress={() => remove(a)} busy={busy} disabled={typed.trim() !== a.name.trim()} />
+                <Button flex kind="soft" title={t(locale, "acct.cancel")} onPress={() => setRemoving(null)} disabled={busy} />
               </View>
             </View>
           ) : (
@@ -78,11 +98,11 @@ function Settings() {
                 <Text style={ui.muted}>{t(locale, a.kind === "shop" ? "mode.shop" : "mode.personal")}{a.role !== "owner" ? ` · ${t(locale, a.role === "viewer" ? "share.viewOnlyBadge" : "share.staff")}` : ""}</Text>
               </View>
               {a.role === "owner" && <>
-              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { setRenaming(a.id); setName(a.name); }}
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { setRemoving(null); setRenaming(a.id); setName(a.name); }}
                 style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: c.primarySoft }}>
                 <Text style={{ color: c.primary, fontWeight: "600" }}>{t(locale, "acct.rename")}</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => askRemove(a)}
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { setRenaming(null); setRemoving(a.id); setTyped(""); }}
                 style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: c.overdueBg }}>
                 <Text style={{ color: c.overdue, fontWeight: "600" }}>{t(locale, "acct.remove")}</Text>
               </Pressable>
@@ -104,15 +124,29 @@ function Settings() {
           <Text style={ui.muted}>{t(locale, "lock.help")}</Text>
         </View>
 
-        <View style={ui.card}>
-          <Text style={ui.h2}>{t(locale, "settings.notifications")}</Text>
-          {pushToken ? <Text style={ui.muted}>{t(locale, "settings.pushOn")}</Text> : <Button title={t(locale, "settings.pushOff")} onPress={() => enablePush().catch(() => null)} />}
-        </View>
+        <Reminders />
 
         <Text style={ui.muted}>{t(locale, "settings.signedInAs", { email: session?.user.email ?? "" })}</Text>
         <Button kind="danger" title={t(locale, "auth.signOut")} icon={<IconLogout color={c.overdue} size={20} />} onPress={() => router.push("/sign-out")} />
       </ScrollView>
       <TabBar />
     </SafeAreaView>
+  );
+}
+
+/** Says whether this phone will really show the reminders, and leads to the place where that can be changed. */
+function Reminders() {
+  const { locale, ui } = useApp();
+  const [allowed, setAllowed] = useState<Allowed | null>(null);
+  const check = useCallback((ask = false) => { remindersAllowed(ask).then(setAllowed, () => null); }, []);
+  // Coming back from the phone's settings can have changed it.
+  useEffect(() => { check(); const sub = AppState.addEventListener("change", (s) => { if (s === "active") check(); }); return () => sub.remove(); }, [check]);
+  if (!allowed) return null;
+  return (
+    <View style={ui.card}>
+      <Text style={ui.h2}>{t(locale, "settings.notifications")}</Text>
+      {allowed === "ask" ? <Button kind="soft" title={t(locale, "settings.pushOff")} onPress={() => check(true)} /> : <Text style={ui.muted}>{t(locale, allowed === "on" ? "settings.remindersOn" : "settings.remindersOff")}</Text>}
+      {allowed === "off" && <Button ghost title={t(locale, "settings.phoneSettings")} onPress={() => { Linking.openSettings(); }} />}
+    </View>
   );
 }

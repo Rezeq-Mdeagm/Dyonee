@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useMemo, useState } from "react";
 import { debtsToCsv, filterDebts, formatTotals, sumByCurrency, t, type DebtFilter, type DebtSort } from "@dyonee/core";
+import { csvName, downloadCsv } from "../../../lib/download";
 import type { AppCtx } from "./DashboardApp";
 import { DebtItem } from "./DebtItem";
 import { IconDownload, IconSearch } from "../../components/Icons";
@@ -9,7 +10,7 @@ import { IconDownload, IconSearch } from "../../components/Icons";
 const FILTERS: DebtFilter[] = ["all", "open", "overdue", "soon", "paid"];
 const SORTS: DebtSort[] = ["due", "amount", "name", "recent"];
 
-export function DebtsView({ locale, account, debts, openDebt, openQuick, canEdit }: AppCtx) {
+export function DebtsView({ locale, account, debts, openDebt, openQuick, canEdit, reminded }: AppCtx) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<DebtFilter>("all");
   const [sort, setSort] = useState<DebtSort>("due");
@@ -19,11 +20,7 @@ export function DebtsView({ locale, account, debts, openDebt, openQuick, canEdit
   const rows = useMemo(() => [...filterDebts(debts, search, filter, sort)].sort((a, b) => Number(a.status === "paid") - Number(b.status === "paid")), [debts, search, filter, sort]);
 
   function exportCsv() {
-    const csv = debtsToCsv(rows, [t(locale, "col.name"), t(locale, "debt.phone"), t(locale, "debt.note"), t(locale, "col.balance"), t(locale, "col.currency"), t(locale, "col.due"), t(locale, "col.status")]);
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: `dyonee-${new Date().toISOString().slice(0, 10)}.csv` });
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(debtsToCsv(rows, [t(locale, "col.name"), t(locale, "col.phone"), t(locale, "col.for"), t(locale, "col.balance"), t(locale, "col.currency"), t(locale, "col.due"), t(locale, "col.status")], locale), csvName(account.name));
   }
 
   return (
@@ -51,7 +48,7 @@ export function DebtsView({ locale, account, debts, openDebt, openQuick, canEdit
       {rows.length === 0 ? (
         <div className="card empty"><p className="muted">{debts.length ? t(locale, "list.noResults") : t(locale, "debt.empty")}</p></div>
       ) : (
-        <div className="list panel">{rows.map((d) => <DebtItem key={d.id} d={d} locale={locale} onOpen={() => openDebt(d.id)} onQuick={canEdit ? (k) => openQuick(d.id, k) : undefined} />)}</div>
+        <div className="list panel">{rows.map((d) => <DebtItem key={d.id} d={d} locale={locale} reminded={reminded[d.id]} onOpen={() => openDebt(d.id)} onQuick={canEdit ? (k) => openQuick(d.id, k) : undefined} />)}</div>
       )}
     </section>
   );

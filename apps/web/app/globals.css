@@ -8,7 +8,7 @@
   --hero-debt: #ff9d92; --hero-paid: #5eead4;
   --gold: #f5b83d; --gold-ink: #2a1d00;
   --overdue: #b3380f; --overdue-bg: #fdeae0; --paid: #0b7468; --paid-bg: #d9f3ed; --soon: #4338ca; --soon-bg: #ecebfc;
-  --bar-2: #9fb0f9; --amber: #d97706;
+  --bar-2: #9fb0f9; --amber: #d97706; --amber-ink: #b45309; /* the same color for small text, dark enough to read */
   /* red = money owed (debts), green (--paid) = money paid back, everywhere */
   --debt: #cf2424; --debt-bg: #fee2e2;
   --shadow: 0 1px 2px rgba(23,21,46,.05);
@@ -22,7 +22,7 @@
   --ink: #eeedfb; --muted: #a8a5c6; --primary: #a09bff; --primary-ink: #14113a; --primary-soft: #2a2756;
   --hero: #272168; --hero-2: #342c8a; --hero-ink: #ffffff; --hero-muted: #c3bff0;
   --overdue: #fdb48c; --overdue-bg: #3e2317; --paid: #5eead4; --paid-bg: #12332f; --soon: #b1adff; --soon-bg: #2a2756;
-  --bar-2: #4b55b8; --amber: #fbbf24;
+  --bar-2: #4b55b8; --amber: #fbbf24; --amber-ink: #fbbf24;
   --debt: #ff8a80; --debt-bg: #3b1518;
   --shadow: none;
   --shadow-up: 0 12px 40px rgba(0,0,0,.5);
@@ -80,7 +80,7 @@ h1, h2, h3 { line-height: 1.2; margin: 0; text-wrap: balance; }
 .search-box input { flex: 1; min-width: 0; width: 100%; min-height: 44px; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 16px; font-weight: 400; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip-btn { min-height: 38px; padding-inline: 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); cursor: pointer; font-size: 14px; white-space: nowrap; }
-.chip-btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+.chip-btn:is([aria-pressed="true"], [aria-checked="true"], [aria-current="true"]) { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
 .chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding: 3px 4px; }
 .chips.scroll::-webkit-scrollbar { display: none; }
 .chips.scroll .chip-btn { flex-shrink: 0; }
@@ -100,6 +100,9 @@ h1, h2, h3 { line-height: 1.2; margin: 0; text-wrap: balance; }
 .notice.info { color: var(--primary); background: var(--primary-soft); }
 .notice svg { flex-shrink: 0; margin-top: 1px; }
 .row-amount.credit, .credit-text { color: var(--paid) !important; }
+/* A message with one button at its end. */
+.with-btn { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.with-btn .btn { flex-shrink: 0; }
 .error { color: var(--overdue); background: var(--overdue-bg); padding: 11px 14px; border-radius: 12px; font-size: 14px; margin: 0 0 12px; overflow-wrap: anywhere; }
 .card { background: var(--surface); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); min-width: 0; }
 
@@ -229,6 +232,10 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .kpi-label { font-size: 14px; color: var(--muted); }
 .kpi-value { font-size: 30px; font-weight: 700; margin-block: 4px; }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; align-items: start; }
+/* Settings: cards of very different heights stack in columns, without holes between them. */
+.settings-grid { columns: 2 380px; column-gap: 16px; }
+.settings-grid > .card { break-inside: avoid; margin-bottom: 16px; }
+.settings-grid .muted + .btn { margin-top: 2px; }
 .bottom-nav { display: none; }
 
 .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
@@ -254,7 +261,7 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .row-sub { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); min-width: 0; margin-top: 1px; }
 .row-sub .state { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-note { flex: 0 1 auto; min-width: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row-bell { color: var(--soon); display: inline-flex; flex-shrink: 0; }
+.row-bell { color: var(--soon); display: inline-flex; flex-shrink: 0; } .row-bell.sent { color: var(--muted); }
 .state.overdue { color: var(--overdue); font-weight: 600; flex-shrink: 0; max-width: 100%; }
 .state.soon { color: var(--soon); font-weight: 600; }
 .row-amount { font-weight: 600; font-size: 17px; text-align: end; color: var(--debt); flex-shrink: 0; white-space: nowrap; }
@@ -300,9 +307,31 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 [dir="rtl"] .drawer { animation-name: slide-in-rtl; }
 @keyframes slide-in-rtl { from { transform: translateX(-48px); opacity: .4; } }
 @keyframes rise { from { transform: translateY(20px); opacity: .4; } }
+.drawer:focus, .dialog:focus { outline: none; }
 .drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
 .section { background: var(--surface); border-radius: 18px; padding: 16px; margin-bottom: 12px; }
 .toast { position: fixed; bottom: 96px; inset-inline: 0; margin-inline: auto; width: fit-content; max-width: 90vw; background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 14px; font-weight: 600; z-index: 60; box-shadow: var(--shadow-up); animation: rise .22s var(--ease); }
+
+.toast.with-btn { padding-block: 6px; padding-inline-end: 6px; }
+.toast button { min-height: 38px; padding-inline: 14px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--bg) 18%, transparent); color: inherit; font-weight: 700; cursor: pointer; }
+
+/* People to pick from while typing a name, and a customer's other debts. */
+.list.picks { margin: 0 0 14px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.picks .row-btn { min-height: 54px; padding: 8px 12px; } .picks .muted { font-size: 13px; } .picks .row-btn.new { color: var(--primary); font-weight: 600; }
+.picked-who { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 4px; border-radius: 14px; background: var(--paid-bg); font-size: 14px; }
+.picked-who b { color: var(--paid); }
+.remove-row { justify-content: center; margin-block: 4px 12px; } .remove-row .btn { flex: 1; color: var(--overdue); }
+
+/* Trash and activity: one line each, on one sheet. */
+.trash-list, .act-list { list-style: none; margin-top: 0; padding: 4px 16px; }
+.trash-list li { display: flex; align-items: center; gap: 12px; padding-block: 12px; } .trash-list .muted { font-size: 13px; }
+.trash-list li + li, .act-list li + li { border-top: 1px solid var(--line); }
+.act-list li > * { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; }
+.act-list button { cursor: pointer; } @media (hover: hover) { .act-list button:hover .act-title { text-decoration: underline; text-underline-offset: 3px; } }
+.act-title { display: block; font-weight: 600; font-size: 15px; } .act-list .muted { font-size: 13px; overflow-wrap: anywhere; } .act-list .num { flex-shrink: 0; }
+.act-icon { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; flex-shrink: 0; background: var(--surface-2); color: var(--muted); }
+.act-icon.payment { background: var(--paid-bg); color: var(--paid); } .act-icon.charge { background: var(--primary-soft); color: var(--primary); }
+.act-icon.debt_deleted, .act-icon.customer_deleted, .act-icon.trash_emptied { background: var(--overdue-bg); color: var(--overdue); }
 
 /* ---------- Admin ---------- */
 .figures { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 20px; background: var(--hero); color: #fff; border-radius: 22px; }
@@ -322,11 +351,11 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .check-row input { width: 20px; height: 20px; accent-color: var(--primary); }
 
 /* Insights: who to remind first / due this week */
-.ins-list { display: flex; flex-direction: column; margin-inline: -8px; }
+.ins-list { list-style: none; padding: 0; margin: 0 -8px; } .ins-list li { display: flex; align-items: center; gap: 6px; } .ins-list .quick-btn { flex-shrink: 0; margin-inline-end: 8px; }
 .ins-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 8px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 @media (hover: hover) { .ins-row:hover { background: var(--surface-2); } }
 .ins-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.ins-sub { display: block; font-size: 13px; font-weight: 600; }
+.ins-sub { display: block; font-size: 13px; color: var(--muted); } .ins-sub b { font-weight: 600; }
 
 /* Account switcher */
 .acct-switch { position: relative; min-width: 0; }
@@ -335,7 +364,7 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .acct-btn > svg { flex-shrink: 0; }
 .acct-avatar { width: 34px; height: 34px; font-size: 15px; border-radius: 10px; }
 .acct-text { display: flex; flex-direction: column; line-height: 1.2; max-width: 180px; min-width: 0; }
-.acct-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.acct-text b { align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .acct-label { font-size: 12px; color: var(--muted); }
 .acct-menu { position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 45; width: max-content; min-width: 260px; max-width: calc(100vw - 32px); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-up); padding: 6px; animation: rise .16s var(--ease); }
 .acct-menu-title { font-size: 12px; color: var(--muted); padding: 6px 10px; }
@@ -360,6 +389,8 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .role-pick button[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); }
 .role-pick b { display: block; margin-bottom: 2px; }
 .role-pick span { font-size: 13px; color: var(--muted); }
+.code { letter-spacing: .06em; font-weight: 600; }
+.code-field { width: 220px; margin: 0; } .code-field input { text-transform: uppercase; letter-spacing: .12em; font-weight: 600 !important; }
 .invite-card { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px; border-radius: 18px; background: var(--primary-soft); }
 
 /* ---------- Tablets and phones ---------- */
@@ -392,6 +423,7 @@ input::-ms-reveal, input::-ms-clear { display: none; }
   .money-sub { font-size: 19px; }
   .kpi-value { font-size: 26px; }
   .card { padding: 16px; } .card.with-list .list { margin-inline: -16px; }
+  .settings-grid { columns: auto; } .code-field { width: 100%; }
   .row-wrap { padding-inline-end: 10px; } .row-btn { padding-inline: 14px 10px; gap: 11px; }
   /* Add and pay sit together as one slim control, so names and amounts keep their room. */
   .row-quick { flex-direction: column; gap: 0; border-radius: 12px; overflow: hidden; }

@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { avatarTone, dateFormat, ageBuckets, currenciesIn, formatMoney, insightSummary, t, topContacts, type CurrencyCode, type InsightDebt } from "@dyonee/core";
+import { ageBuckets, currenciesIn, dateFormat, formatMoney, insightSummary, remindedText, reminderLinks, t, topContacts, type CurrencyCode, type InsightDebt } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
+import { IconSend } from "../../components/Icons";
+import { Avatar } from "./Avatar";
 
 const AGE_KEYS = ["current", "d1to30", "d31to60", "d60plus"] as const;
 const AGE_COLORS: Record<(typeof AGE_KEYS)[number], string> = { current: "var(--amber)", d1to30: "#f87171", d31to60: "var(--debt)", d60plus: "#7f1d1d" };
 const LIST_MAX = 5;
 
-export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDebt }: AppCtx) {
+export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDebt, reminded, remind }: AppCtx) {
   // Different currencies are never added together: pick which one to look at.
   const used = currenciesIn([...allDebts, ...allTxs]);
   const [picked, setPicked] = useState<CurrencyCode>(used[0]!);
@@ -32,23 +34,32 @@ export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDe
     : Math.abs(s.changePct) < 5 ? t(locale, "ins.vsSame")
     : t(locale, s.changePct > 0 ? "ins.vsUp" : "ins.vsDown", { pct: Math.abs(s.changePct) });
 
+  const byId = new Map(debts.map((d) => [d.id, d]));
+  /** The WhatsApp reminder for one of the rows below, when the customer has a phone number. */
+  const reminder = (r: InsightDebt) => (shop ? reminderLinks(byId.get(r.id)?.contact?.phone, t(locale, "reminder.message", { name: r.name, from: account.name, amount: money(r.balance) }))?.whatsapp : undefined);
   const list = (rows: InsightDebt[], sub: (r: InsightDebt) => string, color: string) => (
-    <>
-      <div className="ins-list">
-        {rows.slice(0, LIST_MAX).map((r) => (
-          <button key={r.id} className="ins-row" onClick={() => openDebt(r.id)}>
-            <span className={`avatar tone-${avatarTone(r.name)}`} aria-hidden="true">{r.name.trim().charAt(0).toUpperCase()}</span>
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <b className="ins-name">{r.name}</b>
-              <span className="ins-sub" style={{ color }}>{sub(r)}</span>
-            </span>
-            <b className="num">{money(r.balance)}</b>
-          </button>
-        ))}
-      </div>
-      {rows.length > LIST_MAX && <p className="muted" style={{ marginTop: 8 }}>{t(locale, "ins.more", { count: rows.length - LIST_MAX })}</p>}
-    </>
+    <ul className="ins-list">
+      {rows.map((r) => {
+        const link = reminder(r);
+        const sent = remindedText(locale, reminded[r.id]);
+        return (
+          <li key={r.id}>
+            <button className="ins-row" onClick={() => openDebt(r.id)}>
+              <Avatar name={r.name} photo={byId.get(r.id)?.contact?.photo_path} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <bdi className="ins-name">{r.name}</bdi>
+                <span className="ins-sub"><b style={{ color }}>{sub(r)}</b>{sent && <> · {sent}</>}</span>
+              </span>
+              <b className="num">{money(r.balance)}</b>
+            </button>
+            {link && <a className="quick-btn" href={link} target="_blank" rel="noreferrer" onClick={() => remind(r.id, "whatsapp")} aria-label={t(locale, "remind.send", { name: r.name })} title={t(locale, "remind.send", { name: r.name })}><IconSend size={17} /></a>}
+          </li>
+        );
+      })}
+    </ul>
   );
+  const [allLate, setAllLate] = useState(false);
+  const late = allLate ? s.late : s.late.slice(0, LIST_MAX);
 
   return (
     <>
@@ -84,14 +95,15 @@ export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDe
           {s.late.length === 0 ? <p className="notice ok">{t(locale, "ins.allGood")}</p> : (
             <>
               <p className="muted" style={{ marginTop: 0 }}>{t(locale, "ins.remindHelp")}</p>
-              {list(s.late, (r) => t(locale, "ins.daysLate", { count: r.days }), "var(--overdue)")}
+              {list(late, (r) => t(locale, "ins.daysLate", { count: r.days }), "var(--overdue)")}
+              {s.late.length > late.length && <button className="btn btn-sm btn-soft" style={{ marginTop: 8 }} onClick={() => setAllLate(true)}>{t(locale, "ins.more", { count: s.late.length - late.length })}</button>}
             </>
           )}
         </section>
         <section className="card">
           <h2>{t(locale, "ins.thisWeek")}</h2>
           {s.soon.length === 0 ? <p className="muted">{t(locale, "ins.nothingThisWeek")}</p>
-            : list(s.soon, (r) => r.days === 0 ? t(locale, "ins.dueToday") : t(locale, "ins.dueIn", { count: r.days }), "var(--amber)")}
+            : list(s.soon, (r) => r.days === 0 ? t(locale, "ins.dueToday") : t(locale, "ins.dueIn", { count: r.days }), "var(--amber-ink)")}
         </section>
       </div>
 
@@ -138,9 +150,9 @@ export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDe
               {top.top.map((c) => {
                 const pct = s.total > 0 ? Math.round((c.balance / s.total) * 100) : 0;
                 return (
-                  <div key={c.name} style={{ marginBottom: 12 }}>
+                  <div key={c.id} style={{ marginBottom: 12 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 14 }}>
-                      <span>{c.name}</span>
+                      <bdi>{c.name}</bdi>
                       <span><b className="num">{money(c.balance)}</b> <span className="muted num">· {pct}%</span></span>
                     </div>
                     <div className="progress" style={{ marginBlock: 6 }}><div style={{ width: `${pct}%`, background: "var(--debt)" }} /></div>

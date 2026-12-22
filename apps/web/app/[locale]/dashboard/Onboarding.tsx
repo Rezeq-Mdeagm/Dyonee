@@ -24,8 +24,8 @@ export function Onboarding({ db, locale, onCreated, onCancel }: {
   return (
     <form className="card auth-card" onSubmit={submit}>
       <h1 style={{ fontSize: 26 }}>{t(locale, "onb.title")}</h1>
-      <p className="muted">{t(locale, "onb.question")}</p>
-      <div style={{ display: "grid", gap: 10, marginBottom: 16 }}>
+      <p className="muted" id="onb-kind">{t(locale, "onb.question")}</p>
+      <div role="radiogroup" aria-labelledby="onb-kind" style={{ display: "grid", gap: 10, marginBottom: 16 }}>
         {(["shop", "personal"] as const).map((k) => (
           <label key={k} className="section" style={{ display: "flex", gap: 12, cursor: "pointer", margin: 0, borderColor: kind === k ? "var(--primary)" : undefined, borderWidth: 2 }}>
             <input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} />
@@ -34,7 +34,7 @@ export function Onboarding({ db, locale, onCreated, onCancel }: {
         ))}
       </div>
       <label className="field">{t(locale, "onb.name")}
-        <input required value={name} onChange={(e) => setName(e.target.value)} />
+        <input required dir="auto" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="cta-row">

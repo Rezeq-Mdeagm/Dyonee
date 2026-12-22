@@ -1,7 +1,12 @@
 import { notFound } from "next/navigation";
-import { isLocale } from "@dyonee/core";
+import { isLocale, t } from "@dyonee/core";
 import { SiteHeader } from "../../components/SiteHeader";
 import { ResetForm } from "./ResetForm";
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  return isLocale(locale) ? { title: t(locale, "auth.newPassword") } : {};
+}
 
 export default async function ResetPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;

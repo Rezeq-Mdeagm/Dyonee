@@ -25,7 +25,7 @@ export const fromSchedule = (s: Schedule) => ({
 });
 
 export function remindLabel(locale: Locale, days: number) {
-  return days === 0 ? t(locale, "debt.remindSameDay") : t(locale, "debt.remindBefore", { days });
+  return days === 0 ? t(locale, "debt.remindSameDay") : t(locale, "debt.remindBefore", { count: days });
 }
 
 // In the person's own time zone, so +7 late at night is still 7 days from their today.
@@ -41,9 +41,9 @@ export function ScheduleFields({ locale, value, onChange }: { locale: Locale; va
       <div className="field" role="radiogroup" aria-label={t(locale, "debt.dueDate")}>
         {t(locale, "debt.dueDate")}
         <div className="chips">
-          <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "none"} aria-pressed={value.kind === "none"} onClick={() => set({ kind: "none", due: "" })}>{t(locale, "debt.noDue")}</button>
-          <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "once"} aria-pressed={value.kind === "once"} onClick={() => set({ kind: "once", due: value.due || in7 })}>{t(locale, "debt.oneTime")}</button>
-          <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "repeat"} aria-pressed={value.kind === "repeat"}
+          <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "none"} onClick={() => set({ kind: "none", due: "" })}>{t(locale, "debt.noDue")}</button>
+          <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "once"} onClick={() => set({ kind: "once", due: value.due || in7 })}>{t(locale, "debt.oneTime")}</button>
+          <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "repeat"}
             onClick={() => set({ kind: "repeat", repeat: value.repeat || String(new Date().getDate()) })}>{t(locale, "debt.repeating")}</button>
         </div>
       </div>
@@ -52,8 +52,8 @@ export function ScheduleFields({ locale, value, onChange }: { locale: Locale; va
         <div className="field">
           <input type="date" aria-label={t(locale, "debt.dueDate")} value={value.due} onChange={(e) => set({ due: e.target.value })} />
           <div className="chips" style={{ marginTop: 8 }}>
-            <button type="button" className="chip-btn" aria-pressed={value.due === in7} onClick={() => set({ due: in7 })}>+7</button>
-            <button type="button" className="chip-btn" aria-pressed={value.due === in30} onClick={() => set({ due: in30 })}>+30</button>
+            <button type="button" className="chip-btn" aria-pressed={value.due === in7} onClick={() => set({ due: in7 })}>{t(locale, "home.days", { count: 7 })}</button>
+            <button type="button" className="chip-btn" aria-pressed={value.due === in30} onClick={() => set({ due: in30 })}>{t(locale, "home.days", { count: 30 })}</button>
           </div>
         </div>
       ) : (

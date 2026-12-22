@@ -28,7 +28,7 @@ export function AccountSwitcher({ locale, accounts, current, onPick, onAdd }: {
         <span className="avatar acct-avatar" aria-hidden="true">{current.name.trim().charAt(0).toUpperCase()}</span>
         <span className="acct-text">
           <span className="acct-label">{t(locale, "acct.label")}</span>
-          <b>{current.name}</b>
+          <b dir="auto">{current.name}</b>
         </span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
@@ -39,7 +39,7 @@ export function AccountSwitcher({ locale, accounts, current, onPick, onAdd }: {
             <button key={a.id} role="menuitemradio" aria-checked={a.id === current.id} className="acct-item"
               onClick={() => { setOpen(false); if (a.id !== current.id) onPick(a.id); }}>
               <span className="avatar acct-avatar" aria-hidden="true">{a.name.trim().charAt(0).toUpperCase()}</span>
-              <span style={{ flex: 1, minWidth: 0 }}><b className="ins-name">{a.name}</b><span className="muted" style={{ fontSize: 13 }}>{kind(a)}</span></span>
+              <span style={{ flex: 1, minWidth: 0 }}><b className="ins-name"><bdi>{a.name}</bdi></b><span className="muted" style={{ fontSize: 13 }}>{kind(a)}</span></span>
               {a.id === current.id && <span aria-hidden="true" style={{ color: "var(--primary)", fontWeight: 700 }}>✓</span>}
             </button>
           ))}

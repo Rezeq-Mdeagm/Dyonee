@@ -1,78 +1,73 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { errorText, currencySymbol, PAYMENT_METHODS, addCharge, formatMoney, recordPayment, t, toMinor, type PaymentMethod } from "@dyonee/core";
+import {
+  PAYMENT_METHODS, addCharge, balanceText, currencySymbol, findsDebt, formatMoney, localIsoDate, momentOf, onceKey, recordPayment, saveErrorText, t, toMinor, type PaymentMethod,
+} from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { IconCheck, IconClose, IconSearch } from "../../components/Icons";
+import { Overlay } from "../../components/Overlay";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Avatar } from "./Avatar";
+import { WhenField } from "./WhenField";
 
 export type QuickKind = "add" | "pay";
-type Kind = QuickKind;
 
 /** Add to a debt or record a payment for any customer, without opening the customer first. */
-export function QuickEntry({ db, locale, account, debts, reload, toast, onClose, initialDebtId, initialKind }: AppCtx & {
+export function QuickEntry({ db, locale, debts, reload, toast, onClose, initialDebtId, initialKind }: AppCtx & {
   db: SupabaseClient; onClose: () => void; initialDebtId?: string; initialKind?: QuickKind;
 }) {
   const [q, setQ] = useState("");
   const [debtId, setDebtId] = useState<string | null>(initialDebtId ?? null);
-  const [kind, setKind] = useState<Kind>(initialKind ?? "pay");
+  const [kind, setKind] = useState<QuickKind>(initialKind ?? "pay");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [day, setDay] = useState(localIsoDate());
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [methodDetail, setMethodDetail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [overpay, setOverpay] = useState<number | null>(null);
-  const money = (v: number, c = debt?.currency) => formatMoney(v, c ?? "ILS", locale);
+  const once = useRef(onceKey()).current;
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  const list = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return debts
-      .filter((d) => d.status !== "cancelled")
-      .filter((d) => !s || (d.contact?.name ?? "").toLowerCase().includes(s) || (d.contact?.phone ?? "").includes(s) || d.title.toLowerCase().includes(s))
-      .sort((a, b) => b.balance - a.balance)
-      .slice(0, 8);
-  }, [debts, q]);
+  const list = useMemo(() => debts
+    .filter((d) => d.status !== "cancelled" && (!q.trim() || findsDebt(d, q)))
+    .sort((a, b) => b.balance - a.balance)
+    .slice(0, 8), [debts, q]);
   const debt = debts.find((d) => d.id === debtId) ?? null;
-  const canPay = !!debt; // a payment on a paid or credit customer adds to their credit
-  const effectiveKind: Kind = canPay ? kind : "add";
+  const money = (v: number) => formatMoney(v, debt?.currency ?? "ILS", locale);
 
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!debt) return;
     const minor = toMinor(amount);
     if (!minor) return setError(t(locale, "common.invalidAmount"));
-    if (effectiveKind === "pay" && debt.balance > 0 && minor > debt.balance) return setOverpay(minor);
-    return save(minor);
+    // A payment on a paid or credit customer adds to their credit on purpose; only turning a debt into credit is asked about.
+    if (kind === "pay" && debt.balance > 0 && minor > debt.balance) return setOverpay(minor);
+    save(minor);
   }
 
   async function save(minor: number) {
     if (!debt) return;
     setBusy(true); setError(null);
     try {
-      if (effectiveKind === "pay") await recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined);
-      else await addCharge(db, debt.id, minor, note.trim() || undefined);
+      const info = { key: once.for(kind, debt.id, minor, method, methodDetail, note, day), at: momentOf(day) };
+      if (kind === "pay") await recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined, info);
+      else await addCharge(db, debt.id, minor, note.trim() || undefined, info);
       await reload();
       toast(t(locale, "quick.done", { name: debt.contact?.name ?? "" }));
       onClose();
-    } catch (err) { setError(errorText(locale, err)); setBusy(false); }
+    } catch (err) { setError(saveErrorText(locale, err)); setBusy(false); }
   }
 
   return (
-    <div className="overlay center" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <Overlay onClose={onClose} locked={busy} keepOnPress={!!(amount || note)}>
       <form className="dialog" style={{ textAlign: "start", width: "min(520px, 100%)", maxHeight: "92vh", overflowY: "auto" }}
-        role="dialog" aria-modal="true" aria-labelledby="quick-title" onSubmit={submit}>
+        role="dialog" aria-modal="true" aria-labelledby="quick-title" tabIndex={-1} onSubmit={submit}>
         <div className="drawer-head">
           <h2 id="quick-title">{t(locale, "quick.title")}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t(locale, "common.close")}><IconClose /></button>
+          <button type="button" className="icon-btn" disabled={busy} onClick={onClose} aria-label={t(locale, "common.close")}><IconClose /></button>
         </div>
 
         {debts.length === 0 ? <p className="muted">{t(locale, "quick.none")}</p> : (
@@ -84,7 +79,7 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
                   <Avatar name={debt.contact?.name ?? "?"} photo={debt.contact?.photo_path} />
                   <span className="row-main"><span className="row-name" dir="auto">{debt.contact?.name}</span>
                     <span className="muted" style={{ fontSize: 13 }}>{debt.title}</span></span>
-                  <span className="row-amount num">{money(debt.balance)}</span>
+                  <span className="row-amount num">{balanceText(locale, debt.balance, debt.currency)}</span>
                 </button>
               ) : (
                 <>
@@ -92,16 +87,18 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
                     <IconSearch size={18} />
                     <input type="search" autoFocus placeholder={t(locale, "quick.pick")} aria-label={t(locale, "quick.pick")} value={q} onChange={(e) => setQ(e.target.value)} />
                   </span>
-                  <div className="list panel" style={{ marginTop: 8 }}>
-                    {list.map((d) => (
-                      <button type="button" key={d.id} className="row-btn" onClick={() => { setDebtId(d.id); setError(null); }}>
-                        <Avatar name={d.contact?.name ?? "?"} photo={d.contact?.photo_path} />
-                        <span className="row-main"><span className="row-name" dir="auto">{d.contact?.name}</span>
-                          <span className="muted" style={{ fontSize: 13 }}>{d.title}</span></span>
-                        <span className="row-amount num">{money(d.balance, d.currency)}</span>
-                      </button>
-                    ))}
-                  </div>
+                  {list.length === 0 ? <p className="muted">{t(locale, "list.noResults")}</p> : (
+                    <div className="list panel" style={{ marginTop: 8 }}>
+                      {list.map((d) => (
+                        <button type="button" key={d.id} className="row-btn" onClick={() => { setDebtId(d.id); setError(null); }}>
+                          <Avatar name={d.contact?.name ?? "?"} photo={d.contact?.photo_path} />
+                          <span className="row-main"><span className="row-name" dir="auto">{d.contact?.name}</span>
+                            <span className="muted" style={{ fontSize: 13 }}>{d.title || (d.contact?.phone && <bdi dir="ltr">{d.contact.phone}</bdi>)}</span></span>
+                          <span className="row-amount num">{balanceText(locale, d.balance, d.currency)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -109,21 +106,21 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
             {debt && (
               <>
                 <div className="tabs" role="tablist" style={{ gridTemplateColumns: "repeat(2, 1fr)", marginTop: 0 }}>
-                  <button type="button" role="tab" aria-selected={effectiveKind === "add"} onClick={() => setKind("add")}>{t(locale, "quick.addDebt")}</button>
-                  <button type="button" role="tab" aria-selected={effectiveKind === "pay"} disabled={!canPay} onClick={() => setKind("pay")}>{t(locale, "quick.payment")}</button>
+                  <button type="button" role="tab" aria-selected={kind === "add"} onClick={() => setKind("add")}>{t(locale, "quick.addDebt")}</button>
+                  <button type="button" role="tab" aria-selected={kind === "pay"} onClick={() => setKind("pay")}>{t(locale, "quick.payment")}</button>
                 </div>
-                <label className="field">{t(locale, effectiveKind === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount", { cur: currencySymbol(debt.currency) })}
-                  <input required autoFocus inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: 22, fontWeight: 700 }} />
+                <label className="field">{t(locale, kind === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount", { cur: currencySymbol(debt.currency) })}
+                  <input required autoFocus inputMode="decimal" dir="ltr" value={amount} maxLength={20} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: 22, fontWeight: 700 }} />
                 </label>
-                {effectiveKind === "pay" && debt.balance > 0 && (
+                {kind === "pay" && debt.balance > 0 && (
                   <div className="chips" style={{ marginBottom: 14 }}>
                     <button type="button" className="chip-btn" onClick={() => setAmount(String(debt.balance / 100))}>{t(locale, "debt.payFull")} · {money(debt.balance)}</button>
                   </div>
                 )}
                 <label className="field">{t(locale, "tx.note")}
-                  <input value={note} maxLength={200} placeholder={t(locale, "tx.notePlaceholder")} onChange={(e) => setNote(e.target.value)} />
+                  <input dir="auto" value={note} maxLength={200} placeholder={t(locale, "tx.notePlaceholder")} onChange={(e) => setNote(e.target.value)} />
                 </label>
-                {effectiveKind === "pay" && (
+                {kind === "pay" && (
                   <div className="field" role="group" aria-label={t(locale, "debt.method")}>
                     {t(locale, "debt.method")}
                     <div className="chips">
@@ -131,13 +128,14 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
                     </div>
                   </div>
                 )}
-                {effectiveKind === "pay" && method === "other" && (
+                {kind === "pay" && method === "other" && (
                   <label className="field">{t(locale, "method.otherDetail")}
-                    <input value={methodDetail} maxLength={60} onChange={(e) => setMethodDetail(e.target.value)} />
+                    <input dir="auto" value={methodDetail} maxLength={60} onChange={(e) => setMethodDetail(e.target.value)} />
                   </label>
                 )}
+                <WhenField locale={locale} value={day} onChange={setDay} />
                 {error && <p className="error" role="alert">{error}</p>}
-                <button className="btn btn-primary btn-block" disabled={busy}>{t(locale, effectiveKind === "pay" ? "action.recordPayment" : "debt.addMore")}</button>
+                <button className="btn btn-primary btn-block" disabled={busy}>{t(locale, kind === "pay" ? "action.recordPayment" : "debt.addMore")}</button>
               </>
             )}
           </>
@@ -150,6 +148,6 @@ export function QuickEntry({ db, locale, account, debts, reload, toast, onClose,
           confirmLabel={t(locale, "pay.overYes", { extra: money(overpay - debt.balance) })} cancelLabel={t(locale, "pay.overFix")}
           onCancel={() => setOverpay(null)} onConfirm={async () => { const m = overpay; setOverpay(null); await save(m); }} />
       )}
-    </div>
+    </Overlay>
   );
 }
