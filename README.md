@@ -20,6 +20,9 @@ Mobile app (iOS and Android), website and web dashboard, in **Arabic, Hebrew, En
 
 The app name is set in one place: `packages/core/src/brand.ts` (plus `apps/mobile/app.json` for the store name).
 
+The colors for light and dark are in `apps/web/app/globals.css` and, with the same names, in `apps/mobile/lib/theme.ts`. `npm test` fails
+when the two differ or when something would be hard to read.
+
 ## Supabase setup
 
 Database: the files in `supabase/migrations`, in order. **Apply new ones before the website that needs them goes live:**

@@ -24,8 +24,8 @@ export function TabBar() {
         if (href === "add") {
           return (
             <Pressable key={href} accessibilityRole="button" accessibilityLabel={label} onPress={() => router.push("/add")} style={{ flex: 1, alignItems: "center" }}>
-              <View style={{ width: 58, height: 58, borderRadius: 20, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", marginTop: -26, borderWidth: 5, borderColor: c.surface }}>
-                <IconPlus color={c.primaryInk} size={26} />
+              <View style={{ width: 58, height: 58, borderRadius: 20, backgroundColor: c.action, alignItems: "center", justifyContent: "center", marginTop: -26, borderWidth: 5, borderColor: c.surface }}>
+                <IconPlus color={c.actionInk} size={26} />
               </View>
               <Text style={{ fontSize: 12, color: c.primary, fontWeight: "600", marginTop: -3 }} numberOfLines={1}>{t(locale, "nav.add")}</Text>
             </Pressable>

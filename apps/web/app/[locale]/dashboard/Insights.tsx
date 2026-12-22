@@ -7,7 +7,7 @@ import { IconSend } from "../../components/Icons";
 import { Avatar } from "./Avatar";
 
 const AGE_KEYS = ["current", "d1to30", "d31to60", "d60plus"] as const;
-const AGE_COLORS: Record<(typeof AGE_KEYS)[number], string> = { current: "var(--amber)", d1to30: "#f87171", d31to60: "var(--debt)", d60plus: "#7f1d1d" };
+const AGE_COLORS: Record<(typeof AGE_KEYS)[number], string> = { current: "var(--age-0)", d1to30: "var(--age-1)", d31to60: "var(--age-2)", d60plus: "var(--age-3)" };
 const LIST_MAX = 5;
 
 export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDebt, reminded, remind }: AppCtx) {
@@ -103,7 +103,7 @@ export function Insights({ locale, account, debts: allDebts, txs: allTxs, openDe
         <section className="card">
           <h2>{t(locale, "ins.thisWeek")}</h2>
           {s.soon.length === 0 ? <p className="muted">{t(locale, "ins.nothingThisWeek")}</p>
-            : list(s.soon, (r) => r.days === 0 ? t(locale, "ins.dueToday") : t(locale, "ins.dueIn", { count: r.days }), "var(--amber-ink)")}
+            : list(s.soon, (r) => r.days === 0 ? t(locale, "ins.dueToday") : t(locale, "ins.dueIn", { count: r.days }), "var(--soon)")}
         </section>
       </div>
 

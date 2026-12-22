@@ -119,21 +119,21 @@ export function PeopleCard() {
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                 {hits.map((k) => (
                   <Pressable key={k} onPress={() => setEmail(k)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: c.primarySoft }}>
-                    <Text style={{ color: c.primary, fontSize: 13 }}>{k}</Text>
+                    <Text style={{ color: c.primary, fontSize: 14 }}>{k}</Text>
                   </Pressable>
                 ))}
               </View>
             ) : null;
           })()}
-          {exists === true && <Text style={{ color: c.paid, fontSize: 13, textAlign: "left" }}>{t(locale, "share.hasAccount")}</Text>}
-          {exists === false && <Text style={{ color: c.soon, fontSize: 13, textAlign: "left" }}>ⓘ {t(locale, "share.noAccount")}</Text>}
+          {exists === true && <Text style={{ color: c.paid, fontSize: 14, textAlign: "left" }}>{t(locale, "share.hasAccount")}</Text>}
+          {exists === false && <Text style={{ color: c.soon, fontSize: 14, textAlign: "left" }}>ⓘ {t(locale, "share.noAccount")}</Text>}
           <Text style={ui.label}>{t(locale, "share.role")}</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>
             {(["staff", "viewer"] as Role[]).map((r) => (
               <Pressable key={r} onPress={() => setRole(r)} accessibilityRole="radio" accessibilityState={{ checked: role === r }}
                 style={{ flex: 1, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: role === r ? c.primary : c.lineStrong, backgroundColor: role === r ? c.primarySoft : c.surface }}>
                 <Text style={ui.label}>{t(locale, r === "staff" ? "share.staff" : "share.viewer")}</Text>
-                <Text style={[ui.muted, { fontSize: 12 }]}>{t(locale, r === "staff" ? "share.staffHelp" : "share.viewerHelp")}</Text>
+                <Text style={[ui.muted, { fontSize: 13, lineHeight: 18 }]}>{t(locale, r === "staff" ? "share.staffHelp" : "share.viewerHelp")}</Text>
               </Pressable>
             ))}
           </View>

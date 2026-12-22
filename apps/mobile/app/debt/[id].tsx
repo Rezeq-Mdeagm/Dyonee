@@ -202,18 +202,18 @@ function DebtScreen({ id }: { id: string }) {
         </View>
 
         <View style={ui.hero}>
-          <Text style={{ color: c.heroMuted, fontSize: 13, textAlign: "left" }}>{t(locale, "debt.balance")} · {label}</Text>
+          <Text style={{ color: c.heroMuted, fontSize: 14, textAlign: "left" }}>{t(locale, "debt.balance")} · {label}</Text>
           <Text style={{ fontSize: 36, lineHeight: 46, fontWeight: "700", color: debt.balance <= 0 ? c.heroPaid : c.heroDebt, textAlign: "left" }}>{debt.balance < 0 ? balanceText(locale, debt.balance, debt.currency) : debt.status === "paid" ? t(locale, "debt.paidInFull") : money(debt.balance)}</Text>
-          {debt.balance < 0 ? <Text style={{ color: c.heroMuted, fontSize: 13, textAlign: "left" }}>{t(locale, "debt.creditNote", { name, amount: money(-debt.balance) })}</Text> : null}
-          <View style={{ height: 8, borderRadius: 4, marginVertical: 6, backgroundColor: "rgba(255,255,255,0.13)", overflow: "hidden" }} accessibilityLabel={`${Math.round(pct)}%`}>
+          {debt.balance < 0 ? <Text style={{ color: c.heroMuted, fontSize: 14, textAlign: "left" }}>{t(locale, "debt.creditNote", { name, amount: money(-debt.balance) })}</Text> : null}
+          <View style={{ height: 8, borderRadius: 4, marginVertical: 6, backgroundColor: c.heroLine, overflow: "hidden" }} accessibilityLabel={`${Math.round(pct)}%`}>
             <View style={{ width: `${data ? pct : 0}%`, height: "100%", backgroundColor: c.heroPaid }} />
           </View>
-          <Text style={{ color: c.heroMuted, fontSize: 13, textAlign: "left" }}>{data ? `${t(locale, "ins.paid")} ${money(paid)} / ${money(charged)}` : " "}</Text>
-          {debt.due_date && debt.repeat_day ? <Text style={{ color: c.heroMuted, fontSize: 13, textAlign: "left" }}>↻ {t(locale, "debt.repeatEvery", { day: debt.repeat_day })}</Text> : null}
+          <Text style={{ color: c.heroMuted, fontSize: 14, textAlign: "left" }}>{data ? `${t(locale, "ins.paid")} ${money(paid)} / ${money(charged)}` : " "}</Text>
+          {debt.due_date && debt.repeat_day ? <Text style={{ color: c.heroMuted, fontSize: 14, textAlign: "left" }}>↻ {t(locale, "debt.repeatEvery", { day: debt.repeat_day })}</Text> : null}
           {debt.due_date && debt.remind_days != null ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
               <IconBell color={c.heroMuted} size={14} />
-              <Text style={{ color: c.heroMuted, fontSize: 13, textAlign: "left", flexShrink: 1 }}>{remindLabel(locale, debt.remind_days)}</Text>
+              <Text style={{ color: c.heroMuted, fontSize: 14, textAlign: "left", flexShrink: 1 }}>{remindLabel(locale, debt.remind_days)}</Text>
             </View>
           ) : null}
         </View>
@@ -316,11 +316,11 @@ function DebtScreen({ id }: { id: string }) {
                   <Text style={[ui.muted, strike]}>{formatDateTime(locale, x.occurred_at)}{x.note ? ` · ${isolate(x.note)}` : ""}{extra}</Text>
                 </View>
                 {undone ? (
-                  <Text style={{ fontSize: 12, fontWeight: "600", color: c.muted, backgroundColor: c.surface2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" }}>{t(locale, "tx.undone")}</Text>
+                  <Text style={{ fontSize: 13, fontWeight: "600", color: c.muted, backgroundColor: c.surface2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" }}>{t(locale, "tx.undone")}</Text>
                 ) : !canEdit ? null : (
                   <Pressable onPress={() => askUndo(x)} disabled={busy} accessibilityRole="button" accessibilityLabel={t(locale, "tx.undo")} hitSlop={6}
                     style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 34, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: c.lineStrong }}>
-                    <IconUndo color={c.muted} size={14} /><Text style={{ fontSize: 12, fontWeight: "600", color: c.muted }}>{t(locale, "tx.undo")}</Text>
+                    <IconUndo color={c.muted} size={14} /><Text style={{ fontSize: 13, fontWeight: "600", color: c.muted }}>{t(locale, "tx.undo")}</Text>
                   </Pressable>
                 )}
                 <Text style={[{ fontWeight: "700", color: x.kind === "payment" ? c.paid : c.debt }, strike]}>{x.kind === "payment" ? "−" : "+"}{money(x.amount)}</Text>
