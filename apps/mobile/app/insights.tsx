@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { Text } from "../components/Text";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useState } from "react";
@@ -7,6 +8,7 @@ import { Chips } from "../components/Chips";
 import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
 import { Gate } from "../components/Gate";
+import { Avatar } from "../components/Avatar";
 import { TabBar } from "../components/TabBar";
 
 export default function InsightsScreen() {
@@ -15,7 +17,7 @@ export default function InsightsScreen() {
 
 function Insights() {
   const { account, locale, ui, c } = useApp();
-  const { debts: allDebts, txs: allTxs } = useAccountData(true);
+  const { debts: allDebts, txs: allTxs } = useAccountData();
   const [picked, setPicked] = useState<CurrencyCode | null>(null);
   if (!allDebts) return <SafeAreaView style={[ui.screen, { justifyContent: "center" }]}><ActivityIndicator color={c.primary} /></SafeAreaView>;
   // Different currencies are never added together: pick which one to look at.
@@ -38,9 +40,7 @@ function Insights() {
         <Pressable key={r.id} accessibilityRole="button" onPress={() => router.push(`/debt/${r.id}`)}
           style={({ pressed }) => [ui.row, { paddingVertical: 6, opacity: pressed ? 0.6 : 1 }]}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }}>
-            <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.primarySoft, alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ color: c.primary, fontWeight: "700" }}>{r.name.trim().charAt(0).toUpperCase()}</Text>
-            </View>
+            <Avatar name={r.name} size={38} />
             <View style={{ flex: 1 }}>
               <Text style={ui.text} numberOfLines={1}>{r.name}</Text>
               <Text style={{ color, fontSize: 13, fontWeight: "600", textAlign: "left" }}>{sub(r)}</Text>
@@ -72,7 +72,7 @@ function Insights() {
         )}
         <View style={ui.card}>
           <Text style={ui.muted}>{t(locale, "ins.glance")}</Text>
-          <Text style={[ui.h1, { marginBottom: 0 }]}>{money(s.thisMonth.collected)}</Text>
+          <Text style={[ui.h1, { fontSize: 30, color: c.paid }]}>{money(s.thisMonth.collected)}</Text>
           <Text style={ui.text}>{t(locale, shop ? "ins.glanceShop" : "ins.glanceMe", { collected: money(s.thisMonth.collected), added: money(s.thisMonth.added) })}</Text>
           <Text style={[ui.muted, { fontWeight: "600" }]}>{vs}</Text>
         </View>
@@ -80,12 +80,12 @@ function Insights() {
         <View style={{ flexDirection: "row", gap: 12 }}>
           <View style={[ui.card, { flex: 1, gap: 4 }]}>
             <Text style={ui.muted}>{t(locale, "ins.owedNow")}</Text>
-            <Text style={ui.h2}>{money(s.total)}</Text>
+            <Text style={[ui.h2, { fontSize: 22, color: c.debt }]}>{money(s.total)}</Text>
             <Text style={ui.muted}>{t(locale, "ins.owedBody", { count: s.customers })}</Text>
           </View>
           <View style={[ui.card, { flex: 1, gap: 4 }]}>
             <Text style={ui.muted}>{t(locale, "ins.paidBack")}</Text>
-            <Text style={[ui.h2, { color: c.paid }]}>{s.paidBackPct === null ? "—" : `${s.paidBackPct}%`}</Text>
+            <Text style={[ui.h2, { fontSize: 22, color: c.paid }]}>{s.paidBackPct === null ? "—" : `${s.paidBackPct}%`}</Text>
             <Text style={ui.muted}>{s.paidBackPct === null ? t(locale, "ins.paidBackNone") : t(locale, "ins.paidBackBody", { collected: money(s.collected6), added: money(s.added6) })}</Text>
           </View>
         </View>

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Text } from "react-native";
+import { ActivityIndicator } from "react-native";
+import { Text } from "./Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
@@ -13,8 +14,9 @@ export function Gate({ children }: { children: ReactNode }) {
   const center = (node: ReactNode) => <SafeAreaView style={[ui.screen, { alignItems: "center", justifyContent: "center", padding: 24 }]}>{node}</SafeAreaView>;
   if (!supabase) return center(<Text style={ui.muted}>{t(locale, "setup.missing")}</Text>);
   if (error) return center(<Text style={ui.error}>{t(locale, "common.error", { message: error })}</Text>);
-  if (session === undefined) return center(<ActivityIndicator color={c.primary} />);
-  if (!session) return <SignIn />;
+  // With a saved copy the screen opens at once; the sign-in check finishes behind it.
+  if (session === undefined && !account) return center(<ActivityIndicator color={c.primary} />);
+  if (session === null) return <SignIn />;
   if (!accounts) return center(<ActivityIndicator color={c.primary} />);
   if (!account) return <Onboarding />;
   return <>{children}</>;

@@ -9,6 +9,14 @@ export const IconList = (p: P) => <S {...p}><Path d="M8 6h13M8 12h13M8 18h13M3 6
 export const IconChart = (p: P) => <S {...p}><Path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></S>;
 export const IconGear = (p: P) => <S {...p}><Circle cx={12} cy={12} r={3} /><Path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" /></S>;
 export const IconPlus = (p: P) => <S {...p}><Path d="M12 5v14M5 12h14" /></S>;
+export const IconMinus = (p: P) => <S {...p}><Path d="M5 12h14" /></S>;
+export const IconBolt = (p: P) => <S {...p}><Path d="M13 2 4 14h7l-1 8 9-12h-7z" /></S>;
+export const IconDown = (p: P) => <S {...p}><Path d="m6 9 6 6 6-6" /></S>;
+export const IconCheck = (p: P) => <S {...p}><Path d="M20 6 9 17l-5-5" /></S>;
+export const IconCamera = (p: P) => <S {...p}><Path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><Circle cx={12} cy={13} r={3.5} /></S>;
+export const IconGlobe = (p: P) => <S {...p}><Circle cx={12} cy={12} r={9} /><Path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></S>;
+export const IconBell = (p: P) => <S {...p}><Path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2.2 2.2 0 0 0 4 0" /></S>;
+export const IconLock = (p: P) => <S {...p}><Path d="M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2zM8 11V8a4 4 0 0 1 8 0v3" /></S>;
 export const IconSearch = (p: P) => <S {...p}><Circle cx={11} cy={11} r={7} /><Path d="m20 20-3.5-3.5" /></S>;
 export const IconBack = (p: P) => <S {...p}><Path d="m15 18-6-6 6-6" /></S>;
 export const IconSend = (p: P) => <S {...p}><Path d="M22 2 11 13M22 2 15 22l-4-9-9-4 20-7z" /></S>;

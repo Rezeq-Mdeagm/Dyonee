@@ -1,4 +1,4 @@
-import { Text } from "react-native";
+import { Text } from "./Text";
 import { localIsoDate, REMIND_OPTIONS, t, type Locale } from "@dyonee/core";
 import { useApp } from "../lib/app";
 import { Chips } from "./Chips";

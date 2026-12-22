@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "./Text";
 import { router, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "@dyonee/core";
@@ -23,9 +24,10 @@ export function TabBar() {
         if (href === "add") {
           return (
             <Pressable key={href} accessibilityRole="button" accessibilityLabel={label} onPress={() => router.push("/add")} style={{ flex: 1, alignItems: "center" }}>
-              <View style={{ width: 56, height: 56, borderRadius: 20, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", marginTop: -22, shadowColor: c.primary, shadowOpacity: 0.35, shadowRadius: 10, elevation: 6 }}>
-                <IconPlus color={c.primaryInk} size={28} />
+              <View style={{ width: 58, height: 58, borderRadius: 20, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", marginTop: -26, borderWidth: 5, borderColor: c.surface }}>
+                <IconPlus color={c.primaryInk} size={26} />
               </View>
+              <Text style={{ fontSize: 12, color: c.primary, fontWeight: "600", marginTop: -3 }} numberOfLines={1}>{label}</Text>
             </Pressable>
           );
         }
@@ -33,7 +35,7 @@ export function TabBar() {
         return (
           <Pressable key={href} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => router.replace(href)} style={{ flex: 1, alignItems: "center", gap: 2, minHeight: 50, justifyContent: "center" }}>
             <Icon color={on ? c.primary : c.muted} />
-            <Text style={{ fontSize: 11, color: on ? c.primary : c.muted, fontWeight: on ? "600" : "400" }} numberOfLines={1}>{label}</Text>
+            <Text style={{ fontSize: 12, color: on ? c.primary : c.muted, fontWeight: on ? "600" : "400" }} numberOfLines={1}>{label}</Text>
           </Pressable>
         );
       })}

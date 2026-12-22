@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, ScrollView, Text } from "react-native";
+import { Pressable, ScrollView } from "react-native";
+import { Text } from "./Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { createAccount, t, type AccountKind } from "@dyonee/core";
@@ -35,7 +36,7 @@ export function Onboarding({ canCancel }: { canCancel?: boolean }) {
         <Text style={ui.muted}>{t(locale, "onb.question")}</Text>
         {(["shop", "personal"] as const).map((k) => (
           <Pressable key={k} onPress={() => setKind(k)} accessibilityRole="radio" accessibilityState={{ checked: kind === k }}
-            style={[ui.card, { borderWidth: 2, borderColor: kind === k ? c.primary : c.line }]}>
+            style={[ui.card, { borderWidth: 2, borderColor: kind === k ? c.primary : "transparent" }]}>
             <Text style={ui.h2}>{t(locale, k === "shop" ? "mode.shop" : "mode.personal")}</Text>
             <Text style={ui.muted}>{t(locale, k === "shop" ? "onb.shopDesc" : "onb.personalDesc")}</Text>
           </Pressable>
