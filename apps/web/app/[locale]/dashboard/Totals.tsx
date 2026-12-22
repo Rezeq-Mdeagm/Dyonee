@@ -24,7 +24,7 @@ export function CurrencyPicker({ value, onChange, label }: { value: CurrencyCode
       <span>{label}</span>
       <div className="chips" role="radiogroup" aria-label={label} style={{ marginTop: 6 }}>
         {CURRENCIES.map((c) => (
-          <button key={c} type="button" role="radio" aria-checked={c === value} aria-pressed={c === value} className="chip-btn" onClick={() => onChange(c)}>
+          <button key={c} type="button" role="radio" aria-checked={c === value} className="chip-btn" onClick={() => onChange(c)}>
             {c}{currencySymbol(c) !== c ? ` ${currencySymbol(c)}` : ""}
           </button>
         ))}

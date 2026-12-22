@@ -41,9 +41,9 @@ export function ScheduleFields({ locale, value, onChange }: { locale: Locale; va
       <div className="field" role="radiogroup" aria-label={t(locale, "debt.dueDate")}>
         {t(locale, "debt.dueDate")}
         <div className="chips">
-          <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "none"} aria-pressed={value.kind === "none"} onClick={() => set({ kind: "none", due: "" })}>{t(locale, "debt.noDue")}</button>
-          <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "once"} aria-pressed={value.kind === "once"} onClick={() => set({ kind: "once", due: value.due || in7 })}>{t(locale, "debt.oneTime")}</button>
-          <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "repeat"} aria-pressed={value.kind === "repeat"}
+          <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "none"} onClick={() => set({ kind: "none", due: "" })}>{t(locale, "debt.noDue")}</button>
+          <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "once"} onClick={() => set({ kind: "once", due: value.due || in7 })}>{t(locale, "debt.oneTime")}</button>
+          <button type="button" role="radio" className="chip-btn" aria-checked={value.kind === "repeat"}
             onClick={() => set({ kind: "repeat", repeat: value.repeat || String(new Date().getDate()) })}>{t(locale, "debt.repeating")}</button>
         </div>
       </div>

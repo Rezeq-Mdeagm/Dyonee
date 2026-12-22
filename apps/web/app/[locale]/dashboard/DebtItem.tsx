@@ -1,14 +1,8 @@
 "use client";
 
-import { balanceText, daysAgo, reminderDaysLeft, stateText, t, type DebtRow, type Locale } from "@dyonee/core";
+import { balanceText, remindedText, reminderDaysLeft, stateText, t, type DebtRow, type Locale } from "@dyonee/core";
 import { IconBell, IconMinus, IconPlus, IconSend } from "../../components/Icons";
 import { Avatar } from "./Avatar";
-
-/** "Reminded yesterday", for a customer who was reminded in the last two weeks. */
-export function remindedText(locale: Locale, iso: string | undefined): string | null {
-  const ago = iso ? daysAgo(iso) : 99;
-  return ago > 14 ? null : ago <= 0 ? t(locale, "remind.today") : t(locale, "remind.ago", { count: ago });
-}
 
 /** One debt in a list: avatar, name, state and balance, with quick buttons to add or record a payment. */
 export function DebtItem({ d, locale, onOpen, onQuick, reminded }: {

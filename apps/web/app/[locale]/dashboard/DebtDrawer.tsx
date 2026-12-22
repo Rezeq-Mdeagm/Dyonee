@@ -4,12 +4,11 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   DEFAULT_CURRENCY, PAYMENT_METHODS, accountPeople, addCharge, balanceText, currencySymbol, debtProgress, deleteContact, deleteDebt, errorText, formatDateTime, formatMoney, getDebt, localIsoDate, momentOf, onceKey,
-  recordPayment, reminderDaysLeft, reminderLinks, removeContactPhoto, restoreFromTrash, rowsToCsv, saveErrorText, setContactPhoto, stateText, t, toMinor, undoTransaction, updateDebt,
+  recordPayment, remindedText, reminderDaysLeft, reminderLinks, removeContactPhoto, restoreFromTrash, rowsToCsv, saveErrorText, setContactPhoto, stateText, t, toMinor, undoTransaction, updateDebt,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import { csvName, downloadCsv } from "../../../lib/download";
 import type { AppCtx } from "./DashboardApp";
-import { remindedText } from "./DebtItem";
 import { IconBell, IconCheck, IconCamera, IconClose, IconDownload, IconSend, IconTrash, IconUndo } from "../../components/Icons";
 import { Overlay } from "../../components/Overlay";
 import { CurrencyPicker } from "./Totals";

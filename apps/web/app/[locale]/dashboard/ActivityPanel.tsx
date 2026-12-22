@@ -2,9 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import {
-  accountActivity, dateFormat, errorText, formatDateTime, formatMoney, methodLabelKey, t, type ActivityRow, type Locale, type MessageKey,
-} from "@dyonee/core";
+import { accountActivity, activityFacts, activityTitle, errorText, formatDateTime, formatMoney, t, type ActivityRow } from "@dyonee/core";
 import { IconCheck, IconClose, IconGear, IconPlus, IconTrash, IconUndo, IconUsers } from "../../components/Icons";
 import { Overlay } from "../../components/Overlay";
 import type { AppCtx } from "./DashboardApp";
@@ -15,26 +13,6 @@ const ICON: Record<ActivityRow["action"], React.ReactNode> = {
   debt_deleted: <IconTrash size={18} />, customer_deleted: <IconTrash size={18} />, trash_emptied: <IconTrash size={18} />, debt_restored: <IconUndo size={18} />, customer_restored: <IconUndo size={18} />,
   joined: <IconUsers size={18} />, left: <IconUsers size={18} />, role: <IconUsers size={18} />,
 };
-
-function title(locale: Locale, a: ActivityRow): string {
-  if (a.action === "charge" || a.action === "payment") return t(locale, a.action === "charge" ? "debt.charge" : "debt.payment");
-  if (a.action === "undo") return t(locale, a.details.undoOf === "payment" ? "tx.undoPayment" : "tx.undoCharge");
-  return t(locale, `act.${a.action}` as MessageKey);
-}
-
-/** The small print of one line: what changed, how it was paid, for which day. */
-function facts(locale: Locale, a: ActivityRow): string[] {
-  const { details: d } = a;
-  const day = (iso: string) => dateFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso.length === 10 ? iso + "T12:00:00" : iso));
-  const method = methodLabelKey(d.method ?? null);
-  return [
-    a.action === "payment" && method ? t(locale, method) : "",
-    d.on ? t(locale, "act.for", { date: day(d.on) }) : "",
-    d.note ?? "",
-    a.action === "edited" ? (d.fields ?? []).map((f) => (f === "due" && d.newDue ? `${t(locale, "act.f.due")}: ${day(d.newDue)}` : t(locale, `act.f.${f}`))).join(", ") : "",
-    d.role ? t(locale, d.role === "owner" ? "share.owner" : d.role === "viewer" ? "share.viewer" : "share.staff") : "",
-  ].filter(Boolean);
-}
 
 /** Everything that happened in the account, newest first, with who did it. */
 export function ActivityPanel({ db, locale, account, openDebt, onClose }: AppCtx & { db: SupabaseClient; onClose: () => void }) {
@@ -48,7 +26,7 @@ export function ActivityPanel({ db, locale, account, openDebt, onClose }: AppCtx
     try {
       const got = await accountActivity(db, account.id, before, PAGE);
       setRows((r) => (before ? [...r, ...got] : got));
-      setMore(got.length === PAGE);
+      setMore(got.length >= PAGE);
     } catch (e) { setError(errorText(locale, e)); setMore(false); }
     finally { setBusy(false); }
   }, [db, account.id, locale]);
@@ -71,8 +49,8 @@ export function ActivityPanel({ db, locale, account, openDebt, onClose }: AppCtx
                 <>
                   <span className={`act-icon ${a.action}`} aria-hidden="true">{ICON[a.action]}</span>
                   <span className="row-main">
-                    <span className="act-title">{title(locale, a)}{a.subject && <> · <bdi>{a.subject}</bdi></>}</span>
-                    <span className="muted">{a.is_me ? t(locale, "act.you") : a.who ? <bdi dir="ltr">{a.who}</bdi> : t(locale, "act.gone")} · {formatDateTime(locale, a.at)}{facts(locale, a).map((f) => <span key={f}> · <bdi>{f}</bdi></span>)}</span>
+                    <span className="act-title">{activityTitle(locale, a)}{a.subject && <> · <bdi>{a.subject}</bdi></>}</span>
+                    <span className="muted">{formatDateTime(locale, a.at)} · {a.is_me ? t(locale, "act.you") : a.who ? <bdi dir="ltr">{a.who}</bdi> : t(locale, "act.gone")}{activityFacts(locale, a).map((f) => <span key={f}> · <bdi>{f}</bdi></span>)}</span>
                   </span>
                   {a.amount !== null && a.currency && <b className={`num ${a.action === "payment" ? "minus" : a.action === "charge" ? "plus" : "muted"}`}>{formatMoney(Math.abs(a.amount), a.currency, locale)}</b>}
                 </>

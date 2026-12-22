@@ -8,7 +8,7 @@
   --hero-debt: #ff9d92; --hero-paid: #5eead4;
   --gold: #f5b83d; --gold-ink: #2a1d00;
   --overdue: #b3380f; --overdue-bg: #fdeae0; --paid: #0b7468; --paid-bg: #d9f3ed; --soon: #4338ca; --soon-bg: #ecebfc;
-  --bar-2: #9fb0f9; --amber: #d97706;
+  --bar-2: #9fb0f9; --amber: #d97706; --amber-ink: #b45309; /* the same color for small text, dark enough to read */
   /* red = money owed (debts), green (--paid) = money paid back, everywhere */
   --debt: #cf2424; --debt-bg: #fee2e2;
   --shadow: 0 1px 2px rgba(23,21,46,.05);
@@ -22,7 +22,7 @@
   --ink: #eeedfb; --muted: #a8a5c6; --primary: #a09bff; --primary-ink: #14113a; --primary-soft: #2a2756;
   --hero: #272168; --hero-2: #342c8a; --hero-ink: #ffffff; --hero-muted: #c3bff0;
   --overdue: #fdb48c; --overdue-bg: #3e2317; --paid: #5eead4; --paid-bg: #12332f; --soon: #b1adff; --soon-bg: #2a2756;
-  --bar-2: #4b55b8; --amber: #fbbf24;
+  --bar-2: #4b55b8; --amber: #fbbf24; --amber-ink: #fbbf24;
   --debt: #ff8a80; --debt-bg: #3b1518;
   --shadow: none;
   --shadow-up: 0 12px 40px rgba(0,0,0,.5);
@@ -80,7 +80,7 @@ h1, h2, h3 { line-height: 1.2; margin: 0; text-wrap: balance; }
 .search-box input { flex: 1; min-width: 0; width: 100%; min-height: 44px; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 16px; font-weight: 400; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip-btn { min-height: 38px; padding-inline: 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); cursor: pointer; font-size: 14px; white-space: nowrap; }
-.chip-btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+.chip-btn:is([aria-pressed="true"], [aria-checked="true"], [aria-current="true"]) { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
 .chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding: 3px 4px; }
 .chips.scroll::-webkit-scrollbar { display: none; }
 .chips.scroll .chip-btn { flex-shrink: 0; }

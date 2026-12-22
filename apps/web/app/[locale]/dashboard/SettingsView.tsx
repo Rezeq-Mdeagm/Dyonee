@@ -2,11 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { backupCsv, backupFileName, errorText, loadBackupData, LOCALES, LOCALE_LABELS, deleteAccount, t, updateAccount, type AccountRow } from "@dyonee/core";
-import { downloadCsv } from "../../../lib/download";
+import { errorText, LOCALES, LOCALE_LABELS, deleteAccount, t, updateAccount, type AccountRow } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { ThemePicker } from "../../components/ThemeToggle";
-import { IconDownload, IconHistory, IconLogout, IconTrash } from "../../components/Icons";
+import { IconHistory, IconLogout, IconTrash } from "../../components/Icons";
 import { ActivityPanel } from "./ActivityPanel";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { PeopleSection } from "./PeopleSection";
@@ -32,16 +31,6 @@ export function SettingsView(props: AppCtx & {
     finally { setBusy(false); }
   }
 
-  async function backup() {
-    setBusy(true);
-    try {
-      const { debts, txs } = await loadBackupData(db, account.id);
-      downloadCsv(backupCsv(locale, account.name, debts, txs), backupFileName(account.name));
-      toast(t(locale, "backup.done"));
-    } catch (err) { toast(errorText(locale, err)); }
-    finally { setBusy(false); }
-  }
-
   return (
     <div className="settings-grid">
       <section className="card">
@@ -51,9 +40,6 @@ export function SettingsView(props: AppCtx & {
         <h2 style={{ marginTop: 26 }}>{t(locale, "trash.title")}</h2>
         <p className="muted">{t(locale, "trash.help")}</p>
         <button className="btn btn-ghost" onClick={() => setPanel("trash")}><IconTrash size={18} /> {t(locale, "trash.open")}</button>
-        <h2 style={{ marginTop: 26 }}>{t(locale, "backup.title")}</h2>
-        <p className="muted">{t(locale, "backup.help")}</p>
-        <button className="btn btn-ghost" disabled={busy} onClick={backup}><IconDownload size={18} /> {t(locale, "backup.download")}</button>
       </section>
       {panel === "activity" && <ActivityPanel {...props} onClose={() => setPanel(null)} />}
       {panel === "trash" && <TrashPanel {...props} onClose={() => setPanel(null)} />}
@@ -65,7 +51,7 @@ export function SettingsView(props: AppCtx & {
         <ThemePicker locale={locale} />
         <h2 style={{ marginTop: 26 }}>{t(locale, "settings.language")}</h2>
         <div className="chips">
-          {LOCALES.map((l) => <a key={l} lang={l} className="chip-btn" aria-pressed={l === locale} style={{ display: "inline-flex", alignItems: "center" }} href={`/${l}/dashboard#settings`}>{LOCALE_LABELS[l]}</a>)}
+          {LOCALES.map((l) => <a key={l} lang={l} className="chip-btn" aria-current={l === locale ? "true" : undefined} style={{ display: "inline-flex", alignItems: "center" }} href={`/${l}/dashboard#settings`}>{LOCALE_LABELS[l]}</a>)}
         </div>
       </section>
 
