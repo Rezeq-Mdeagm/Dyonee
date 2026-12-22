@@ -28,15 +28,16 @@ function Settings() {
   const [name, setName] = useState("");
   const lock = useLock();
 
-  function askRemove(a: AccountRow) {
-    Alert.alert(t(locale, "acct.removeQ", { name: a.name }), t(locale, "acct.removeBody"), [
-      { text: t(locale, "debt.cancel"), style: "cancel" },
-      { text: t(locale, "acct.removeYes"), style: "destructive", onPress: async () => {
-        if (!supabase) return;
-        try { await deleteAccount(supabase, a.id); await reloadAccounts(); }
-        catch (e) { toast(errorText(locale, e)); }
-      } },
-    ]);
+  // An account is gone for good, with everything in it, so its name has to be typed first.
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function remove(a: AccountRow) {
+    if (!supabase) return;
+    setBusy(true);
+    try { await deleteAccount(supabase, a.id); setRemoving(null); await reloadAccounts(); }
+    catch (e) { toast(errorText(locale, e)); }
+    finally { setBusy(false); }
   }
 
   async function save() {
@@ -80,6 +81,16 @@ function Settings() {
                 <Button flex kind="soft" title={t(locale, "acct.cancel")} onPress={() => setRenaming(null)} />
               </View>
             </View>
+          ) : removing === a.id ? (
+            <View key={a.id} style={{ gap: 8 }}>
+              <Text style={ui.label}>{t(locale, "acct.removeQ", { name: a.name })}</Text>
+              <Text style={ui.muted}>{t(locale, "acct.removeBody")}</Text>
+              <Field label={t(locale, "acct.typeName", { name: a.name })} value={typed} onChangeText={setTyped} autoFocus autoCorrect={false} />
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <Button flex kind="danger" title={t(locale, "acct.removeYes")} onPress={() => remove(a)} busy={busy} disabled={typed.trim() !== a.name.trim()} />
+                <Button flex kind="soft" title={t(locale, "acct.cancel")} onPress={() => setRemoving(null)} disabled={busy} />
+              </View>
+            </View>
           ) : (
             <View key={a.id} style={ui.row}>
               <View style={{ flex: 1 }}>
@@ -87,11 +98,11 @@ function Settings() {
                 <Text style={ui.muted}>{t(locale, a.kind === "shop" ? "mode.shop" : "mode.personal")}{a.role !== "owner" ? ` · ${t(locale, a.role === "viewer" ? "share.viewOnlyBadge" : "share.staff")}` : ""}</Text>
               </View>
               {a.role === "owner" && <>
-              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { setRenaming(a.id); setName(a.name); }}
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { setRemoving(null); setRenaming(a.id); setName(a.name); }}
                 style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: c.primarySoft }}>
                 <Text style={{ color: c.primary, fontWeight: "600" }}>{t(locale, "acct.rename")}</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => askRemove(a)}
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { setRenaming(null); setRemoving(a.id); setTyped(""); }}
                 style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: c.overdueBg }}>
                 <Text style={{ color: c.overdue, fontWeight: "600" }}>{t(locale, "acct.remove")}</Text>
               </Pressable>
