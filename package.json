@@ -6,10 +6,14 @@
     "web": "npm run dev -w @dyonee/web",
     "mobile": "npm run start -w @dyonee/mobile",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "test:db": "node --test supabase/tests/*.test.mjs"
   },
   "overrides": {
     "react": "19.3.0",
     "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "pg": "^8.23.1"
   }
 }
