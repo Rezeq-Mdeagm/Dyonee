@@ -116,7 +116,7 @@ export function PeopleSection({ db, locale, account, toast, onLeft }: {
           <div className="role-pick" role="group" aria-label={t(locale, "share.role")}>
             {(["staff", "viewer"] as Role[]).map((r) => (
               <button type="button" key={r} aria-pressed={role === r} onClick={() => setRole(r)}>
-                <b>{r === "staff" ? "✏️ " : "👁 "}{t(locale, r === "staff" ? "share.staff" : "share.viewer")}</b>
+                <b>{t(locale, r === "staff" ? "share.staff" : "share.viewer")}</b>
                 <span>{t(locale, r === "staff" ? "share.staffHelp" : "share.viewerHelp")}</span>
               </button>
             ))}

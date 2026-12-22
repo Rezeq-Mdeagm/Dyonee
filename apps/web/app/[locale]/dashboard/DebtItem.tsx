@@ -39,7 +39,7 @@ export function DebtItem({ d, locale, onOpen, onQuick }: { d: DebtRow; locale: L
           <span className="row-sub">
             <span className={`state ${st}`}>{label}</span>
             {remind != null && <span className="row-bell" title={remind === 0 ? t(locale, "debt.remindToday") : t(locale, "debt.remindSoon", { days: remind })}><IconBell size={13} /></span>}
-            {d.title ? <span className="row-note" dir="auto">{d.title}</span> : null}
+            {d.title ? <><span aria-hidden="true">·</span><span className="row-note" dir="auto">{d.title}</span></> : null}
           </span>
         </span>
         <span className={`row-amount num${d.balance < 0 ? " credit" : d.balance === 0 ? " zero" : ""}`}>{balanceText(locale, d.balance, d.currency)}</span>

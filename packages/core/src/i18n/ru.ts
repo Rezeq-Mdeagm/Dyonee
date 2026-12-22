@@ -19,6 +19,7 @@ export const ru: Messages = {
   "action.sendReminder": "Напомнить",
   "action.remindAll": "Напомнить всем",
   "nav.home": "Главная",
+  "nav.add": "Добавить",
   "nav.customers": "Клиенты",
   "nav.debts": "Долги",
   "nav.insights": "Аналитика",

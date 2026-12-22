@@ -63,7 +63,7 @@ function Home() {
             </View>
             <View style={{ flexShrink: 1 }}>
               <Text style={ui.muted}>{greeting(locale)}</Text>
-              <Text style={{ fontSize: 19, fontWeight: "600", color: c.ink, textAlign: "left" }} numberOfLines={1}>{acc.name}</Text>
+              <Text style={{ fontSize: 19, lineHeight: 27, fontWeight: "600", color: c.ink, textAlign: "left" }} numberOfLines={1}>{acc.name}</Text>
             </View>
             <View style={{ transform: [{ rotate: showAccounts ? "180deg" : "0deg" }] }}><IconDown color={c.muted} size={20} /></View>
           </Pressable>

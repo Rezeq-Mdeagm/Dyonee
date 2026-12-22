@@ -17,6 +17,7 @@ export const en = {
   "action.sendReminder": "Send reminder",
   "action.remindAll": "Remind all",
   "nav.home": "Home",
+  "nav.add": "Add",
   "nav.customers": "Customers",
   "nav.debts": "Debts",
   "nav.insights": "Insights",

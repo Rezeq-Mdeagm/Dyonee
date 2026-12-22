@@ -27,7 +27,7 @@ export function TabBar() {
               <View style={{ width: 58, height: 58, borderRadius: 20, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", marginTop: -26, borderWidth: 5, borderColor: c.surface }}>
                 <IconPlus color={c.primaryInk} size={26} />
               </View>
-              <Text style={{ fontSize: 12, color: c.primary, fontWeight: "600", marginTop: -3 }} numberOfLines={1}>{label}</Text>
+              <Text style={{ fontSize: 12, color: c.primary, fontWeight: "600", marginTop: -3 }} numberOfLines={1}>{t(locale, "nav.add")}</Text>
             </Pressable>
           );
         }

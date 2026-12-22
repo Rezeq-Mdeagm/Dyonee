@@ -10,11 +10,12 @@ import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
 import { Field } from "../components/Field";
 import { Button } from "../components/Button";
+import { IconContact } from "../components/Icons";
 import { Chips } from "../components/Chips";
 import { NO_SCHEDULE, ScheduleFields, fromSchedule, type Schedule } from "../components/ScheduleFields";
 
 export default function AddDebt() {
-  const { account, locale, bump, ui } = useApp();
+  const { account, c, locale, bump, ui } = useApp();
   const { debts } = useAccountData();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -112,7 +113,7 @@ export default function AddDebt() {
           <View style={ui.card}>
             <Field label={t(locale, acc.kind === "shop" ? "debt.customerName" : "debt.creditorName")} value={name} onChangeText={setName} autoFocus
               hint={match ? `✓ ${match.phone ?? ""}` : undefined} />
-            <Button kind="soft" title={`📇 ${t(locale, "contacts.pick")}`} onPress={pickContact} />
+            <Button kind="soft" title={t(locale, "contacts.pick")} icon={<IconContact color={c.primary} size={20} />} onPress={pickContact} />
             {suggestions.length > 0 && <Chips options={suggestions.map((c) => ({ value: c.name, label: c.name }))} value={null} onChange={setName} />}
             {!match && <Field label={t(locale, "debt.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" textContentType="telephoneNumber" />}
             {!match && <Field label={t(locale, "debt.email")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />}

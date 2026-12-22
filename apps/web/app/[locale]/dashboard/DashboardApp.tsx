@@ -253,7 +253,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
         {error && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
         <InvitesBanner db={supabase} locale={locale} toast={toast}
           onJoined={async (id) => { setAccountId(id); localStorage.setItem("dyonee-account", id); await loadAccounts(); setView("overview"); }} />
-        {!ctx.canEdit && <p className="notice info" role="status">👁 {t(locale, "share.viewOnlyNote")}</p>}
+        {!ctx.canEdit && <p className="notice info" role="status">{t(locale, "share.viewOnlyNote")}</p>}
         {!debts ? <><p className="sr-only" role="status">{t(locale, "common.loading")}</p><ListSkeleton hero={view === "overview"} /></> : (
           <>
             {view === "overview" && <Overview {...ctx} />}
@@ -267,7 +267,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
 
       <nav className="bottom-nav" aria-label={t(locale, "nav.menu")}>
         {nav.slice(0, 2).map(tab)}
-        {ctx.canEdit && <button className="nav-add" onClick={() => setAdding(true)}><span><IconPlus size={26} /></span>{addLabel}</button>}
+        {ctx.canEdit && <button className="nav-add" aria-label={addLabel} onClick={() => setAdding(true)}><span><IconPlus size={26} /></span>{t(locale, "nav.add")}</button>}
         {nav.slice(2).map(tab)}
       </nav>
 

@@ -50,7 +50,10 @@ function DebtsList() {
         </View>
         <Chips scroll options={FILTERS.map((f) => ({ value: f, label: t(locale, `filter.${f}`) }))} value={filter} onChange={setFilter} />
         <View style={ui.row}>
-          <Text style={[ui.muted, { flex: 1 }]} numberOfLines={2}>{t(locale, "list.count", { count: rows.length })}  <Text style={{ fontWeight: "600", color: c.ink }}>{total}</Text></Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: "600", color: c.ink, textAlign: "left" }}>{total}</Text>
+            <Text style={ui.muted}>{t(locale, "list.count", { count: rows.length })}</Text>
+          </View>
           {/* Tap to go through the ways of sorting. */}
           <Pressable onPress={() => setSort(SORTS[(SORTS.indexOf(sort) + 1) % SORTS.length]!)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${t(locale, "list.sort")}: ${t(locale, `sort.${sort}`)}`}
             style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 36 }}>

@@ -19,6 +19,7 @@ export const ar: Messages = {
   "action.sendReminder": "إرسال تذكير",
   "action.remindAll": "تذكير الجميع",
   "nav.home": "الرئيسية",
+  "nav.add": "إضافة",
   "nav.customers": "الزبائن",
   "nav.debts": "الديون",
   "nav.insights": "إحصائيات",

@@ -19,6 +19,7 @@ export const he: Messages = {
   "action.sendReminder": "שליחת תזכורת",
   "action.remindAll": "תזכורת לכולם",
   "nav.home": "בית",
+  "nav.add": "הוספה",
   "nav.customers": "לקוחות",
   "nav.debts": "חובות",
   "nav.insights": "תובנות",
