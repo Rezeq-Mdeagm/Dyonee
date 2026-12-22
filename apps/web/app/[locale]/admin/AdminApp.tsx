@@ -10,6 +10,7 @@ import { supabase } from "../../../lib/supabase";
 import { IconLogout, IconSearch, Logo } from "../../components/Icons";
 import { SignOutDialog } from "../dashboard/SignOutDialog";
 import { ThemeToggle } from "../../components/ThemeToggle";
+import { LanguageSelect } from "../../components/LanguageSelect";
 import { AdminAccountDrawer } from "./AdminAccountDrawer";
 import { AdminUserDrawer } from "./AdminUserDrawer";
 
@@ -26,7 +27,8 @@ export function AdminApp({ locale }: { locale: Locale }) {
   const [email, setEmail] = useState("");
   const [users, setUsers] = useState<AdminUserRow[] | null>(null);
   const [q, setQ] = useState("");
-  const [pending, setPending] = useState<Pending>(null);
+  const [pending, setPendingRaw] = useState<Pending>(null);
+  const setPending = useCallback((p: Pending) => { setError(null); setPendingRaw(p); }, []);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,8 +79,9 @@ export function AdminApp({ locale }: { locale: Locale }) {
   const totals = useMemo(() => ({
     users: users?.length ?? 0,
     accounts: accounts?.length ?? 0,
-    customers: (users ?? []).reduce((s, u) => s + u.customers, 0),
-    open: (users ?? []).reduce((s, u) => s + u.open_debts, 0),
+    // per account, not per user: a shared account would otherwise count once for each member
+    customers: (accounts ?? []).reduce((s, a) => s + a.customers, 0),
+    open: (accounts ?? []).reduce((s, a) => s + a.open_debts, 0),
   }), [users, accounts]);
 
   async function confirm() {
@@ -100,6 +103,7 @@ export function AdminApp({ locale }: { locale: Locale }) {
   const openUserRow = openUser ? users?.find((u) => u.id === openUser) ?? null : null;
   const openAccountRow = openAccount ? accounts?.find((a) => a.id === openAccount) ?? null : null;
   const date = (iso: string | null) => (iso ? formatDateTime(locale, iso) : t(locale, "admin.never"));
+  const day = (iso: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
 
   return (
     <div className="shell" style={{ paddingBlock: 24 }}>
@@ -109,6 +113,7 @@ export function AdminApp({ locale }: { locale: Locale }) {
           <h1>{t(locale, "admin.title")}</h1>
         </div>
         <div className="topbar-actions">
+          <LanguageSelect locale={locale} />
           <ThemeToggle locale={locale} />
           <button className="btn btn-ghost" onClick={() => setSigningOut(true)}><IconLogout size={18} /> {t(locale, "auth.signOut")}</button>
         </div>
@@ -134,9 +139,9 @@ export function AdminApp({ locale }: { locale: Locale }) {
             <input type="search" dir="ltr" placeholder={t(locale, "admin.search")} aria-label={t(locale, "admin.search")} value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
           </label>
         </div>
-        {error && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
+        {error && !pending && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
         {!users ? <p className="muted">{t(locale, "common.loading")}</p> : (
-          <div style={{ overflowX: "auto" }}>
+          <div className="table-scroll">
             <table className="admin-table">
               <thead>
                 <tr>
@@ -153,9 +158,9 @@ export function AdminApp({ locale }: { locale: Locale }) {
               <tbody>
                 {shown.map((u) => (
                   <tr key={u.id}>
-                    <td><b dir="ltr">{u.email}</b><div className="muted" style={{ fontSize: 12 }}>{u.provider}{u.is_admin ? ` · ${t(locale, "admin.you")}` : ""}</div></td>
-                    <td>{date(u.created_at)}</td>
-                    <td>{date(u.last_sign_in_at)}</td>
+                    <td><b dir="ltr">{u.email}</b><div className="muted" style={{ fontSize: 12 }}>{u.provider}{u.email.toLowerCase() === email.toLowerCase() ? ` · ${t(locale, "admin.you")}` : ""}</div></td>
+                    <td className="nowrap">{day(u.created_at)}</td>
+                    <td className="nowrap">{date(u.last_sign_in_at)}</td>
                     <td className="num">{u.accounts}</td>
                     <td className="num">{u.customers}</td>
                     <td className="num">{u.debts} ({u.open_debts})</td>
@@ -192,9 +197,9 @@ export function AdminApp({ locale }: { locale: Locale }) {
             <input type="search" placeholder={t(locale, "admin.searchAccounts")} aria-label={t(locale, "admin.searchAccounts")} value={aq} onChange={(e) => setAq(e.target.value)} style={{ flex: 1 }} />
           </label>
         </div>
-        {error && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
+        {error && !pending && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
         {!accounts ? <p className="muted">{t(locale, "common.loading")}</p> : (
-          <div style={{ overflowX: "auto" }}>
+          <div className="table-scroll">
             <table className="admin-table">
               <thead>
                 <tr>

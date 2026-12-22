@@ -179,6 +179,10 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .admin-table td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .admin-table tr:last-child td { border-bottom: 0; }
 .admin-table .num { text-align: end; }
+.admin-table .nowrap, .admin-table .btn { white-space: nowrap; }
+.admin-table td:first-child { min-width: 190px; max-width: 240px; overflow-wrap: break-word; word-break: break-word; }
+.table-scroll { position: relative; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+section.card:has(> .table-scroll) { min-width: 0; max-width: 100%; overflow: hidden; }
 .search input { min-height: 42px; border: 1.5px solid var(--line-strong); border-radius: 12px; padding-inline: 12px; background: var(--surface); color: var(--ink); }
 .check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 10px; font-size: 14px; cursor: pointer; }
 .check-row input { width: 20px; height: 20px; accent-color: var(--primary); }

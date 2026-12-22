@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createAccount, t, type AccountKind, type Locale } from "@dyonee/core";
+import { createAccount, errorText, t, type AccountKind, type Locale } from "@dyonee/core";
 
 export function Onboarding({ db, locale, onCreated, onCancel }: {
   db: SupabaseClient; locale: Locale; onCreated: (id: string) => void; onCancel?: () => void;
@@ -18,7 +18,7 @@ export function Onboarding({ db, locale, onCreated, onCancel }: {
     setBusy(true);
     setError(null);
     try { onCreated(await createAccount(db, kind, name, locale)); }
-    catch (err) { setError((err as Error).message); setBusy(false); }
+    catch (err) { setError(errorText(locale, err)); setBusy(false); }
   }
 
   return (
