@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { authErrorKey, isPasswordOk, t, updatePassword, type Locale } from "@dyonee/core";
+import { authErrorText, isPasswordOk, t, updatePassword, type Locale } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
 import { EyeButton, PasswordRules } from "../auth/AuthForm";
 
@@ -27,9 +27,7 @@ export function ResetForm({ locale }: { locale: Locale }) {
       await updatePassword(supabase, password);
       router.replace(`/${locale}/dashboard`);
     } catch (err) {
-      const m = (err as Error).message;
-      const k = authErrorKey(m);
-      setError(k ? t(locale, k) : t(locale, "common.error", { message: m }));
+      setError(authErrorText(locale, err));
       setBusy(false);
     }
   }

@@ -24,8 +24,10 @@ const storage = {
 export function setRememberMe(on: boolean) {
   localStorage.setItem(REMEMBER, on ? "1" : "0");
 }
+/** What was picked last time. Until then: on when Dyonee was added to the home screen, where closing it would sign you out each time. */
 export function getRememberMe(): boolean {
-  return typeof window !== "undefined" && localStorage.getItem(REMEMBER) === "1";
+  const saved = localStorage.getItem(REMEMBER);
+  return saved ? saved === "1" : window.matchMedia("(display-mode: standalone)").matches;
 }
 
 /** Null until the Supabase project keys are set in .env.local. */

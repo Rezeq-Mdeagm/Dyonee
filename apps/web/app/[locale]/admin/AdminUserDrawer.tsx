@@ -7,6 +7,7 @@ import {
   errorText, formatDateTime, t, type AdminUserAccount, type AdminUserInvite, type AdminUserRow, type Locale,
 } from "@dyonee/core";
 import { IconClose } from "../../components/Icons";
+import { Overlay } from "../../components/Overlay";
 import { ConfirmDialog } from "../dashboard/ConfirmDialog";
 import { AdminPeople } from "./AdminPeople";
 
@@ -31,12 +32,6 @@ export function AdminUserDrawer({ db, locale, user, onClose, onChanged, onOpenAc
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setEmail(user.email); }, [user.email]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !askSignOut && !document.querySelector("[role=alertdialog]")) onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, askSignOut]);
-
   async function act(fn: () => Promise<void>) {
     setBusy(true); setError(null);
     try { await fn(); await load(); await onChanged(); }
@@ -55,8 +50,8 @@ export function AdminUserDrawer({ db, locale, user, onClose, onChanged, onOpenAc
   const google = user.provider !== "email";
 
   return (
-    <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="user-title" style={{ width: "min(560px, 100%)" }}>
+    <Overlay place="end" onClose={onClose} locked={busy}>
+      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="user-title" tabIndex={-1} style={{ width: "min(560px, 100%)" }}>
         <div className="drawer-head">
           <div style={{ minWidth: 0 }}>
             <h2 id="user-title" dir="ltr" style={{ fontSize: 18, margin: 0, overflowWrap: "anywhere", textAlign: "start" }}>{user.email}</h2>
@@ -144,6 +139,6 @@ export function AdminUserDrawer({ db, locale, user, onClose, onChanged, onOpenAc
           confirmLabel={t(locale, "admin.signOutAll")} cancelLabel={t(locale, "debt.cancel")} onCancel={() => setAskSignOut(false)}
           onConfirm={async () => { await adminSignOutUser(db, user.id); setAskSignOut(false); toast(t(locale, "admin.signedOut")); }} />
       )}
-    </div>
+    </Overlay>
   );
 }
