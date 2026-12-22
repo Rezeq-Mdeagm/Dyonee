@@ -11,16 +11,18 @@ export function InvitesBanner({ db, locale, onJoined, toast }: { db: SupabaseCli
   const [invites, setInvites] = useState<MyInvite[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Filled in by itself when the person came through the link they were sent.
-  const [code, setCode] = useState("");
-  useEffect(() => { setCode(savedInviteCode()); myInvites(db).then(setInvites).catch(() => null); }, [db]);
+  // Filled in by itself when the person came through the link they were sent; each invite has its own code.
+  const [linked, setLinked] = useState("");
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const codeOf = (inv: MyInvite) => typed[inv.id] ?? linked;
+  useEffect(() => { setLinked(savedInviteCode()); myInvites(db).then(setInvites).catch(() => null); }, [db]);
   if (!invites.length) return null;
 
   async function answer(inv: MyInvite, accept: boolean) {
     setBusy(inv.id); setError(null);
     try {
-      const id = await respondInvite(db, inv.id, accept, inv.needs_code ? code : undefined);
-      forgetInviteCode();
+      const id = await respondInvite(db, inv.id, accept, inv.needs_code ? codeOf(inv) : undefined);
+      if (!inv.needs_code || codeOf(inv) === linked) { forgetInviteCode(); setLinked(""); }
       setInvites((list) => list.filter((x) => x.id !== inv.id));
       toast?.(t(locale, accept ? "inv.joined" : "inv.declined", { account: inv.account_name }));
       if (accept && id) await onJoined(id);
@@ -39,14 +41,14 @@ export function InvitesBanner({ db, locale, onJoined, toast }: { db: SupabaseCli
           </div>
           {inv.needs_code && (
             <label className="field code-field">{t(locale, "inv.code")}
-              <input required dir="ltr" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12} placeholder="ABCD-2345" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+              <input required dir="ltr" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12} placeholder="ABCD-2345" value={codeOf(inv)} onChange={(e) => setTyped((all) => ({ ...all, [inv.id]: e.target.value.toUpperCase() }))} />
               <span className="hint">{t(locale, "inv.codeHelp")}</span>
             </label>
           )}
           <div style={{ display: "flex", gap: 8 }}>
             <button className="btn btn-primary" disabled={busy === inv.id}>{t(locale, "inv.accept")}</button>
             {/* Turning an invite down also needs the code, so a stranger can't do that either. */}
-            <button type="button" className="btn btn-ghost" disabled={busy === inv.id || (inv.needs_code && !code.trim())} onClick={() => answer(inv, false)}>{t(locale, "inv.decline")}</button>
+            <button type="button" className="btn btn-ghost" disabled={busy === inv.id || (inv.needs_code && !codeOf(inv).trim())} onClick={() => answer(inv, false)}>{t(locale, "inv.decline")}</button>
           </div>
         </form>
       ))}
