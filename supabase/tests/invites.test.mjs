@@ -17,12 +17,23 @@ test("signing up with an invited address is not enough: the code from the link i
   const someone = await newUser(db, "worker@example.com"); // confirmed automatically, never shown to be theirs
   const [seen] = await mine(someone);
   assert.deepEqual([seen.needs_code, seen.invited_by], [true, ""]);
-  await assert.rejects(answer(someone, id), /share.needsCode/);
-  await assert.rejects(answer(someone, id, false), /share.needsCode/, "nor can they throw it away");
+  await assert.rejects(answer(someone, id, true, " "), /share.needsCode/);
+  await assert.rejects(answer(someone, id, false, ""), /share.needsCode/, "nor can they throw it away");
   assert.equal(await answer(someone, id, true, "WRONG234"), null);
   assert.equal(await sees(someone), 0);
   assert.equal(await answer(someone, id, true, `${code.slice(0, 4).toLowerCase()}-${code.slice(4)} `), account);
   assert.equal(await sees(someone), 1);
+});
+
+test("an Android app from before this update, which can't ask for the code, gets a sentence that says where to go", async () => {
+  const { id } = await invite("oldapp@example.com");
+  const someone = await newUser(db, "oldapp@example.com");
+  for (const [locale, words] of [["ar", /رمز الدعوة.*dyonee\.vercel\.app/], ["he", /קוד הזמנה.*dyonee\.vercel\.app/], ["ru", /код.*dyonee\.vercel\.app/], ["en", /invite code.*dyonee\.vercel\.app/]]) {
+    await db.sql(`update accounts set locale = $2 where id = $1`, [account, locale]);
+    await assert.rejects(answer(someone, id), words);
+  }
+  assert.equal(await sees(someone), 0);
+  assert.equal((await mine(someone)).length, 1, "the invite is still waiting");
 });
 
 test("guessing stops after ten tries; inviting again makes a new code", async () => {

@@ -53,7 +53,15 @@ begin
   if r.id is null then raise exception 'share.inviteGone'; end if;
   if not private.email_proven(auth.uid()) then
     if r.wrong_codes >= 10 then raise exception 'share.codeBlocked'; end if;
-    if btrim(coalesce(p_code, '')) = '' then raise exception 'share.needsCode'; end if;
+    if p_code is null then
+      -- An Android app from before this update can't ask for the code. It shows this text as it is, so it says where to go.
+      raise exception '%', case (select a.locale from public.accounts a where a.id = r.account_id)
+        when 'ar' then 'هذه الدعوة تحتاج إلى رمز الدعوة من المالك. سجّل الدخول في dyonee.vercel.app وأدخله هناك.'
+        when 'he' then 'להזמנה הזו צריך קוד הזמנה מהבעלים. היכנסו ל-dyonee.vercel.app והזינו אותו שם.'
+        when 'ru' then 'Для этого приглашения нужен код от владельца. Войдите на dyonee.vercel.app и введите его там.'
+        else 'This invite needs the invite code from the owner. Sign in at dyonee.vercel.app and enter it there.' end;
+    end if;
+    if btrim(p_code) = '' then raise exception 'share.needsCode'; end if;
     if upper(regexp_replace(p_code, '[^A-Za-z0-9]', '', 'g')) <> r.code then
       -- An error would also take back this count, so a wrong code answers with nothing instead.
       update public.account_invites set wrong_codes = wrong_codes + 1 where id = r.id;
