@@ -34,6 +34,8 @@ export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQ
         <h2>{t(locale, "debt.empty")}</h2>
         <p className="muted">{t(locale, shop ? "onb.shopDesc" : "onb.personalDesc")}</p>
         {canEdit && <button className="btn btn-primary" onClick={openAdd}><IconPlus /> {t(locale, shop ? "action.addCustomer" : "action.addDebt")}</button>}
+        {/* A shop moving from a notebook or Excel can bring everyone at once. The import is in Settings. */}
+        {canEdit && shop && <p style={{ margin: "10px 0 0" }}><button type="button" className="btn btn-ghost" onClick={() => go("settings")}>{t(locale, "imp.open")}</button></p>}
       </div>
     );
   }

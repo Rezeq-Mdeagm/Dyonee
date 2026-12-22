@@ -1,9 +1,9 @@
 import "../fonts.css";
 import "../globals.css";
 import type { ReactNode } from "react";
-import type { Viewport } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
-import { LOCALES, appName, isLocale, isRtl, messagesFor, t, type Locale } from "@dyonee/core";
+import { LOCALES, SITE_URL, appName, isLocale, isRtl, messagesFor, t, type Locale } from "@dyonee/core";
 import { I18n } from "../components/I18n";
 import { themeBootScript } from "../../lib/useTheme";
 
@@ -21,14 +21,20 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
   const name = appName(locale);
+  const title = `${name} · ${t(locale, "brand.tagline")}`;
+  const description = t(locale, "web.heroBody");
   return {
+    metadataBase: new URL(SITE_URL),
     // Other pages only give their own name: "Sign in · Dyonee".
-    title: { default: `${name} · ${t(locale, "brand.tagline")}`, template: `%s · ${name}` },
-    description: t(locale, "web.heroBody"),
+    title: { default: title, template: `%s · ${name}` },
+    description,
+    // The picture and text shown when the site is shared on WhatsApp, Facebook and others.
+    openGraph: { title, description, siteName: name, type: "website", locale, images: [{ url: `/og-${locale}.png`, width: 1200, height: 630 }] },
+    twitter: { card: "summary_large_image" },
     manifest: `/${locale}/manifest.webmanifest`,
     appleWebApp: { capable: true, title: name },
     // A row of digits in a list isn't always a phone number; the real ones are links already.

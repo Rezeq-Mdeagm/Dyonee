@@ -80,9 +80,9 @@ test("a suspended person is locked out at once", async () => {
   assert.equal(await count(staff, "debts"), 1);
 });
 
-test("visitors can't call any function, and every table is protected", async () => {
+test("visitors can call only the customer's statement, and every table is protected", async () => {
   const open = await db.sql(`select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and has_function_privilege('anon', p.oid, 'execute')`);
-  assert.deepEqual(open, []);
+  assert.deepEqual(open.map((f) => f.proname), ["public_statement"], "a page that a customer opens without signing in");
   const bare = await db.sql(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity`);
   assert.deepEqual(bare, []);
   const loose = await db.sql(`select p.proname from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and p.prosecdef and not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')`);

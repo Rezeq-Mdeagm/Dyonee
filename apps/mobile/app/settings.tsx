@@ -3,9 +3,9 @@ import { Alert, AppState, Linking, Pressable, ScrollView, Switch, View } from "r
 import { Text } from "../components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { deleteAccount, errorText, t, updateAccount, type AccountRow } from "@dyonee/core";
+import { deleteAccount, errorText, inviteFriendText, t, updateAccount, whatsappShareUrl, type AccountRow } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
-import { IconHistory, IconLogout, IconTrash } from "../components/Icons";
+import { IconHistory, IconLogout, IconSend, IconTrash } from "../components/Icons";
 import { remindersAllowed, type Allowed } from "../lib/notifications";
 import { useApp } from "../lib/app";
 import { Gate } from "../components/Gate";
@@ -114,6 +114,12 @@ function Settings() {
         </View>
 
         <Reminders />
+
+        <View style={ui.card}>
+          <Text style={ui.h2}>{t(locale, "friend.title")}</Text>
+          <Text style={ui.muted}>{t(locale, "friend.help")}</Text>
+          <Button kind="soft" title={t(locale, "friend.send")} icon={<IconSend color={c.primary} size={18} />} onPress={() => { Linking.openURL(whatsappShareUrl(inviteFriendText(locale))).catch((e) => toast(errorText(locale, e))); }} />
+        </View>
 
         <Text style={ui.muted}>{t(locale, "settings.signedInAs", { email: session?.user.email ?? "" })}</Text>
         <Button kind="danger" title={t(locale, "auth.signOut")} icon={<IconLogout color={c.overdue} size={20} />} onPress={() => router.push("/sign-out")} />

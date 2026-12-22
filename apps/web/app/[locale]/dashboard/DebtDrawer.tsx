@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  DEFAULT_CURRENCY, PAYMENT_METHODS, accountPeople, addCharge, balanceText, currencySymbol, debtProgress, deleteContact, deleteDebt, errorText, formatDateTime, formatMoney, getDebt, localIsoDate, momentOf, onceKey,
-  recordPayment, remindedText, reminderDaysLeft, reminderLinks, removeContactPhoto, restoreFromTrash, rowsToCsv, saveErrorText, setContactPhoto, stateText, t, toMinor, undoTransaction, updateDebt,
+  DEFAULT_CURRENCY, PAYMENT_METHODS, accountPeople, addCharge, balanceText, currencySymbol, debtProgress, deleteContact, deleteDebt, errorText, formatDateTime, formatMoney, getDebt, getStatementLink, localIsoDate, momentOf, onceKey,
+  recordPayment, remindedText, reminderDaysLeft, reminderLinks, removeContactPhoto, restoreFromTrash, rowsToCsv, saveErrorText, setContactPhoto, stateText, t, toMinor, undoTransaction, updateDebt, withStatementLink,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import { csvName, downloadCsv } from "../../../lib/download";
@@ -13,6 +13,7 @@ import { IconBell, IconCheck, IconCamera, IconClose, IconDownload, IconSend, Ico
 import { Overlay } from "../../components/Overlay";
 import { CurrencyPicker } from "./Totals";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { LiveStatement } from "./LiveStatement";
 import { Avatar, squareJpeg } from "./Avatar";
 import { NO_SCHEDULE, ScheduleFields, fromSchedule, remindLabel, toSchedule, type Schedule } from "./ScheduleFields";
 import { WhenField } from "./WhenField";
@@ -35,6 +36,10 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
   const [undoId, setUndoId] = useState<string | null>(null);
   const [asking, setAsking] = useState<"debt" | "customer" | null>(null);
   const [overpay, setOverpay] = useState<number | null>(null);
+  /** the customer's live statement link, when they have one */
+  const [linkToken, setLinkToken] = useState<string | null>(null);
+  /** the payment just saved, to offer a receipt for it */
+  const [receipt, setReceipt] = useState<{ amount: number; balance: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,10 +68,21 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
   }, [db, debtId, locale]);
   useEffect(() => { load(); }, [load]);
 
+  const contactId = data?.debt.contact_id;
+  const isShop = account.kind === "shop";
+  useEffect(() => {
+    if (!contactId || !isShop) return;
+    let current = true;
+    // Without the link everything else still works, so a failure here stays quiet.
+    getStatementLink(db, contactId).then((token) => { if (current) setLinkToken(token); }, () => null);
+    return () => { current = false; };
+  }, [db, contactId, isShop]);
+
   /** Runs a change and reloads. Returns false (and shows the error) when it failed. */
   async function run(fn: () => Promise<unknown>, msg: string): Promise<boolean> {
     setBusy(true);
     setError(null);
+    setReceipt(null);
     try {
       await fn();
       toast(msg); once.done();
@@ -92,9 +108,10 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
   const name = debt.contact?.name ?? "";
   const { st, label } = stateText(locale, debt, "full");
   const reminder = t(locale, "reminder.message", { name, from: account.name, amount: money(debt.balance) });
-  const links = account.kind === "shop" && debt.balance > 0 ? reminderLinks(debt.contact?.phone, reminder) : null;
+  const links = account.kind === "shop" && debt.balance > 0 ? reminderLinks(debt.contact?.phone, withStatementLink(locale, reminder, linkToken)) : null;
   const sent = remindedText(locale, reminded[debt.id]);
   const others = debts.filter((d) => d.contact_id === debt.contact_id && d.id !== debt.id);
+  const receiptLink = receipt && isShop ? reminderLinks(debt.contact?.phone, withStatementLink(locale, t(locale, receipt.balance > 0 ? "receipt.message" : "receipt.messagePaid", { name, from: account.name, amount: money(receipt.amount), balance: money(receipt.balance) }), linkToken)) : null;
 
   // An undone entry and its undo cancel out, so the statement leaves both out.
   const undoneIds = new Set(txs.filter((x) => x.reverses).map((x) => x.reverses!));
@@ -138,7 +155,11 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
   }
 
   const saveInfo = (minor: number) => ({ key: once.for(panel, debt.id, minor, method, methodDetail, note, day), at: momentOf(day) });
-  const pay = (minor: number) => run(async () => recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined, saveInfo(minor)), t(locale, "toast.payment"));
+  async function pay(minor: number) {
+    let left = 0;
+    const ok = await run(async () => { left = await recordPayment(db, debt.id, minor, method, note.trim() || undefined, methodDetail.trim() || undefined, saveInfo(minor)); }, t(locale, "toast.payment"));
+    if (ok) setReceipt({ amount: minor, balance: left });
+  }
 
   async function pickPhoto(file: File | undefined) {
     if (!file) return;
@@ -213,6 +234,13 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
           <p className="notice soon" role="status">
             <IconBell size={18} /> {remindLeft === 0 ? t(locale, "debt.remindToday") : t(locale, "debt.remindSoon", { count: remindLeft })}
           </p>
+        )}
+
+        {receiptLink && (
+          <div className="notice ok" role="status" style={{ alignItems: "center", flexWrap: "wrap" }}>
+            <span style={{ flex: 1 }}>✓ {t(locale, "toast.payment")}</span>
+            <a className="btn btn-sm btn-primary" href={receiptLink.whatsapp} target="_blank" rel="noreferrer" onClick={() => setReceipt(null)}><IconSend size={16} /> {t(locale, "receipt.send")}</a>
+          </div>
         )}
 
         {links && (
@@ -348,6 +376,9 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
             })}
           </ul>
         </div>
+
+        {isShop && <LiveStatement db={db} locale={locale} account={account} contactId={debt.contact_id} name={name} phone={debt.contact?.phone}
+          token={linkToken} onToken={setLinkToken} canEdit={canEdit} toast={toast} />}
 
         {canEdit && (
           <div className="cta-row remove-row">

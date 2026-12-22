@@ -75,6 +75,6 @@ npm run lint && npm run typecheck
 
 ## Roadmap
 
-Done: email + password and Google sign-in, dark/light mode, search/filters/export, edit/delete, add to existing debt, shop and personal accounts, add debt, record payment, history, WhatsApp/SMS reminder links, insights, daily push notifications, staff accounts, trash and activity.
+Done: email + password and Google sign-in, dark/light mode, search/filters/export, edit/delete, add to existing debt, shop and personal accounts, add debt, record payment, history, WhatsApp/SMS reminder links, insights, daily push notifications, staff accounts, trash and activity, live statement links for customers, WhatsApp payment receipts, customer import.
 
 Next: automatic SMS/WhatsApp sending, export to PDF, app store builds.

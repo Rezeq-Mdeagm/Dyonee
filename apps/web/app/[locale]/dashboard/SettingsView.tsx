@@ -2,20 +2,22 @@
 
 import { useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { errorText, LOCALES, LOCALE_LABELS, deleteAccount, t, updateAccount, type AccountRow } from "@dyonee/core";
+import { errorText, LOCALES, LOCALE_LABELS, deleteAccount, inviteFriendText, t, updateAccount, whatsappShareUrl, type AccountRow } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { ThemePicker } from "../../components/ThemeToggle";
-import { IconHistory, IconLogout, IconTrash } from "../../components/Icons";
+import { IconHistory, IconLogout, IconSend, IconTrash } from "../../components/Icons";
 import { ActivityPanel } from "./ActivityPanel";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { ImportCustomers } from "./ImportCustomers";
 import { PeopleSection } from "./PeopleSection";
 import { TrashPanel } from "./TrashPanel";
 
 export function SettingsView(props: AppCtx & {
   db: SupabaseClient; email: string; accounts: AccountRow[]; onAccountsChanged: () => Promise<void>; onAddAccount: () => void; onSignOut: () => void;
 }) {
-  const { db, locale, account, accounts, email, toast, onAccountsChanged, onAddAccount, onSignOut } = props;
+  const { db, locale, account, accounts, email, toast, canEdit, onAccountsChanged, onAddAccount, onSignOut } = props;
   const [panel, setPanel] = useState<"activity" | "trash" | null>(null);
+  const [importing, setImporting] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [removing, setRemoving] = useState<AccountRow | null>(null);
   const [name, setName] = useState("");
@@ -90,6 +92,21 @@ export function SettingsView(props: AppCtx & {
               setRemoving(null); toast(t(locale, "acct.removed")); await onAccountsChanged();
             }} />
         )}
+      </section>
+
+      {canEdit && account.kind === "shop" && (
+        <section className="card">
+          <h2>{t(locale, "imp.title")}</h2>
+          <p className="muted">{t(locale, "imp.help")}</p>
+          <button className="btn btn-soft" onClick={() => setImporting(true)}>{t(locale, "imp.open")}</button>
+          {importing && <ImportCustomers {...props} onClose={() => setImporting(false)} />}
+        </section>
+      )}
+
+      <section className="card">
+        <h2>{t(locale, "friend.title")}</h2>
+        <p className="muted">{t(locale, "friend.help")}</p>
+        <a className="btn btn-soft" href={whatsappShareUrl(inviteFriendText(locale))} target="_blank" rel="noreferrer"><IconSend size={18} /> {t(locale, "friend.send")}</a>
       </section>
 
       <section className="card">

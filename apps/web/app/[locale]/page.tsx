@@ -1,9 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { appName, formatMoney, isLocale, t } from "@dyonee/core";
+import { LOCALES, appName, formatMoney, isLocale, t } from "@dyonee/core";
 import { SiteHeader } from "../components/SiteHeader";
 import { AppMock, SAMPLE_NAMES } from "../components/AppMock";
 import { IconCheck } from "../components/Icons";
+
+/** Tells search engines that the four home pages are one page in four languages. */
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  return { alternates: { canonical: `/${locale}`, languages: Object.fromEntries(LOCALES.map((l) => [l, `/${l}`])) } };
+}
 
 export default async function Landing({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
