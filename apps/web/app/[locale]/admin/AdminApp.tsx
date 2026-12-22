@@ -10,6 +10,7 @@ import { supabase } from "../../../lib/supabase";
 import { IconLogout, IconSearch, Logo } from "../../components/Icons";
 import { SignOutDialog } from "../dashboard/SignOutDialog";
 import { ThemeToggle } from "../../components/ThemeToggle";
+import { LanguageSelect } from "../../components/LanguageSelect";
 import { ListSkeleton } from "../dashboard/Skeleton";
 import { AdminAccountDrawer } from "./AdminAccountDrawer";
 import { AdminUserDrawer } from "./AdminUserDrawer";
@@ -27,7 +28,8 @@ export function AdminApp({ locale }: { locale: Locale }) {
   const [email, setEmail] = useState("");
   const [users, setUsers] = useState<AdminUserRow[] | null>(null);
   const [q, setQ] = useState("");
-  const [pending, setPending] = useState<Pending>(null);
+  const [pending, setPendingRaw] = useState<Pending>(null);
+  const setPending = useCallback((p: Pending) => { setError(null); setPendingRaw(p); }, []);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,8 +80,9 @@ export function AdminApp({ locale }: { locale: Locale }) {
   const totals = useMemo(() => ({
     users: users?.length ?? 0,
     accounts: accounts?.length ?? 0,
-    customers: (users ?? []).reduce((s, u) => s + u.customers, 0),
-    open: (users ?? []).reduce((s, u) => s + u.open_debts, 0),
+    // per account, not per user: a shared account would otherwise count once for each member
+    customers: (accounts ?? []).reduce((s, a) => s + a.customers, 0),
+    open: (accounts ?? []).reduce((s, a) => s + a.open_debts, 0),
   }), [users, accounts]);
 
   async function confirm() {
@@ -108,8 +111,9 @@ export function AdminApp({ locale }: { locale: Locale }) {
       <header className="app-head admin">
         <div className="logo"><Logo /><h1>{t(locale, "admin.title")}</h1></div>
         <div className="app-tools">
+          <LanguageSelect locale={locale} />
           <ThemeToggle locale={locale} />
-          <button className="btn btn-ghost" onClick={() => setSigningOut(true)}><IconLogout size={18} /> {t(locale, "auth.signOut")}</button>
+          <button className="btn btn-ghost" aria-label={t(locale, "auth.signOut")} onClick={() => setSigningOut(true)}><IconLogout size={18} /> <span className="wide-only">{t(locale, "auth.signOut")}</span></button>
         </div>
       </header>
 
@@ -132,7 +136,7 @@ export function AdminApp({ locale }: { locale: Locale }) {
             <input type="search" dir="ltr" placeholder={t(locale, "admin.search")} aria-label={t(locale, "admin.search")} value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
         </div>
-        {error && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
+        {error && !pending && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
         {!users ? <ListSkeleton /> : (
           <div className="table-wrap">
             <table className="admin-table stack">
@@ -151,7 +155,7 @@ export function AdminApp({ locale }: { locale: Locale }) {
               <tbody>
                 {shown.map((u) => (
                   <tr key={u.id}>
-                    <td className="lead"><span className={`avatar tone-${avatarTone(u.email)}`} aria-hidden="true">{u.email.charAt(0).toUpperCase()}</span><span><b dir="ltr">{u.email}</b><span className="muted">{u.provider}{u.is_admin ? ` · ${t(locale, "admin.you")}` : ""}</span></span></td>
+                    <td className="lead"><span className={`avatar tone-${avatarTone(u.email)}`} aria-hidden="true">{u.email.charAt(0).toUpperCase()}</span><span><b dir="ltr">{u.email}</b><span className="muted">{u.provider}{u.email.toLowerCase() === email.toLowerCase() ? ` · ${t(locale, "admin.you")}` : ""}</span></span></td>
                     <td data-label={t(locale, "admin.col.joined")}>{day(u.created_at)}</td>
                     <td data-label={t(locale, "admin.col.lastSeen")}>{day(u.last_sign_in_at)}</td>
                     <td data-label={t(locale, "admin.col.accounts")} className="num">{u.accounts}</td>
@@ -179,7 +183,7 @@ export function AdminApp({ locale }: { locale: Locale }) {
             <input type="search" placeholder={t(locale, "admin.searchAccounts")} aria-label={t(locale, "admin.searchAccounts")} value={aq} onChange={(e) => setAq(e.target.value)} />
           </label>
         </div>
-        {error && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
+        {error && !pending && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
         {!accounts ? <ListSkeleton /> : (
           <div className="table-wrap">
             <table className="admin-table stack">

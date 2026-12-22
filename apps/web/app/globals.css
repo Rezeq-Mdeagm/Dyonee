@@ -425,3 +425,6 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* The admin header has no room for the words on a phone. */
+@media (max-width: 560px) { .wide-only { display: none; } }
