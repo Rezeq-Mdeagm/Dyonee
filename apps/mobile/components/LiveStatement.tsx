@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Alert, Linking, Share, Text, View } from "react-native";
+import { Alert, Linking, Share, View } from "react-native";
 import { createStatementLink, errorText, reminderLinks, statementUrl, stopStatementLink, t, withStatementLink } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
 import { Button } from "./Button";
+import { Text } from "./Text";
 import { IconSend, IconShare } from "./Icons";
 
 /** The customer's private page with their balance and history: create the link, send it, or turn it off. */

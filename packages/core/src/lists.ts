@@ -24,6 +24,15 @@ export function debtState(d: Pick<Listable, "due_date" | "status">, today = new 
   return "ok";
 }
 
+const names = new Intl.Collator();
+
+/** Which of the 6 avatar colors a name gets. The same name always gets the same one. */
+export function avatarTone(name: string): number {
+  let h = 0;
+  for (const ch of name.trim()) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
+  return h % 6;
+}
+
 /** Search by name, phone or note; filter by state; sort. Used by web and mobile lists. */
 export function filterDebts<T extends Listable>(rows: T[], query: string, filter: DebtFilter, sort: DebtSort, today = new Date()): T[] {
   const q = query.trim().toLowerCase();
@@ -39,11 +48,11 @@ export function filterDebts<T extends Listable>(rows: T[], query: string, filter
     const phone = (d.contact?.phone ?? "").replace(/\D/g, "");
     return name.includes(q) || d.title.toLowerCase().includes(q) || (digits.length >= 3 && phone.includes(digits));
   });
-  const byName = (a: T, b: T) => (a.contact?.name ?? "").localeCompare(b.contact?.name ?? "");
+  const byName = (a: T, b: T) => names.compare(a.contact?.name ?? "", b.contact?.name ?? "");
   out.sort((a, b) => {
     if (sort === "amount") return b.balance - a.balance;
     if (sort === "name") return byName(a, b);
-    if (sort === "recent") return b.created_at.localeCompare(a.created_at);
+    if (sort === "recent") return b.created_at < a.created_at ? -1 : b.created_at > a.created_at ? 1 : 0;
     // due: earliest first, no date last, paid at the end
     if ((a.status === "paid") !== (b.status === "paid")) return a.status === "paid" ? 1 : -1;
     return (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999");

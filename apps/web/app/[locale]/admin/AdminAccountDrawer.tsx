@@ -60,12 +60,12 @@ export function AdminAccountDrawer({ db, locale, account, onClose, onChanged, to
               {t(locale, account.kind === "shop" ? "admin.kind.shop" : "admin.kind.personal")} · {t(locale, "admin.created", { date: date(account.created_at) })}
             </div>
           </div>
-          <button className="btn btn-ghost btn-sm" aria-label={t(locale, "common.close")} onClick={onClose}><IconClose size={18} /></button>
+          <button className="icon-btn" aria-label={t(locale, "common.close")} onClick={onClose}><IconClose /></button>
         </div>
 
         {error && <p className="error" role="alert">{error}</p>}
 
-        <section className="card" style={{ marginBottom: 14 }}>
+        <section className="section">
           <form onSubmit={(e) => { e.preventDefault(); act(async () => { await adminRenameAccount(db, account.id, name); toast(t(locale, "toast.saved")); }); }}
             style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
             <label className="field" style={{ flex: 1, minWidth: 200, marginBottom: 0 }}>{t(locale, "admin.accountName")}
@@ -75,13 +75,13 @@ export function AdminAccountDrawer({ db, locale, account, onClose, onChanged, to
           </form>
         </section>
 
-        <section className="card" style={{ marginBottom: 14 }}>
-          <h3 style={{ fontSize: 16, marginTop: 0 }}>{t(locale, "admin.people")}</h3>
+        <section className="section">
+          <h3>{t(locale, "admin.people")}</h3>
           <AdminPeople db={db} locale={locale} accountId={account.id} accountName={account.name} onChanged={onChanged} toast={toast} />
         </section>
 
-        <section className="card" style={{ marginBottom: 14 }}>
-          <h3 style={{ fontSize: 16, marginTop: 0 }}>{t(locale, "admin.debts")}</h3>
+        <section className="section">
+          <h3>{t(locale, "admin.debts")}</h3>
           {!debts ? <p className="muted">{t(locale, "common.loading")}</p> : debts.length === 0 ? <p className="muted">{t(locale, "admin.noDebts")}</p> : (
             <div style={{ overflowX: "auto" }}>
               <table className="admin-table">
@@ -105,8 +105,8 @@ export function AdminAccountDrawer({ db, locale, account, onClose, onChanged, to
           )}
         </section>
 
-        <section className="card" style={{ marginBottom: 14 }}>
-          <h3 style={{ fontSize: 16, marginTop: 0 }}>{t(locale, "admin.customers")}</h3>
+        <section className="section">
+          <h3>{t(locale, "admin.customers")}</h3>
           {!contacts ? <p className="muted">{t(locale, "common.loading")}</p> : contacts.length === 0 ? <p className="muted">{t(locale, "admin.noCustomers")}</p> : (
             <ul className="people">
               {contacts.map((c) => (
@@ -124,8 +124,8 @@ export function AdminAccountDrawer({ db, locale, account, onClose, onChanged, to
           )}
         </section>
 
-        <section className="card">
-          <h3 style={{ fontSize: 16, marginTop: 0 }}>{t(locale, "admin.dangerZone")}</h3>
+        <section className="section">
+          <h3>{t(locale, "admin.dangerZone")}</h3>
           <button className="btn btn-danger" disabled={busy} onClick={() => setAsk({ kind: "account" })}>{t(locale, "admin.deleteAccount")}</button>
         </section>
       </aside>

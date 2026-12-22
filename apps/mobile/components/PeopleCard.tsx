@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Linking, Pressable, Share, Text, View } from "react-native";
+import { Alert, Linking, Pressable, Share, View } from "react-native";
+import { Text } from "./Text";
 import { accountPeople, cancelInvite, emailHasAccount, errorText, inviteMember, myKnownPeople, removeMember, setMemberRole, t, type Person } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
@@ -127,7 +128,7 @@ export function PeopleCard() {
             {(["staff", "viewer"] as Role[]).map((r) => (
               <Pressable key={r} onPress={() => setRole(r)} accessibilityRole="radio" accessibilityState={{ checked: role === r }}
                 style={{ flex: 1, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: role === r ? c.primary : c.lineStrong, backgroundColor: role === r ? c.primarySoft : c.surface }}>
-                <Text style={ui.label}>{r === "staff" ? "✏️ " : "👁 "}{t(locale, r === "staff" ? "share.staff" : "share.viewer")}</Text>
+                <Text style={ui.label}>{t(locale, r === "staff" ? "share.staff" : "share.viewer")}</Text>
                 <Text style={[ui.muted, { fontSize: 12 }]}>{t(locale, r === "staff" ? "share.staffHelp" : "share.viewerHelp")}</Text>
               </Pressable>
             ))}

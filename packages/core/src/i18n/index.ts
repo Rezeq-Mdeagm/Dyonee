@@ -1,12 +1,18 @@
-import { ar } from "./ar.ts";
-import { en, type MessageKey, type Messages } from "./en.ts";
-import { he } from "./he.ts";
-import { ru } from "./ru.ts";
+import type { MessageKey, Messages } from "./en.ts";
+// By package name, so the website can swap in the one-language version for browsers.
+import { catalogs } from "@dyonee/core/src/i18n/catalogs.ts";
 import { LOCALES, type Locale } from "../types.ts";
 
 export type { MessageKey, Messages };
 
-const catalogs: Record<Locale, Messages> = { ar, he, en, ru };
+/** Adds one language's texts. Only the website's browser code needs it; everywhere else all languages are built in. */
+export function registerMessages(locale: Locale, messages: Messages) {
+  catalogs[locale] ??= messages;
+}
+/** All texts of one language, to hand to registerMessages() in the browser. */
+export function messagesFor(locale: Locale): Messages {
+  return catalogs[locale]!;
+}
 
 export const RTL_LOCALES: readonly Locale[] = ["ar", "he"];
 export const DEFAULT_LOCALE: Locale = "ar";
@@ -39,8 +45,9 @@ export function matchLocale(preferred: readonly string[]): Locale {
 export function t(locale: Locale, key: MessageKey, vars?: Record<string, string | number>): string {
   // A "<key>.one" message, when there is one, is used for a count of exactly 1 ("1 debt", not "1 debts").
   const oneKey = `${key}.one` as MessageKey;
-  const useOne = vars?.count === 1 && oneKey in en;
-  const template = useOne ? catalogs[locale][oneKey] ?? en[oneKey] : catalogs[locale][key] ?? en[key];
+  const own = catalogs[locale] ?? catalogs.en;
+  const read = (k: MessageKey) => own?.[k] ?? catalogs.en?.[k];
+  const template = (vars?.count === 1 ? read(oneKey) : undefined) ?? read(key) ?? key;
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? `{${name}}`));
 }
@@ -48,5 +55,5 @@ export function t(locale: Locale, key: MessageKey, vars?: Record<string, string 
 /** An error's message in the user's language when it is one of ours (a message key), otherwise as it came. */
 export function errorText(locale: Locale, e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
-  return m in en ? t(locale, m as MessageKey) : m;
+  return m in (catalogs[locale] ?? catalogs.en ?? {}) ? t(locale, m as MessageKey) : m;
 }

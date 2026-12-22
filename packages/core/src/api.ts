@@ -230,17 +230,15 @@ export async function listDebts(db: SupabaseClient, accountId: string, status: D
 }
 
 export async function getDebt(db: SupabaseClient, debtId: string): Promise<{ debt: DebtRow; txs: TxRow[] }> {
-  const debt = check(
-    await db
+  const [debt, txs] = await Promise.all([
+    db
       .from("debt_balances")
       .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email, photo_path)")
       .eq("id", debtId)
       .single(),
-  ) as unknown as DebtRow;
-  const txs = check(
-    await db.from("transactions").select("id, kind, amount, method, method_detail, note, occurred_at, reverses").eq("debt_id", debtId).order("occurred_at", { ascending: false }),
-  ) as TxRow[];
-  return { debt, txs };
+    db.from("transactions").select("id, kind, amount, method, method_detail, note, occurred_at, reverses").eq("debt_id", debtId).order("occurred_at", { ascending: false }),
+  ]);
+  return { debt: check(debt) as unknown as DebtRow, txs: check(txs) as TxRow[] };
 }
 
 export interface NewDebt {
@@ -637,9 +635,16 @@ export async function isSuspended(db: SupabaseClient): Promise<boolean> {
 }
 
 /** Sign-in error text from Supabase turned into a message key, when we have a friendlier one. */
-export function authErrorKey(message: string): "auth.notConfirmed" | "auth.suspended" | null {
+export type AuthErrorKey = "auth.notConfirmed" | "auth.suspended" | "auth.badLogin" | "auth.linkExpired" | "auth.alreadyRegistered" | "auth.samePassword" | "auth.tooMany";
+/** Turns Supabase's English auth errors into a message key, so people see them in their own language. */
+export function authErrorKey(message: string): AuthErrorKey | null {
   if (/not confirmed/i.test(message)) return "auth.notConfirmed";
   if (/banned|suspended/i.test(message)) return "auth.suspended";
+  if (/invalid login credentials/i.test(message)) return "auth.badLogin";
+  if (/session missing|expired|invalid.*(token|link)/i.test(message)) return "auth.linkExpired";
+  if (/already (registered|been registered)|already exists/i.test(message)) return "auth.alreadyRegistered";
+  if (/should be different/i.test(message)) return "auth.samePassword";
+  if (/rate limit|too many|security purposes/i.test(message)) return "auth.tooMany";
   return null;
 }
 

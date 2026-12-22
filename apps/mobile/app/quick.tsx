@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { Text, TextInput } from "../components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { errorText, currencySymbol, PAYMENT_METHODS, addCharge, formatMoney, recordPayment, t, toMinor, type PaymentMethod } from "@dyonee/core";
@@ -7,6 +8,8 @@ import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
 import { Field } from "../components/Field";
+import { Avatar } from "../components/Avatar";
+import { Segments } from "../components/Segments";
 import { Button } from "../components/Button";
 import { Chips } from "../components/Chips";
 
@@ -69,7 +72,8 @@ export default function QuickEntry() {
 
   const row = (d: NonNullable<typeof debt>, selected: boolean) => (
     <Pressable key={d.id} accessibilityRole="button" onPress={() => { setDebtId(selected ? null : d.id); setError(null); }}
-      style={{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.surface, borderRadius: 16, padding: 12, minHeight: 60, borderWidth: selected ? 2 : 1, borderColor: selected ? c.primary : c.line }}>
+      style={{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.surface, borderRadius: 16, padding: 12, minHeight: 60, borderWidth: 1, borderColor: selected ? c.primary : "transparent" }}>
+      <Avatar name={d.contact?.name ?? "?"} photo={d.contact?.photo_path} size={38} />
       <View style={{ flex: 1 }}>
         <Text style={ui.label}>{d.contact?.name}</Text>
         {d.title ? <Text style={ui.muted} numberOfLines={1}>{d.title}</Text> : null}
@@ -90,7 +94,7 @@ export default function QuickEntry() {
             <>
               {row(debt, true)}
               <View style={ui.card}>
-                <Chips options={[{ value: "add" as Kind, label: t(locale, "quick.addDebt") }, ...(canPay ? [{ value: "pay" as Kind, label: t(locale, "quick.payment") }] : [])]} value={k} onChange={setKind} />
+                <Segments options={[{ value: "add" as Kind, label: t(locale, "quick.addDebt") }, ...(canPay ? [{ value: "pay" as Kind, label: t(locale, "quick.payment") }] : [])]} value={k} onChange={setKind} />
                 <Field big autoFocus label={t(locale, k === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount", { cur: currencySymbol(debt.currency) })} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
                 {k === "pay" && debt.balance > 0 && <Chips options={[{ value: String(debt.balance / 100), label: `${t(locale, "debt.payFull")} · ${money(debt.balance)}` }]} value={amount} onChange={setAmount} />}
                 <Field label={t(locale, "tx.note")} value={note} onChangeText={setNote} placeholder={t(locale, "tx.notePlaceholder")} maxLength={200} />

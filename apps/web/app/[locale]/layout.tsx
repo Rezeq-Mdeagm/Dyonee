@@ -1,20 +1,22 @@
+import "../fonts.css";
 import "../globals.css";
 import type { ReactNode } from "react";
 import type { Metadata, Viewport } from "next";
-import { Rubik } from "next/font/google";
 import { notFound } from "next/navigation";
-import { LOCALES, SITE_URL, appName, isLocale, isRtl, t } from "@dyonee/core";
+import { LOCALES, SITE_URL, appName, isLocale, isRtl, messagesFor, t, type Locale } from "@dyonee/core";
+import { I18n } from "../components/I18n";
 import { themeBootScript } from "../../lib/useTheme";
 
-// Rubik covers Latin, Hebrew, Arabic and Cyrillic, so all four languages share one look.
-const font = Rubik({ subsets: ["latin", "hebrew", "arabic", "cyrillic"], variable: "--font-main", display: "swap" });
+// Rubik covers Latin, Hebrew, Arabic and Cyrillic, so all four languages share one look (see fonts.css).
+// Only the alphabets this page needs are fetched early; the others load if a name uses them.
+const ALPHABETS: Record<Locale, string[]> = { ar: ["arabic", "latin"], he: ["hebrew", "latin"], en: ["latin"], ru: ["cyrillic", "latin"] };
 
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
 
 export const viewport: Viewport = {
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f4f5fa" }, { media: "(prefers-color-scheme: dark)", color: "#0c0d1a" }],
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f4f4f8" }, { media: "(prefers-color-scheme: dark)", color: "#0e0d1b" }],
   width: "device-width",
   initialScale: 1,
 };
@@ -46,12 +48,13 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   return (
-    <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} className={font.variable} suppressHydrationWarning>
+    <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} suppressHydrationWarning>
       <head>
+        {ALPHABETS[locale].map((a) => <link key={a} rel="preload" as="font" type="font/woff2" href={`/fonts/rubik-${a}.woff2`} crossOrigin="anonymous" />)}
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
         <script dangerouslySetInnerHTML={{ __html: authBootScript(locale) }} />
       </head>
-      <body>{children}</body>
+      <body><I18n locale={locale} messages={messagesFor(locale)}>{children}</I18n></body>
     </html>
   );
 }

@@ -1,19 +1,19 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
-  PASSWORD_RULES, appName, authErrorKey, isAdmin, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t, type Locale,
+  PASSWORD_RULES, authErrorKey, isAdmin, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t, type Locale,
 } from "@dyonee/core";
 import { getRememberMe, setRememberMe, siteOrigin, supabase } from "../../../lib/supabase";
-import { GoogleLogo, IconEye, IconEyeOff, Logo } from "../../components/Icons";
+import { GoogleLogo, IconEye, IconEyeOff } from "../../components/Icons";
 
 type Mode = "signin" | "signup" | "forgot";
 
 export function AuthForm({ locale }: { locale: Locale }) {
   const router = useRouter();
-  const params = useSearchParams();
-  const [mode, setMode] = useState<Mode>(params.get("mode") === "signup" ? "signup" : "signin");
+  // The address is read after the first paint, so the form itself is ready-made in the page and shows at once.
+  const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -25,7 +25,11 @@ export function AuthForm({ locale }: { locale: Locale }) {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   // Sent here after being signed out because the account is suspended.
-  useEffect(() => { if (params.get("suspended")) setError(t(locale, "auth.suspended")); }, [params, locale]);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("suspended")) setError(t(locale, "auth.suspended"));
+    if (params.get("mode") === "signup") setMode("signup");
+  }, [locale]);
   // Coming back from Google with a refusal (for example a suspended account): say why instead of showing nothing.
   useEffect(() => {
     const from = new URLSearchParams(window.location.hash.slice(1)).get("error_description") ?? new URLSearchParams(window.location.search).get("error_description");
@@ -101,8 +105,7 @@ export function AuthForm({ locale }: { locale: Locale }) {
 
   return (
     <div className="card auth-card">
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}><Logo size={40} /><b style={{ fontSize: 20 }}>{appName(locale)}</b></div>
-      <h1 style={{ fontSize: 26, marginTop: 10 }}>{title}</h1>
+      <h1>{title}</h1>
 
       {mode !== "forgot" && (
         <>

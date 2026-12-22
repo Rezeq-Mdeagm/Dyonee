@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  adminDeleteUser, adminListAccounts, adminListUsers, adminSetSuspended, appName, errorText, formatDateTime, isAdmin, t,
+  adminDeleteUser, adminListAccounts, adminListUsers, adminSetSuspended, avatarTone, dateFormat, errorText, isAdmin, t,
   type AdminAccountRow, type AdminUserRow, type Locale,
 } from "@dyonee/core";
 import { supabase } from "../../../lib/supabase";
 import { IconLogout, IconSearch, Logo } from "../../components/Icons";
 import { SignOutDialog } from "../dashboard/SignOutDialog";
 import { ThemeToggle } from "../../components/ThemeToggle";
+import { LanguageSelect } from "../../components/LanguageSelect";
+import { ListSkeleton } from "../dashboard/Skeleton";
 import { AdminAccountDrawer } from "./AdminAccountDrawer";
 import { AdminUserDrawer } from "./AdminUserDrawer";
 
@@ -26,7 +28,8 @@ export function AdminApp({ locale }: { locale: Locale }) {
   const [email, setEmail] = useState("");
   const [users, setUsers] = useState<AdminUserRow[] | null>(null);
   const [q, setQ] = useState("");
-  const [pending, setPending] = useState<Pending>(null);
+  const [pending, setPendingRaw] = useState<Pending>(null);
+  const setPending = useCallback((p: Pending) => { setError(null); setPendingRaw(p); }, []);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,8 +80,9 @@ export function AdminApp({ locale }: { locale: Locale }) {
   const totals = useMemo(() => ({
     users: users?.length ?? 0,
     accounts: accounts?.length ?? 0,
-    customers: (users ?? []).reduce((s, u) => s + u.customers, 0),
-    open: (users ?? []).reduce((s, u) => s + u.open_debts, 0),
+    // per account, not per user: a shared account would otherwise count once for each member
+    customers: (accounts ?? []).reduce((s, a) => s + a.customers, 0),
+    open: (accounts ?? []).reduce((s, a) => s + a.open_debts, 0),
   }), [users, accounts]);
 
   async function confirm() {
@@ -95,49 +99,47 @@ export function AdminApp({ locale }: { locale: Locale }) {
   }
 
   if (!supabase) return <div className="shell"><p className="error">{t(locale, "setup.missing")}</p></div>;
-  if (!allowed) return <div className="shell"><p className="muted">{t(locale, "common.loading")}</p></div>;
+  if (!allowed) return <div className="shell"><p className="sr-only" role="status">{t(locale, "common.loading")}</p><ListSkeleton hero /></div>;
 
   const openUserRow = openUser ? users?.find((u) => u.id === openUser) ?? null : null;
   const openAccountRow = openAccount ? accounts?.find((a) => a.id === openAccount) ?? null : null;
-  const date = (iso: string | null) => (iso ? formatDateTime(locale, iso) : t(locale, "admin.never"));
+  // The exact time is in Manage; the day is enough to scan the list.
+  const day = (iso: string | null) => (iso ? dateFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)) : t(locale, "admin.never"));
 
   return (
     <div className="shell" style={{ paddingBlock: 24 }}>
-      <div className="page-head">
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span className="logo" aria-label={appName(locale)}><Logo /></span>
-          <h1>{t(locale, "admin.title")}</h1>
-        </div>
-        <div className="topbar-actions">
+      <header className="app-head admin">
+        <div className="logo"><Logo /><h1>{t(locale, "admin.title")}</h1></div>
+        <div className="app-tools">
+          <LanguageSelect locale={locale} />
           <ThemeToggle locale={locale} />
-          <button className="btn btn-ghost" onClick={() => setSigningOut(true)}><IconLogout size={18} /> {t(locale, "auth.signOut")}</button>
+          <button className="btn btn-ghost" aria-label={t(locale, "auth.signOut")} onClick={() => setSigningOut(true)}><IconLogout size={18} /> <span className="wide-only">{t(locale, "auth.signOut")}</span></button>
         </div>
-      </div>
+      </header>
 
-      <div className="kpis" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 16 }}>
-        <div className="card"><div className="kpi-label">{t(locale, "admin.statUsers")}</div><div className="kpi-value num">{totals.users}</div></div>
-        <div className="card"><div className="kpi-label">{t(locale, "admin.statAccounts")}</div><div className="kpi-value num">{totals.accounts}</div></div>
-        <div className="card"><div className="kpi-label">{t(locale, "admin.statCustomers")}</div><div className="kpi-value num">{totals.customers}</div></div>
-        <div className="card"><div className="kpi-label">{t(locale, "admin.statDebts")}</div><div className="kpi-value num">{totals.open}</div></div>
-      </div>
+      <dl className="figures">
+        {([["admin.statUsers", totals.users], ["admin.statAccounts", totals.accounts], ["admin.statCustomers", totals.customers], ["admin.statDebts", totals.open]] as const).map(([k, v]) => (
+          <div key={k}><dt>{t(locale, k)}</dt><dd className="num">{users ? v.toLocaleString("en") : "–"}</dd></div>
+        ))}
+      </dl>
 
-      <div className="tabs" role="tablist" style={{ maxWidth: 460 }}>
+      <div className="tabs" role="tablist" style={{ maxWidth: 420 }}>
         <button role="tab" aria-selected={tab === "users"} onClick={() => setTab("users")}>{t(locale, "admin.tabUsers")}</button>
         <button role="tab" aria-selected={tab === "accounts"} onClick={() => setTab("accounts")}>{t(locale, "admin.tabAccounts")}</button>
       </div>
 
-      {tab === "users" && <section className="card">
-        <div className="page-head" style={{ marginBottom: 12 }}>
-          <h2 style={{ fontSize: 18 }}>{t(locale, "admin.users")}</h2>
-          <label className="search" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 240 }}>
+      {tab === "users" && <section className="card with-list">
+        <div className="page-head tight">
+          <h2>{t(locale, "admin.users")}</h2>
+          <label className="search-box">
             <IconSearch size={18} />
-            <input type="search" dir="ltr" placeholder={t(locale, "admin.search")} aria-label={t(locale, "admin.search")} value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
+            <input type="search" dir="ltr" placeholder={t(locale, "admin.search")} aria-label={t(locale, "admin.search")} value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
         </div>
-        {error && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
-        {!users ? <p className="muted">{t(locale, "common.loading")}</p> : (
-          <div style={{ overflowX: "auto" }}>
-            <table className="admin-table">
+        {error && !pending && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
+        {!users ? <ListSkeleton /> : (
+          <div className="table-wrap">
+            <table className="admin-table stack">
               <thead>
                 <tr>
                   <th>{t(locale, "admin.col.user")}</th>
@@ -153,29 +155,18 @@ export function AdminApp({ locale }: { locale: Locale }) {
               <tbody>
                 {shown.map((u) => (
                   <tr key={u.id}>
-                    <td><b dir="ltr">{u.email}</b><div className="muted" style={{ fontSize: 12 }}>{u.provider}{u.is_admin ? ` · ${t(locale, "admin.you")}` : ""}</div></td>
-                    <td>{date(u.created_at)}</td>
-                    <td>{date(u.last_sign_in_at)}</td>
-                    <td className="num">{u.accounts}</td>
-                    <td className="num">{u.customers}</td>
-                    <td className="num">{u.debts} ({u.open_debts})</td>
-                    <td>
+                    <td className="lead"><span className={`avatar tone-${avatarTone(u.email)}`} aria-hidden="true">{u.email.charAt(0).toUpperCase()}</span><span><b dir="ltr">{u.email}</b><span className="muted">{u.provider}{u.email.toLowerCase() === email.toLowerCase() ? ` · ${t(locale, "admin.you")}` : ""}</span></span></td>
+                    <td data-label={t(locale, "admin.col.joined")}>{day(u.created_at)}</td>
+                    <td data-label={t(locale, "admin.col.lastSeen")}>{day(u.last_sign_in_at)}</td>
+                    <td data-label={t(locale, "admin.col.accounts")} className="num">{u.accounts}</td>
+                    <td data-label={t(locale, "admin.col.customers")} className="num">{u.customers}</td>
+                    <td data-label={t(locale, "admin.col.debts")} className="num">{u.debts} ({u.open_debts})</td>
+                    <td data-label={t(locale, "admin.col.status")}>
                       <span className={`chip ${u.suspended ? "overdue" : "ok"}`}>{t(locale, u.suspended ? "admin.suspended" : "admin.active")}</span>
-                      {!u.confirmed && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{t(locale, "admin.unconfirmed")}</div>}
+                      {!u.confirmed && <span className="chip soon" style={{ marginInlineStart: 6 }}>{t(locale, "admin.unconfirmed")}</span>}
                     </td>
-                    <td>
-                      <div className="cta-row" style={{ gap: 6, flexWrap: "nowrap" }}>
-                        <button className="btn btn-sm btn-soft" onClick={() => setOpenUser(u.id)}>{t(locale, "admin.manage")}</button>
-                      {!u.is_admin && (
-                        <>
-                          <button className="btn btn-sm btn-ghost" onClick={() => setPending({ kind: u.suspended ? "unsuspend" : "suspend", user: u })}>
-                            {t(locale, u.suspended ? "admin.unsuspend" : "admin.suspend")}
-                          </button>
-                          <button className="btn btn-sm btn-danger" onClick={() => { setTyped(""); setPending({ kind: "delete", user: u }); }}>{t(locale, "admin.delete")}</button>
-                        </>
-                      )}
-                      </div>
-                    </td>
+                    {/* Suspend and Delete are inside Manage, away from an accidental tap. */}
+                    <td className="act"><button className="btn btn-sm btn-soft" onClick={() => setOpenUser(u.id)}>{t(locale, "admin.manage")}</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -184,18 +175,18 @@ export function AdminApp({ locale }: { locale: Locale }) {
         )}
       </section>}
 
-      {tab === "accounts" && <section className="card">
-        <div className="page-head" style={{ marginBottom: 12 }}>
-          <h2 style={{ fontSize: 18 }}>{t(locale, "admin.tabAccounts")}</h2>
-          <label className="search" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 240 }}>
+      {tab === "accounts" && <section className="card with-list">
+        <div className="page-head tight">
+          <h2>{t(locale, "admin.tabAccounts")}</h2>
+          <label className="search-box">
             <IconSearch size={18} />
-            <input type="search" placeholder={t(locale, "admin.searchAccounts")} aria-label={t(locale, "admin.searchAccounts")} value={aq} onChange={(e) => setAq(e.target.value)} style={{ flex: 1 }} />
+            <input type="search" placeholder={t(locale, "admin.searchAccounts")} aria-label={t(locale, "admin.searchAccounts")} value={aq} onChange={(e) => setAq(e.target.value)} />
           </label>
         </div>
-        {error && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
-        {!accounts ? <p className="muted">{t(locale, "common.loading")}</p> : (
-          <div style={{ overflowX: "auto" }}>
-            <table className="admin-table">
+        {error && !pending && <p className="error" role="alert">{t(locale, "common.error", { message: error })}</p>}
+        {!accounts ? <ListSkeleton /> : (
+          <div className="table-wrap">
+            <table className="admin-table stack">
               <thead>
                 <tr>
                   <th>{t(locale, "admin.col.account")}</th>
@@ -210,13 +201,13 @@ export function AdminApp({ locale }: { locale: Locale }) {
               <tbody>
                 {shownAccounts.map((a) => (
                   <tr key={a.id}>
-                    <td><b>{a.name}</b><div className="muted" style={{ fontSize: 12 }}>{t(locale, a.kind === "shop" ? "admin.kind.shop" : "admin.kind.personal")} · {date(a.created_at)}</div></td>
-                    <td><span dir="ltr">{a.owner_emails || "—"}</span></td>
-                    <td className="num">{a.members}</td>
-                    <td className="num">{a.invites}</td>
-                    <td className="num">{a.customers}</td>
-                    <td className="num">{a.debts} ({a.open_debts})</td>
-                    <td><button className="btn btn-sm btn-soft" onClick={() => setOpenAccount(a.id)}>{t(locale, "admin.manage")}</button></td>
+                    <td className="lead"><span className={`avatar tone-${avatarTone(a.name)}`} aria-hidden="true">{a.name.trim().charAt(0).toUpperCase()}</span><span><b>{a.name}</b><span className="muted">{t(locale, a.kind === "shop" ? "admin.kind.shop" : "admin.kind.personal")} · {day(a.created_at)}</span></span></td>
+                    <td data-label={t(locale, "admin.col.owner")}><span dir="ltr">{a.owner_emails || "—"}</span></td>
+                    <td data-label={t(locale, "admin.col.members")} className="num">{a.members}</td>
+                    <td data-label={t(locale, "admin.col.invites")} className="num">{a.invites}</td>
+                    <td data-label={t(locale, "admin.col.customers")} className="num">{a.customers}</td>
+                    <td data-label={t(locale, "admin.col.debts")} className="num">{a.debts} ({a.open_debts})</td>
+                    <td className="act"><button className="btn btn-sm btn-soft" onClick={() => setOpenAccount(a.id)}>{t(locale, "admin.manage")}</button></td>
                   </tr>
                 ))}
               </tbody>

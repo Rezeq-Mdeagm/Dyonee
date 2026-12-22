@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { AppState, Text, View } from "react-native";
+import { AppState, View } from "react-native";
+import { Text } from "../components/Text";
 import * as SecureStore from "expo-secure-store";
 import * as LocalAuthentication from "expo-local-authentication";
 import { t } from "@dyonee/core";
 import { useApp } from "./app";
+import { IconLock } from "../components/Icons";
 import { Button } from "../components/Button";
 
 const KEY = "app_lock";
@@ -76,7 +78,7 @@ export function LockGate({ children }: { children: ReactNode }) {
           {locked && (
             <>
               <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: c.primarySoft, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ fontSize: 40 }}>🔒</Text>
+                <IconLock color={c.primary} size={38} />
               </View>
               <Text style={[ui.h2, { textAlign: "center" }]}>{t(locale, "lock.locked")}</Text>
               <Button title={t(locale, "lock.unlock")} onPress={tryUnlock} />

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Alert, Linking, Pressable, ScrollView, Switch, View } from "react-native";
+import { Text } from "../components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { deleteAccount, inviteFriendText, t, updateAccount, whatsappShareUrl, type AccountRow } from "@dyonee/core";
@@ -94,7 +95,7 @@ function Settings() {
         <PeopleCard />
 
         <View style={ui.card}>
-          <Text style={ui.h2}>🔒 {t(locale, "lock.title")}</Text>
+          <Text style={ui.h2}>{t(locale, "lock.title")}</Text>
           <View style={ui.row}>
             <Text style={[ui.label, { flex: 1 }]}>{t(locale, "lock.toggle")}</Text>
             <Switch value={lock.enabled} accessibilityLabel={t(locale, "lock.toggle")} trackColor={{ true: c.primary }}
