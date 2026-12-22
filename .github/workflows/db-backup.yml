@@ -2,6 +2,8 @@
 # Runs every night at 01:00 UTC (3:00 AM in Israel in winter, 4:00 AM in summer), and from the
 # "Run workflow" button on the Actions tab. Each backup is kept for 30 days under the run's Artifacts.
 # Needs one repository secret: SUPABASE_DB_URL (Supabase → Connect → Session pooler connection string, with the password filled in).
+# A second one, BACKUP_PASSPHRASE, encrypts the file. The backup holds every customer's name and phone number and the sign-in
+# records, so set it, and keep the passphrase somewhere safe: without it nobody can open the backups, not even you.
 # How to restore: docs/restore-backup.md
 name: Database backup
 
@@ -50,8 +52,23 @@ jobs:
           # A quick count so each run shows that real data was saved.
           psql_bin=/usr/lib/postgresql/17/bin/psql
           $psql_bin "$SUPABASE_DB_URL" -At -c "select 'accounts: ' || count(*) from public.accounts union all select 'customers: ' || count(*) from public.contacts union all select 'debts: ' || count(*) from public.debts union all select 'entries: ' || count(*) from public.transactions union all select 'users: ' || count(*) from auth.users" | tee backup/summary.txt
-          ls -lh backup
+          # A file that can't be read back is not a backup.
+          /usr/lib/postgresql/17/bin/pg_restore --list "backup/dyonee-db-$STAMP.dump" | grep -q "TABLE DATA public transactions"
           echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+
+      - name: Encrypt it
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::warning::This backup is not encrypted: anyone who can open this repository can read it. Add a BACKUP_PASSPHRASE secret (Settings → Secrets and variables → Actions)."
+          else
+            for f in backup/*.dump; do
+              gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output "$f.gpg" "$f" 3<<<"$BACKUP_PASSPHRASE"
+              rm "$f"
+            done
+          fi
+          ls -lh backup
 
       - name: Keep it for 30 days
         uses: actions/upload-artifact@v4

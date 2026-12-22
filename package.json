@@ -5,6 +5,7 @@
   "scripts": {
     "web": "npm run dev -w @dyonee/web",
     "mobile": "npm run start -w @dyonee/mobile",
+    "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "test:db": "node --test supabase/tests/*.test.mjs"
@@ -14,6 +15,10 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
-    "pg": "^8.23.1"
+    "@next/eslint-plugin-next": "^16.5.3",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "pg": "^8.23.1",
+    "typescript-eslint": "^8.77.0"
   }
 }
