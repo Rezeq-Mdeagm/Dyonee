@@ -9,7 +9,7 @@ import { IconHistory, IconLogout, IconTrash } from "../components/Icons";
 import { remindersAllowed, type Allowed } from "../lib/notifications";
 import { useApp } from "../lib/app";
 import { Gate } from "../components/Gate";
-import { ScreenHead } from "../components/ScreenHead";
+import { TabBar } from "../components/TabBar";
 import { Button } from "../components/Button";
 import { Chips } from "../components/Chips";
 import { Field } from "../components/Field";
@@ -51,9 +51,9 @@ function Settings() {
   }
 
   return (
-    <SafeAreaView style={ui.screen}>
-      <ScrollView contentContainerStyle={[ui.content, { paddingBottom: 48 }]} keyboardShouldPersistTaps="handled">
-        <ScreenHead title={t(locale, "nav.settings")} />
+    <SafeAreaView style={ui.screen} edges={["top"]}>
+      <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
+        <Text style={ui.h1}>{t(locale, "nav.settings")}</Text>
 
         <View style={ui.card}>
           <Text style={ui.h2}>{t(locale, "act.title")}</Text>
@@ -129,6 +129,7 @@ function Settings() {
         <Text style={ui.muted}>{t(locale, "settings.signedInAs", { email: session?.user.email ?? "" })}</Text>
         <Button kind="danger" title={t(locale, "auth.signOut")} icon={<IconLogout color={c.overdue} size={20} />} onPress={() => router.push("/sign-out")} />
       </ScrollView>
+      <TabBar />
     </SafeAreaView>
   );
 }

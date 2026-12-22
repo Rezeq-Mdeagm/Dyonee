@@ -299,6 +299,11 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .minus { color: var(--paid); font-weight: 600; }
 /* The History tab: what was added and what came in, then every entry, day by day. */
 .hist-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .hist-filters .seg { flex: 0 1 330px; } .hist-filters .chips { min-width: 0; }
+.hist-filters .hist-more-btn[aria-expanded="true"], .hist-filters .hist-more-btn.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; }
+.hist-more { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-top: 10px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.hist-more .field { margin: 0; min-width: 0; } .hist-more .btn { align-self: end; }
+.hist-more-btn { display: inline-flex; align-items: center; gap: 6px; } .btn[aria-disabled="true"] { opacity: .6; pointer-events: none; }
+.hist-send { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .hist-dates { display: flex; gap: 10px; margin-top: 10px; }
 .hist-date { flex: 1; max-width: 240px; min-width: 0; font-size: 14px; font-weight: 600; } .hist-date .input { margin-top: 4px; }
 .hist-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); align-items: start; gap: 2px 20px; margin: 12px 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
@@ -355,7 +360,6 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .picks .row-btn { min-height: 54px; padding: 8px 12px; } .picks .muted { font-size: 14px; } .picks .row-btn.new { color: var(--primary); font-weight: 600; }
 .picked-who { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 4px; border-radius: 14px; background: var(--paid-bg); font-size: 14px; }
 .picked-who b { color: var(--paid); }
-.remove-row { justify-content: center; margin-block: 4px 12px; } .remove-row .btn { flex: 1; color: var(--overdue); }
 
 /* Trash and activity: one line each, on one sheet. */
 .trash-list, .act-list { list-style: none; margin-top: 0; padding: 4px 16px; }
@@ -437,15 +441,13 @@ input::-ms-reveal, input::-ms-clear { display: none; }
   .app-head { flex-direction: column-reverse; align-items: stretch; gap: 12px; margin-bottom: 14px; }
   .app-head.admin { flex-direction: row; align-items: center; }
   .app-title .muted { display: none; }
-  .app-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .app-title h1 { font-size: 26px; }
-  .icon-btn[aria-current="page"] { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
   .app-head .app-tools { justify-content: space-between; }
   .app-tools .acct-btn { border: 0; background: none; padding-inline: 0; }
   .app-tools .acct-text { max-width: 46vw; } .app-tools .acct-text b { font-size: 17px; }
   .is-overview .app-title { display: none; }
   .bottom-nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); position: fixed; bottom: 0; inset-inline: 0; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 40; }
-  .bottom-nav button { min-height: 62px; padding: 6px 2px; border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; font-size: 12px; line-height: 1.2; cursor: pointer; }
+  .bottom-nav button { min-height: 62px; padding: 6px 0; border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; font-size: 12px; line-height: 1.2; cursor: pointer; }
   .bottom-nav button[aria-current="page"] { color: var(--primary); font-weight: 600; }
   .bottom-nav .nav-add { color: var(--primary); font-weight: 600; }
   .nav-add span { width: 50px; height: 50px; margin-top: -26px; display: grid; place-items: center; border-radius: 17px; background: var(--action); color: var(--action-ink); box-shadow: 0 0 0 5px var(--surface); transition: transform .12s var(--ease); }
@@ -466,6 +468,7 @@ input::-ms-reveal, input::-ms-clear { display: none; }
   .row-quick { flex-direction: column; gap: 0; border-radius: 12px; overflow: hidden; }
   .row-quick .quick-btn { width: 44px; height: 31px; border-radius: 0; }
   .row-amount, .hist-end b { font-size: 16px; }
+  .hist-more { grid-template-columns: 1fr 1fr; } .hist-more .wide { grid-column: 1 / -1; } .hist-send { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); } .hist-send .btn { flex-direction: column; gap: 3px; padding: 8px 2px; font-size: 13px; }
   .hist-day { padding-inline: 14px; } .hist-dates { gap: 8px; }
   .hist-filters .seg { flex: 1 0 100%; } .hist-sum { grid-template-columns: 1fr 1fr; gap: 8px 16px; padding-block: 12px 10px; } .hist-sum dd { font-size: 21px; } .hist-sum .hist-count { grid-column: 1 / -1; padding-top: 8px; border-top: 1px solid var(--line); } .hist-sum .hist-count dd { text-align: start; }
 
@@ -489,6 +492,7 @@ input::-ms-reveal, input::-ms-clear { display: none; }
   .admin-table.stack td.act { grid-column: 1 / -1; margin-top: 6px; } .admin-table.stack .act .btn { width: 100%; }
 }
 @media (max-width: 480px) {
+  .bottom-nav button { font-size: 11px; } .hist-send .btn { font-size: 12px; }
   .topbar .logo { font-size: 20px; gap: 8px; }
   .topbar .icon-btn { display: none; } /* light and dark still follow the phone, and Settings has the switch */
   .lp-hero .cta-row .btn { flex: 1; padding-inline: 14px; }

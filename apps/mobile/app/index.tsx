@@ -8,7 +8,6 @@ import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
 import { Gate } from "../components/Gate";
 import { TabBar } from "../components/TabBar";
-import { SettingsButton } from "../components/TabHead";
 import { DebtItem } from "../components/DebtItem";
 import { Button } from "../components/Button";
 import { Segments } from "../components/Segments";
@@ -69,7 +68,6 @@ function Home() {
             <View style={{ transform: [{ rotate: showAccounts ? "180deg" : "0deg" }] }}><IconDown color={c.muted} size={20} /></View>
           </Pressable>
           <Pressable onPress={() => setShowLang((v) => !v)} accessibilityRole="button" accessibilityLabel={t(locale, "settings.language")} style={ui.iconBtn}><IconGlobe color={c.ink} /></Pressable>
-          <SettingsButton />
         </View>
         {showLang && <View style={ui.card}><LanguagePicker /></View>}
         {showAccounts && (

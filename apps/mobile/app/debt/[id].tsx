@@ -4,8 +4,8 @@ import { Text } from "../../components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import {
-  CURRENCIES, PAYMENT_METHODS, addCharge, balanceText, canEditRole, currencySymbol, debtProgress, deleteContact, deleteDebt, errorText, formatDateTime, formatMoney, getDebt, isolate, localIsoDate, momentOf, onceKey,
-  recordPayment, remindedText, reminderDaysLeft, reminderLinks, removeContactPhoto, restoreFromTrash, saveErrorText, setContactPhoto, stateText, t, toMinor, undoTransaction, updateDebt,
+  CURRENCIES, PAYMENT_METHODS, addCharge, balanceText, canEditRole, currencySymbol, debtProgress, errorText, formatDateTime, formatMoney, getDebt, isolate, localIsoDate, momentOf, onceKey,
+  recordPayment, remindedText, reminderDaysLeft, reminderLinks, removeContactPhoto, saveErrorText, setContactPhoto, stateText, t, toMinor, undoTransaction, updateDebt,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import { supabase } from "../../lib/supabase";
@@ -122,31 +122,6 @@ function DebtScreen({ id }: { id: string }) {
     const old = debt.contact?.photo_path ?? null;
     const bytes = await pickPhoto(locale, old ? () => { run(() => removeContactPhoto(db, debt.contact_id, old), t(locale, "toast.saved")); } : undefined);
     if (bytes) await run(() => setContactPhoto(db, account!.id, debt.contact_id, bytes, "image/jpeg", old), t(locale, "photo.saved"));
-  }
-
-  /** To the trash, with a way straight back. */
-  async function remove(kind: "debt" | "customer") {
-    const row = { kind, id: kind === "debt" ? debt.id : debt.contact_id };
-    setBusy(true); setError(null);
-    try {
-      await (kind === "debt" ? deleteDebt(db, row.id) : deleteContact(db, row.id));
-      bump(); back();
-      toast(t(locale, "trash.moved", { name }), { label: t(locale, "tx.undo"), run: async () => { await restoreFromTrash(db, row); bump(); toast(t(locale, "trash.restored", { name })); } });
-    } catch (e) { setError(errorText(locale, e)); setBusy(false); }
-  }
-
-  function askDelete() {
-    Alert.alert(`${t(locale, "debt.delete")} · ${name}`, t(locale, "debt.deleteConfirm"), [
-      { text: t(locale, "debt.cancel"), style: "cancel" },
-      { text: t(locale, "debt.delete"), style: "destructive", onPress: () => { remove("debt"); } },
-    ]);
-  }
-
-  function askRemoveCustomer() {
-    Alert.alert(t(locale, "cust.removeQ", { name }), t(locale, "cust.removeBody", { name, count: others.length + 1 }), [
-      { text: t(locale, "debt.cancel"), style: "cancel" },
-      { text: t(locale, "acct.removeYes"), style: "destructive", onPress: () => { remove("customer"); } },
-    ]);
   }
 
   function askUndo(x: TxRow) {
@@ -321,12 +296,6 @@ function DebtScreen({ id }: { id: string }) {
           })}
         </View>
         {txs.length > rows && <Button kind="soft" title={t(locale, "act.older")} onPress={() => setRows((n) => n + PART * 5)} />}
-        {canEdit && (
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <Button flex kind="danger" title={t(locale, "debt.delete")} onPress={askDelete} disabled={busy} />
-            <Button flex kind="danger" title={t(locale, "cust.remove")} onPress={askRemoveCustomer} disabled={busy} />
-          </View>
-        )}
       </ScrollView>
     </SafeAreaView>
   );

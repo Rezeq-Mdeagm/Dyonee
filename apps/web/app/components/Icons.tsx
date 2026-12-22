@@ -44,3 +44,6 @@ export const IconUndo = ({ size }: P) => <svg {...base(size)}><path d="M9 14 4 9
 export const IconBolt = ({ size }: P) => <svg {...base(size)}><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>;
 export const IconTrash = ({ size }: P) => <svg {...base(size)}><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5" /></svg>;
 export const IconHistory = ({ size }: P) => <svg {...base(size)}><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7.5V12l3 2" /></svg>;
+export const IconShare = ({ size }: P) => <svg {...base(size)}><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg>;
+export const IconFilter = ({ size }: P) => <svg {...base(size)}><path d="M4 6h16M7 12h10M10 18h4" /></svg>;
+export const IconCopy = ({ size }: P) => <svg {...base(size)}><path d="M9 9h11v11H9z" /><path d="M5 15H4V4h11v1" /></svg>;

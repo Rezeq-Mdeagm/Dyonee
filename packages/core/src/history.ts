@@ -1,12 +1,14 @@
-import { localIsoDate, methodLabelKey, type HistoryData, type HistoryRow, type PaymentMethod } from "./api.ts";
+import { localIsoDate, methodLabelKey, type HistoryData, type HistoryRow, PAYMENT_METHODS, type PaymentMethod } from "./api.ts";
 import { findsDebt, phoneCell, rowsToCsv } from "./lists.ts";
-import { dateFormat, formatDateTime, formatMoney, sumByCurrency, toMinor, type CurrencyAmount } from "./money.ts";
+import { dateFormat, formatDateTime, formatMoney, formatTotals, sumByCurrency, toMinor, type CurrencyAmount } from "./money.ts";
+import { reminderLinks } from "./reminders.ts";
 import { latinDigits, matchesSearch } from "./text.ts";
 import { t } from "./i18n/index.ts";
-import type { CurrencyCode, Locale } from "./types.ts";
+import { CURRENCIES, type CurrencyCode, type Locale } from "./types.ts";
 
 /** One line of the history of all customers. */
 export interface HistoryItem extends Omit<HistoryRow, "debt"> {
+  contact_id: string;
   name: string;
   phone: string | null;
   photo: string | null;
@@ -26,7 +28,7 @@ export function historyItems({ rows, undone }: Pick<HistoryData, "rows" | "undon
     // A new entry between two parts of a long list moves the rest one place on, so one can arrive twice.
     if (seen.has(x.id)) continue;
     seen.add(x.id);
-    out.push({ ...x, name: debt.contact?.name ?? "?", phone: debt.contact?.phone ?? null, photo: debt.contact?.photo_path ?? null, title: debt.title, currency: debt.currency, day: localIsoDate(new Date(x.occurred_at)), undone: taken.has(x.id) });
+    out.push({ ...x, contact_id: debt.contact_id, name: debt.contact?.name ?? "?", phone: debt.contact?.phone ?? null, photo: debt.contact?.photo_path ?? null, title: debt.title, currency: debt.currency, day: localIsoDate(new Date(x.occurred_at)), undone: taken.has(x.id) });
   }
   return out;
 }
@@ -34,8 +36,14 @@ export function historyItems({ rows, undone }: Pick<HistoryData, "rows" | "undon
 export type HistoryKind = "all" | "charge" | "payment";
 export const HISTORY_KINDS: HistoryKind[] = ["all", "charge", "payment"];
 
-export type HistoryPeriod = "all" | "today" | "week" | "month" | "last" | "pick";
-export const HISTORY_PERIODS: HistoryPeriod[] = ["all", "today", "week", "month", "last", "pick"];
+export type HistoryPeriod = "all" | "today" | "yesterday" | "week" | "month" | "last" | "year" | "pick";
+export const HISTORY_PERIODS: HistoryPeriod[] = ["all", "today", "yesterday", "week", "month", "last", "year", "pick"];
+
+export const PERIOD_LABEL = { all: "hist.allTime", today: "tx.today", yesterday: "tx.yesterday", week: "hist.week", month: "hist.month", last: "hist.lastMonth", year: "hist.year", pick: "hist.pick" } as const;
+export const KIND_LABEL = { all: "filter.all", charge: "hist.onlyAdded", payment: "hist.onlyPaid" } as const;
+
+/** "Aug 3, 2026" */
+export const shortDay = (locale: Locale, day: string) => { const [y, m, d] = day.split("-").map(Number); return dateFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(y!, m! - 1, d!, 12)); };
 
 /** First and last day, both included. Null means without an end. */
 export interface Days { from: string | null; to: string | null }
@@ -44,6 +52,8 @@ export function periodDays(period: HistoryPeriod, picked: Days, now = new Date()
   const day = (y: number, m: number, d: number) => localIsoDate(new Date(y, m, d));
   const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
   if (period === "today") return { from: day(y, m, d), to: null };
+  if (period === "yesterday") return { from: day(y, m, d - 1), to: day(y, m, d - 1) };
+  if (period === "year") return { from: day(y, 0, 1), to: null };
   if (period === "week") return { from: day(y, m, d - 6), to: null };
   if (period === "month") return { from: day(y, m, 1), to: null };
   if (period === "last") return { from: day(y, m - 1, 1), to: day(y, m, 0) };
@@ -52,10 +62,42 @@ export function periodDays(period: HistoryPeriod, picked: Days, now = new Date()
   return { from: null, to: null };
 }
 
-export interface HistoryFilter { query: string; kind: HistoryKind; days: Days }
+/** The finer filters. An empty text means any. The two amounts are kept the way they were typed. */
+export interface HistoryMore { contact: string; method: string; currency: string; by: string; state: "" | "valid" | "undone"; min: string; max: string }
+export const NO_MORE: HistoryMore = { contact: "", method: "", currency: "", by: "", state: "", min: "", max: "" };
+export const countMore = (more: HistoryMore) => Object.values(more).filter((v) => v.trim()).length;
+
+export interface HistoryFilter { query: string; kind: HistoryKind; days: Days; more?: HistoryMore }
+
+export type HistorySort = "newest" | "oldest" | "largest" | "smallest";
+export const HISTORY_SORTS: HistorySort[] = ["newest", "oldest", "largest", "smallest"];
+
+/** Amounts are only compared inside one currency; the currencies follow each other. */
+export function sortHistory(items: HistoryItem[], sort: HistorySort): HistoryItem[] {
+  if (sort === "newest") return items;
+  if (sort === "oldest") return [...items].reverse();
+  const way = sort === "largest" ? -1 : 1;
+  return [...items].sort((a, b) => CURRENCIES.indexOf(a.currency) - CURRENCIES.indexOf(b.currency) || way * (a.amount - b.amount));
+}
+
+/** What there is to choose from in this history: only what really occurs in it. */
+export function historyChoices(items: HistoryItem[]) {
+  const contacts = new Map<string, { id: string; name: string; phone: string | null }>();
+  const methods = new Set<string>(), by = new Set<string>();
+  for (const x of items) {
+    if (!contacts.has(x.contact_id)) contacts.set(x.contact_id, { id: x.contact_id, name: x.name, phone: x.phone });
+    if (x.kind === "payment" && x.method) methods.add(x.method);
+    if (x.created_by) by.add(x.created_by);
+  }
+  const names = new Intl.Collator();
+  return {
+    contacts: [...contacts.values()].sort((a, b) => names.compare(a.name, b.name)),
+    methods: PAYMENT_METHODS.filter((m) => methods.has(m)), by: [...by], currencies: CURRENCIES.filter((c) => items.some((x) => x.currency === c)),
+  };
+}
 
 /** By customer, by what it was for (any spelling, words in any order), by phone number, or by the exact amount. */
-export function filterHistory(items: HistoryItem[], { query, kind, days: { from, to } }: HistoryFilter): HistoryItem[] {
+export function filterHistory(items: HistoryItem[], { query, kind, days: { from, to }, more = NO_MORE }: HistoryFilter): HistoryItem[] {
   const q = query.trim(), found = new Map<string, boolean>();
   // "050" is the start of a phone number, not 50.
   const amount = q && !/^0\d/.test(latinDigits(q)) ? toMinor(q) : null;
@@ -64,7 +106,10 @@ export function filterHistory(items: HistoryItem[], { query, kind, days: { from,
     if (hit === undefined) found.set(x.debt_id, (hit = findsDebt({ title: x.title, contact: { name: x.name, phone: x.phone } }, q)));
     return hit;
   };
-  return items.filter((x) => (kind === "all" || x.kind === kind) && (!from || x.day >= from) && (!to || x.day <= to)
+  const min = toMinor(more.min), max = toMinor(more.max);
+  const fits = (x: HistoryItem) => (!more.contact || x.contact_id === more.contact) && (!more.method || (x.kind === "payment" && x.method === more.method)) && (!more.currency || x.currency === more.currency)
+    && (!more.by || x.created_by === more.by) && (!more.state || x.undone === (more.state === "undone")) && (min === null || x.amount >= min) && (max === null || x.amount <= max);
+  return items.filter((x) => fits(x) && (kind === "all" || x.kind === kind) && (!from || x.day >= from) && (!to || x.day <= to)
     && (!q || customer(x) || x.amount === amount || (!!x.note && matchesSearch(`${x.name} ${x.title} ${x.note}`, q))));
 }
 
@@ -137,4 +182,25 @@ export function historyToCsv(locale: Locale, items: HistoryItem[], people: Recor
 export function historyToText(locale: Locale, items: HistoryItem[], most = 400): string {
   const lines = items.slice(0, most).map((x) => [formatDateTime(locale, x.occurred_at), x.name, signedAmount(locale, x), methodName(locale, x), purpose(x), x.undone ? `(${t(locale, "tx.undone")})` : ""].filter(Boolean).join("  "));
   return [...lines, ...(items.length > most ? [`… ${t(locale, "hist.count", { count: items.length })}`] : [])].join("\n");
+}
+
+/** The whole message: a title, the entries, and what was added and paid. An undone entry says so and counts in no total. */
+export function historyMessage(locale: Locale, title: string, items: HistoryItem[], most?: number): string {
+  const { added, paid } = historyTotals(items), has = (kind: string) => items.some((x) => x.kind === kind);
+  return [
+    title, historyToText(locale, items, most),
+    has("charge") ? `${t(locale, "hist.onlyAdded")}: ${formatTotals(added, locale)}` : "", has("payment") ? `${t(locale, "hist.onlyPaid")}: ${formatTotals(paid, locale)}` : "",
+  ].filter(Boolean).join("\n");
+}
+
+/** WhatsApp with the message in it: to this phone number, or to whoever is picked there. A link can't hold a very long list, so it gets the first ones. */
+export function historyWhatsapp(locale: Locale, title: string, items: HistoryItem[], phone?: string | null): string {
+  const message = historyMessage(locale, title, items, 30);
+  return reminderLinks(phone, message)?.whatsapp ?? `https://wa.me/?text=${encodeURIComponent(message)}`;
+}
+
+/** The first line of a message: one customer's statement, or the shop, "History" and the period. */
+export function historyTitle(locale: Locale, account: string, period: HistoryPeriod, { from, to }: Days, customer?: string): string {
+  const when = period === "pick" ? [from, to].map((d) => (d ? shortDay(locale, d) : "…")).join(" – ") : t(locale, PERIOD_LABEL[period]);
+  return `${customer ? t(locale, "statement.header", { name: customer, from: account }) : `${account} · ${t(locale, "nav.history")}`} · ${when}`;
 }

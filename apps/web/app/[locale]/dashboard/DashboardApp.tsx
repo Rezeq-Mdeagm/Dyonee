@@ -53,8 +53,8 @@ export interface AppCtx {
   reload: () => Promise<void>;
   openDebt: (id: string) => void;
   openAdd: () => void;
-  /** quick add-to-debt or payment, for one customer or for one still to pick, without opening it */
-  openQuick: (debtId?: string, kind?: QuickKind) => void;
+  /** quick add-to-debt or payment, for one customer, without opening it */
+  openQuick: (debtId: string, kind: QuickKind) => void;
   /** a short message at the bottom, with one button when there is something to take back */
   toast: (msg: string, action?: ToastAction) => void;
   /** when each debt's customer was last reminded, by debt id */
@@ -293,13 +293,13 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   const nav: { id: View; label: string; icon: React.ReactNode }[] = [
     { id: "overview", label: t(locale, VIEW_LABEL.overview), icon: <IconHome /> },
     { id: "debts", label: t(locale, account.kind === "shop" ? "nav.customers" : VIEW_LABEL.debts), icon: <IconList /> },
-    { id: "history", label: t(locale, VIEW_LABEL.history), icon: <IconHistory /> },
     { id: "insights", label: t(locale, VIEW_LABEL.insights), icon: <IconChart /> },
+    { id: "history", label: t(locale, VIEW_LABEL.history), icon: <IconHistory /> },
+    { id: "settings", label: t(locale, VIEW_LABEL.settings), icon: <IconGear /> },
   ];
-  const settings: (typeof nav)[number] = { id: "settings", label: t(locale, VIEW_LABEL.settings), icon: <IconGear /> };
 
-  const tab = (n: (typeof nav)[number]) => (
-    <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => { setView(n.id); window.scrollTo(0, 0); }}>{n.icon}{n.label}</button>
+  const tab = (n: (typeof nav)[number], short = false) => (
+    <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => { setView(n.id); window.scrollTo(0, 0); }}>{n.icon}{short && n.id === "overview" ? t(locale, "nav.home") : n.label}</button>
   );
 
   return (
@@ -309,7 +309,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
         {ctx.canEdit && <button className="btn btn-primary btn-block" onClick={() => setAdding(true)}><IconPlus /> {addLabel}</button>}
         {ctx.canEdit && <button className="btn btn-soft btn-block" onClick={() => setQuick({})}><IconBolt /> {t(locale, "quick.open")}</button>}
         <nav className="nav" aria-label={t(locale, "nav.menu")}>
-          {[...nav, settings].map(tab)}
+          {nav.map((n) => tab(n))}
         </nav>
         <div className="side-foot">
           {account.role !== "owner" && <span className="chip soon">{t(locale, account.role === "viewer" ? "share.viewOnlyBadge" : "share.staff")}</span>}
@@ -322,8 +322,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
         <header className="app-head">
           <div className="app-title">
             <div className="muted">{greeting(locale)}</div>
-            <h1>{view === "overview" ? account.name : [...nav, settings].find((n) => n.id === view)!.label}</h1>
-            {ctx.canEdit && <button className="btn btn-soft btn-sm phone-only" onClick={() => setQuick({})}><IconBolt size={18} /> {t(locale, "quick.open")}</button>}
+            <h1>{view === "overview" ? account.name : nav.find((n) => n.id === view)!.label}</h1>
           </div>
           <div className="app-tools">
             <AccountSwitcher locale={locale} accounts={accounts} current={account}
@@ -332,8 +331,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
             {/* On phones these two live in Settings, so the first screen starts with the money. */}
             <span className="desktop-only"><LanguageSelect locale={locale} /></span>
             <span className="desktop-only"><ThemeToggle locale={locale} /></span>
-            <button className="icon-btn phone-only" aria-label={settings.label} title={settings.label} aria-current={view === "settings" ? "page" : undefined}
-              onClick={() => { setView("settings"); window.scrollTo(0, 0); }}>{settings.icon}</button>
+            {ctx.canEdit && <button className="btn btn-soft phone-only" onClick={() => setQuick({})}><IconBolt size={20} /> {t(locale, "quick.open")}</button>}
           </div>
         </header>
 
@@ -357,9 +355,9 @@ export function DashboardApp({ locale }: { locale: Locale }) {
       </main>
 
       <nav className="bottom-nav" aria-label={t(locale, "nav.menu")}>
-        {nav.slice(0, 2).map(tab)}
+        {nav.slice(0, 2).map((n) => tab(n, true))}
         {ctx.canEdit && <button className="nav-add" aria-label={addLabel} onClick={() => setAdding(true)}><span><IconPlus size={26} /></span>{t(locale, "nav.add")}</button>}
-        {nav.slice(2).map(tab)}
+        {nav.slice(2).map((n) => tab(n, true))}
       </nav>
 
       {quick && <QuickEntry {...ctx} db={supabase} initialDebtId={quick.debtId} initialKind={quick.kind} onClose={() => setQuick(null)} />}

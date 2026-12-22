@@ -3,31 +3,33 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  HISTORY_KINDS, HISTORY_PERIODS, dayTitle, errorText, filterHistory, formatTotals, historyDays, historyFacts, historyItems, historyReaches, historyTime, historyToCsv, historyTotals,
-  listHistory, localIsoDate, periodDays, signedAmount, t, type Days, type HistoryData, type HistoryItem, type HistoryKind, type HistoryPeriod,
+  HISTORY_KINDS, HISTORY_PERIODS, HISTORY_SORTS, KIND_LABEL, NO_MORE, PERIOD_LABEL, countMore, dayTitle, errorText, filterHistory, formatTotals, historyChoices, historyDays, historyFacts, historyItems, historyMessage,
+  historyReaches, historyTime, historyTitle, historyToCsv, historyTotals, historyWhatsapp, listHistory, localIsoDate, periodDays, shortDay, signedAmount, sortHistory, t,
+  type Days, type HistoryData, type HistoryItem, type HistoryKind, type HistoryMore, type HistoryPeriod, type HistorySort,
 } from "@dyonee/core";
 import { keepHistory, keptHistory } from "../../../lib/cache";
 import { csvName, downloadCsv } from "../../../lib/download";
 import type { AppCtx } from "./DashboardApp";
-import { IconDownload, IconPlus, IconSearch } from "../../components/Icons";
+import { IconCopy, IconDownload, IconFilter, IconPlus, IconSearch, IconSend, IconShare } from "../../components/Icons";
 import { Avatar } from "./Avatar";
 import { ListSkeleton } from "./Skeleton";
 import { Totals } from "./Totals";
 import { usePeople } from "./usePeople";
 
-const KIND_LABEL = { all: "filter.all", charge: "hist.onlyAdded", payment: "hist.onlyPaid" } as const;
-const PERIOD_LABEL = { all: "hist.allTime", today: "tx.today", week: "hist.week", month: "hist.month", last: "hist.lastMonth", pick: "hist.pick" } as const;
 /** How many entries are drawn at first, and with each step further down. */
 const STEP = 100;
 
 /** Every entry of every customer, newest first, day by day. */
-export function HistoryView({ db, locale, account, debts, openDebt, openAdd, canEdit }: AppCtx & { db: SupabaseClient }) {
+export function HistoryView({ db, locale, account, debts, openDebt, openAdd, canEdit, toast }: AppCtx & { db: SupabaseClient }) {
   const [data, setData] = useState<HistoryData | null>(() => keptHistory(account.id));
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<HistoryKind>("all");
   const [period, setPeriod] = useState<HistoryPeriod>("all");
   const [picked, setPicked] = useState<Days>({ from: null, to: null });
+  const [more, setMore] = useState<HistoryMore>(NO_MORE);
+  const [sort, setSort] = useState<HistorySort>("newest");
+  const [open, setOpen] = useState(false);
   const people = usePeople(db, account.id, locale);
 
   const [tries, setTries] = useState(0);
@@ -48,25 +50,28 @@ export function HistoryView({ db, locale, account, debts, openDebt, openAdd, can
   const days = useMemo(() => periodDays(period, picked), [period, picked]);
   // Typing stays smooth with thousands of entries: the list catches up a moment later.
   const search = useDeferredValue(query);
-  const found = useMemo(() => filterHistory(items, { query: search, kind, days }), [items, search, kind, days]);
+  const found = useMemo(() => sortHistory(filterHistory(items, { query: search, kind, days, more }), sort), [items, search, kind, days, more, sort]);
+  const choices = useMemo(() => historyChoices(items), [items]);
   const totals = useMemo(() => historyTotals(found), [found]);
-  const byDay = useMemo(() => historyDays(found), [found]);
+  // Sorted by amount there are no days, only pages.
+  const flat = sort === "largest" || sort === "smallest";
+  const byDay = useMemo(() => (flat ? Array.from({ length: Math.ceil(found.length / STEP) }, (_, i) => ({ day: `part ${i}`, items: found.slice(i * STEP, (i + 1) * STEP) })) : historyDays(found)), [found, flat]);
 
   // Whole days, until there is enough to fill the screen a few times over. A new search starts at the top again.
-  const view = [search, kind, period, days.from, days.to].join("|");
+  const view = [search, kind, period, days.from, days.to, sort, ...Object.values(more)].join("|");
   const [drawn, setDrawn] = useState({ view, count: STEP });
   const count = drawn.view === view ? drawn.count : STEP;
   let shown = 0, last = 0;
   while (last < byDay.length && shown < count) shown += byDay[last++]!.items.length;
   const older = useRef<HTMLButtonElement>(null);
-  const more = useCallback(() => setDrawn({ view, count: shown + STEP }), [view, shown]);
+  const further = useCallback(() => setDrawn({ view, count: shown + STEP }), [view, shown]);
   useEffect(() => {
     const el = older.current;
     if (!el || !("IntersectionObserver" in window)) return;
-    const eye = new IntersectionObserver((seen) => { if (seen.some((s) => s.isIntersecting)) more(); }, { rootMargin: "900px" });
+    const eye = new IntersectionObserver((seen) => { if (seen.some((s) => s.isIntersecting)) further(); }, { rootMargin: "900px" });
     eye.observe(el);
     return () => eye.disconnect();
-  }, [more]);
+  }, [further]);
 
   if (!data) {
     return error
@@ -89,7 +94,23 @@ export function HistoryView({ db, locale, account, debts, openDebt, openAdd, can
     if (p === "pick" && period !== "pick") setPicked({ from: days.from ?? items[items.length - 1]?.day ?? today, to: days.to ?? today });
     setPeriod(p);
   }
-  const showAll = () => { setQuery(""); setKind("all"); setPeriod("all"); };
+  const showAll = () => { setQuery(""); setKind("all"); setPeriod("all"); setMore(NO_MORE); };
+  const used = countMore(more) + (sort === "newest" ? 0 : 1);
+  const none = !whole || found.length === 0;
+  // The day that may still miss some of its entries while the rest arrives.
+  const partial = whole ? null : items[items.length - 1]?.day;
+  const customer = choices.contacts.find((x) => x.id === more.contact);
+  const title = historyTitle(locale, account.name, period, days, customer?.name);
+  async function copy() { try { await navigator.clipboard.writeText(historyMessage(locale, title, found, Infinity)); toast(t(locale, "hist.copied")); } catch (e) { toast(errorText(locale, e)); } }
+  async function share() { if (navigator.share) await navigator.share({ text: historyMessage(locale, title, found) }).catch(() => null); else await copy(); }
+  const pick = (key: keyof HistoryMore, label: string, options: [string, string][]) => (
+    <label className={`field${key === "contact" ? " wide" : ""}`}>{label}
+      <select value={more[key]} onChange={(e) => { setMore({ ...more, [key]: e.target.value }); if (key === "method" && e.target.value && kind === "charge") setKind("all"); }}>
+        <option value="">{t(locale, "filter.all")}</option>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+      </select>
+    </label>
+  );
+  const amountField = (key: "min" | "max", label: string) => <label className="field">{label}<input inputMode="decimal" dir="ltr" maxLength={20} value={more[key]} onChange={(e) => setMore({ ...more, [key]: e.target.value })} /></label>;
   const dateField = (which: keyof Days, label: string) => (
     <label className="hist-date">{label}<input type="date" className="input" min="2000-01-01" max={today} value={picked[which] ?? ""} onChange={(e) => setPicked({ ...picked, [which]: e.target.value || null })} /></label>
   );
@@ -102,18 +123,29 @@ export function HistoryView({ db, locale, account, debts, openDebt, openAdd, can
           <span className="sr-only">{t(locale, "hist.search")}</span>
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t(locale, "hist.search")} />
         </label>
-        <button className="icon-btn" disabled={!whole || found.length === 0} aria-label={t(locale, "hist.export")} title={t(locale, "hist.export")}
-          onClick={() => downloadCsv(historyToCsv(locale, found, people), csvName(`${account.name} ${t(locale, "nav.history")}`))}><IconDownload size={19} /></button>
       </div>
       <div className="hist-filters">
         <div className="seg" role="group" aria-label={t(locale, "col.type")}>
-          {HISTORY_KINDS.map((k) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{t(locale, KIND_LABEL[k])}</button>)}
+          {HISTORY_KINDS.map((k) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); if (k === "charge" && more.method) setMore({ ...more, method: "" }); }}>{t(locale, KIND_LABEL[k])}</button>)}
         </div>
+        <button type="button" className={`chip-btn hist-more-btn${used ? " on" : ""}`} aria-expanded={open} aria-controls="hist-more" onClick={() => setOpen(!open)}><IconFilter size={16} /> {t(locale, "hist.filters")}{used ? ` (${used})` : ""}</button>
         <div className="chips scroll" role="group" aria-label={t(locale, "col.date")}>
           {HISTORY_PERIODS.map((p) => <button key={p} type="button" className="chip-btn" aria-pressed={period === p} onClick={() => pickPeriod(p)}>{t(locale, PERIOD_LABEL[p])}</button>)}
         </div>
       </div>
       {period === "pick" && <div className="hist-dates">{dateField("from", t(locale, "hist.from"))}{dateField("to", t(locale, "hist.to"))}</div>}
+      {open && (
+        <div className="hist-more" id="hist-more">
+          {pick("contact", t(locale, "col.customer"), choices.contacts.map((x) => [x.id, choices.contacts.some((y) => y !== x && y.name === x.name) && x.phone ? `${x.name} · ${x.phone}` : x.name]))}
+          {pick("method", t(locale, "col.method"), choices.methods.map((m) => [m, t(locale, `method.${m}`)]))}
+          {choices.by.length > 1 && pick("by", t(locale, "col.by"), choices.by.map((id) => [id, people[id] ?? t(locale, "act.gone")]))}
+          {choices.currencies.length > 1 && pick("currency", t(locale, "col.currency"), choices.currencies.map((x) => [x, x]))}
+          {pick("state", t(locale, "hist.state"), [["valid", t(locale, "hist.valid")], ["undone", t(locale, "hist.undone")]])}
+          <label className="field">{t(locale, "list.sort")}<select value={sort} onChange={(e) => setSort(e.target.value as HistorySort)}>{HISTORY_SORTS.map((x) => <option key={x} value={x}>{t(locale, `hist.${x}`)}</option>)}</select></label>
+          {amountField("min", t(locale, "hist.min"))}{amountField("max", t(locale, "hist.max"))}
+          {used > 0 && <button type="button" className="btn btn-soft wide" onClick={() => { setMore(NO_MORE); setSort("newest"); }}>{t(locale, "hist.clear")}</button>}
+        </div>
+      )}
       {/* Offline with everything here already: the line at the top of the page says so. */}
       {error && !(data.complete && error === t(locale, "common.offline")) && <div className="error with-btn" role="alert"><span>{error}</span><button className="btn btn-sm btn-ghost" onClick={retry}>{t(locale, "common.retry")}</button></div>}
 
@@ -123,6 +155,13 @@ export function HistoryView({ db, locale, account, debts, openDebt, openAdd, can
         <div className="hist-count"><dt className="sr-only">{t(locale, "nav.history")}</dt><dd>{whole ? t(locale, "hist.count", { count: found.length }) : error ? "—" : t(locale, "common.loading")}</dd></div>
       </dl>
 
+      <div className="hist-send">
+        <a className="btn btn-sm btn-soft" aria-disabled={none} href={none ? undefined : historyWhatsapp(locale, title, found, customer?.phone)} target="_blank" rel="noreferrer"><IconSend size={16} /> {t(locale, "reminder.whatsapp")}</a>
+        <button className="btn btn-sm btn-soft" disabled={none} onClick={share}><IconShare size={16} /> {t(locale, "hist.share")}</button>
+        <button className="btn btn-sm btn-ghost" disabled={none} onClick={() => downloadCsv(historyToCsv(locale, found, people), csvName(`${customer?.name ?? account.name} ${t(locale, "nav.history")}`))}><IconDownload size={16} /> {t(locale, "hist.excel")}</button>
+        <button className="btn btn-sm btn-ghost" disabled={none} onClick={copy}><IconCopy size={16} /> {t(locale, "hist.copyShort")}</button>
+      </div>
+
       {found.length === 0 ? (whole && (
         <div className="card empty"><p className="muted">{t(locale, "hist.none")}</p><button className="btn btn-soft" onClick={showAll}>{t(locale, "home.seeAll")}</button></div>
       )) : (
@@ -130,27 +169,27 @@ export function HistoryView({ db, locale, account, debts, openDebt, openAdd, can
           {byDay.slice(0, last).map(({ day, items: entries }) => {
             const sum = entries.length > 1 ? historyTotals(entries) : null;
             return (
-              <section key={day} aria-labelledby={`day-${day}`}>
-                <h2 className="hist-day" id={`day-${day}`}>
+              <section key={day} aria-labelledby={flat ? undefined : `day-${day}`}>
+                {!flat && <h2 className="hist-day" id={`day-${day}`}>
                   <span>{dayTitle(locale, day)}</span>
-                  {sum && (whole || day !== byDay[byDay.length - 1]!.day) && <span className="num">
+                  {sum && day !== partial && <span className="num">
                     {sum.added.length > 0 && <span className="plus">+{formatTotals(sum.added, locale)}</span>}
                     {sum.paid.length > 0 && <span className="minus">−{formatTotals(sum.paid, locale)}</span>}
                   </span>}
-                </h2>
-                <ul className="list">{entries.map((x) => <Entry key={x.id} x={x} locale={locale} by={x.created_by ? people[x.created_by] : undefined} onOpen={openDebt} />)}</ul>
+                </h2>}
+                <ul className="list">{entries.map((x) => <Entry key={x.id} x={x} locale={locale} by={x.created_by ? people[x.created_by] : undefined} date={flat} onOpen={openDebt} />)}</ul>
               </section>
             );
           })}
         </div>
       )}
-      {last < byDay.length && <button ref={older} className="btn btn-soft btn-block hist-older" onClick={more}>{t(locale, "act.older")}</button>}
+      {last < byDay.length && <button ref={older} className="btn btn-soft btn-block hist-older" onClick={further}>{t(locale, "act.older")}</button>}
       {last >= byDay.length && !data.complete && !error && found.length > 0 && <p className="muted hist-older" role="status">{t(locale, "common.loading")}</p>}
     </section>
   );
 }
 
-function Entry({ x, locale, by, onOpen }: { x: HistoryItem; locale: AppCtx["locale"]; by?: string; onOpen: (debtId: string) => void }) {
+function Entry({ x, locale, by, date, onOpen }: { x: HistoryItem; locale: AppCtx["locale"]; by?: string; /** the day, in a list without days */ date?: boolean; onOpen: (debtId: string) => void }) {
   return (
     <li>
       <button type="button" className="row-btn" onClick={() => onOpen(x.debt_id)}>
@@ -164,7 +203,7 @@ function Entry({ x, locale, by, onOpen }: { x: HistoryItem; locale: AppCtx["loca
         </span>
         <span className="hist-end">
           <b className={`num ${x.undone ? "hist-undone" : x.kind === "payment" ? "minus" : "plus"}`}>{signedAmount(locale, x)}</b>
-          <span className="num">{historyTime(locale, x)}</span>
+          <span className="num">{date ? shortDay(locale, x.day) : historyTime(locale, x)}</span>
         </span>
       </button>
     </li>

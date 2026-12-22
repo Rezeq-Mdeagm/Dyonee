@@ -8,7 +8,6 @@ import { useApp } from "../lib/app";
 import { useAccountData } from "../lib/data";
 import { Gate } from "../components/Gate";
 import { TabBar } from "../components/TabBar";
-import { TabHead } from "../components/TabHead";
 import { DebtItem } from "../components/DebtItem";
 import { Chips } from "../components/Chips";
 import { ListSkeleton } from "../components/Skeleton";
@@ -42,9 +41,10 @@ function DebtsList() {
   return (
     <SafeAreaView style={ui.screen} edges={["top"]}>
       <View style={{ padding: 16, paddingBottom: 10, gap: 10 }}>
-        <TabHead title={t(locale, account!.kind === "shop" ? "nav.customers" : "nav.debts")}>
+        <View style={ui.row}>
+          <Text style={ui.h1}>{t(locale, account!.kind === "shop" ? "nav.customers" : "nav.debts")}</Text>
           <Pressable style={ui.iconBtn} onPress={shareList} accessibilityRole="button" accessibilityLabel={t(locale, "debt.share")}><IconShare color={c.ink} size={20} /></Pressable>
-        </TabHead>
+        </View>
         <View style={[ui.input, { flexDirection: "row", alignItems: "center", gap: 8 }]}>
           <IconSearch color={c.muted} size={18} />
           <TextInput value={query} onChangeText={setQuery} placeholder={t(locale, "list.search")} placeholderTextColor={c.placeholder}

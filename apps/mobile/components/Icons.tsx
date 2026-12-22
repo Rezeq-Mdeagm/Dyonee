@@ -28,3 +28,6 @@ export const IconEyeOff = (p: P) => <S {...p}><Path d="M9.9 4.2A10 10 0 0 1 12 4
 export const IconUndo = (p: P) => <S {...p}><Path d="M9 14 4 9l5-5" /><Path d="M4 9h11a5 5 0 0 1 0 10h-3" /></S>;
 export const IconTrash = (p: P) => <S {...p}><Path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></S>;
 export const IconHistory = (p: P) => <S {...p}><Path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" /></S>;
+export const IconFilter = (p: P) => <S {...p}><Path d="M4 6h16M7 12h10M10 18h4" /></S>;
+export const IconCopy = (p: P) => <S {...p}><Path d="M9 9h11v11H9z" /><Path d="M5 15H4V4h11v1" /></S>;
+export const IconDownload = (p: P) => <S {...p}><Path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></S>;

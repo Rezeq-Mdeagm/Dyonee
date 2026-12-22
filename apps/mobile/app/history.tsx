@@ -1,27 +1,27 @@
 import { memo, useDeferredValue, useMemo, useState } from "react";
-import { Pressable, RefreshControl, SectionList, Share, View } from "react-native";
+import { Linking, Pressable, RefreshControl, SectionList, Share, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
+import * as Clipboard from "expo-clipboard";
 import {
-  HISTORY_KINDS, HISTORY_PERIODS, dateFormat, dayTitle, filterHistory, formatMoney, formatTotals, historyDays, historyFacts, historyItems, historyReaches, historyTime, historyToText, historyTotals,
-  isolate, localIsoDate, periodDays, signedAmount, t, type CurrencyAmount, type Days, type HistoryItem, type HistoryKind, type HistoryPeriod,
+  HISTORY_KINDS, HISTORY_PERIODS, KIND_LABEL, NO_MORE, PERIOD_LABEL, countMore, dayTitle, errorText, filterHistory, formatMoney, formatTotals, historyChoices, historyDays, historyFacts, historyItems, historyMessage,
+  historyReaches, historyTime, historyTitle, historyToCsv, historyTotals, historyWhatsapp, isolate, localIsoDate, periodDays, shortDay, signedAmount, sortHistory, t,
+  type CurrencyAmount, type Days, type HistoryItem, type HistoryKind, type HistoryMore, type HistoryPeriod, type HistorySort,
 } from "@dyonee/core";
 import { useApp } from "../lib/app";
 import { useHistory, usePeople } from "../lib/data";
+import { shareCsv } from "../lib/files";
 import { Avatar } from "../components/Avatar";
 import { Button } from "../components/Button";
 import { Chips } from "../components/Chips";
 import { DayPicker } from "../components/DayPicker";
 import { Gate } from "../components/Gate";
-import { IconSearch, IconShare } from "../components/Icons";
+import { HistoryFilters } from "../components/HistoryFilters";
+import { IconCopy, IconDownload, IconFilter, IconSearch, IconSend, IconShare } from "../components/Icons";
 import { Segments } from "../components/Segments";
 import { ListSkeleton } from "../components/Skeleton";
 import { TabBar } from "../components/TabBar";
-import { TabHead } from "../components/TabHead";
 import { Text, TextInput } from "../components/Text";
-
-const KIND_LABEL = { all: "filter.all", charge: "hist.onlyAdded", payment: "hist.onlyPaid" } as const;
-const PERIOD_LABEL = { all: "hist.allTime", today: "tx.today", week: "hist.week", month: "hist.month", last: "hist.lastMonth", pick: "hist.pick" } as const;
 
 export default function HistoryScreen() {
   return <Gate><History /></Gate>;
@@ -29,7 +29,7 @@ export default function HistoryScreen() {
 
 /** Every entry of every customer, newest first, day by day. */
 function History() {
-  const { account, locale, ui, c } = useApp();
+  const { account, locale, ui, c, toast } = useApp();
   const { data, error, reload } = useHistory();
   const people = usePeople(account?.id);
   const [refreshing, setRefreshing] = useState(false);
@@ -37,18 +37,25 @@ function History() {
   const [kind, setKind] = useState<HistoryKind>("all");
   const [period, setPeriod] = useState<HistoryPeriod>("all");
   const [picked, setPicked] = useState<Days>({ from: null, to: null });
+  const [more, setMore] = useState<HistoryMore>(NO_MORE);
+  const [sort, setSort] = useState<HistorySort>("newest");
+  const [open, setOpen] = useState(false);
   const [calendar, setCalendar] = useState<keyof Days | null>(null);
 
   const items = useMemo(() => (data ? historyItems(data) : []), [data]);
   const days = useMemo(() => periodDays(period, picked), [period, picked]);
   const search = useDeferredValue(query); // typing stays smooth in long lists
-  const found = useMemo(() => filterHistory(items, { query: search, kind, days }), [items, search, kind, days]);
+  const found = useMemo(() => sortHistory(filterHistory(items, { query: search, kind, days, more }), sort), [items, search, kind, days, more, sort]);
+  const choices = useMemo(() => historyChoices(items), [items]);
   const totals = useMemo(() => historyTotals(found), [found]);
-  const sections = useMemo(() => historyDays(found).map((d) => ({ day: d.day, data: d.items })), [found]);
+  // Sorted by amount there are no days.
+  const flat = sort === "largest" || sort === "smallest";
+  const sections = useMemo(() => (flat ? (found.length ? [{ day: "", data: found }] : []) : historyDays(found).map((d) => ({ day: d.day, data: d.items }))), [found, flat]);
 
   const whole = !!data && historyReaches(data, days);
   const today = localIsoDate();
-  const shortDay = (day: string) => dateFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${day}T12:00:00`));
+  // The day that may still miss some of its entries while the rest arrives.
+  const partial = whole ? null : items[items.length - 1]?.day;
   const first = sections[0]?.day, last = sections[sections.length - 1]?.day;
 
   function pickPeriod(p: HistoryPeriod) {
@@ -56,15 +63,18 @@ function History() {
     if (p === "pick" && period !== "pick") setPicked({ from: days.from ?? items[items.length - 1]?.day ?? today, to: days.to ?? today });
     setCalendar(null); setPeriod(p);
   }
-  const showAll = () => { setQuery(""); setKind("all"); setPeriod("all"); setCalendar(null); };
+  const showAll = () => { setQuery(""); setKind("all"); setPeriod("all"); setMore(NO_MORE); setCalendar(null); };
 
-  async function share() {
-    const when = period === "pick" ? [days.from, days.to].map((d) => (d ? shortDay(d) : "…")).join(" – ") : t(locale, PERIOD_LABEL[period]);
-    await Share.share({ message: [
-      `${account!.name} · ${t(locale, "nav.history")} · ${when}`, historyToText(locale, found),
-      kind !== "payment" ? `${t(locale, "hist.onlyAdded")}: ${formatTotals(totals.added, locale)}` : "", kind !== "charge" ? `${t(locale, "hist.onlyPaid")}: ${formatTotals(totals.paid, locale)}` : "",
-    ].filter(Boolean).join("\n") }).catch(() => null);
-  }
+  const used = countMore(more) + (sort === "newest" ? 0 : 1);
+  const none = !whole || found.length === 0;
+  const customer = choices.contacts.find((x) => x.id === more.contact);
+  const title = historyTitle(locale, account!.name, period, days, customer?.name);
+  const action = (label: string, Icon: typeof IconSend, run: () => Promise<unknown>) => (
+    <Pressable key={label} disabled={none} accessibilityRole="button" accessibilityState={{ disabled: none }} onPress={() => { run().catch((e) => toast(errorText(locale, e))); }}
+      style={({ pressed }) => ({ flex: 1, minHeight: 56, borderRadius: 14, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: c.primarySoft, opacity: none ? 0.5 : pressed ? 0.6 : 1 })}>
+      <Icon color={c.primary} size={18} /><Text style={{ fontSize: 13, fontWeight: "600", color: c.primary }} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  );
 
   const sum = (label: string, parts: CurrencyAmount[], color: string) => {
     const lines = parts.filter((p) => p.amount !== 0);
@@ -81,15 +91,20 @@ function History() {
 
   const head = (
     <View style={{ gap: 10, paddingBottom: 12 }}>
-      <Segments options={HISTORY_KINDS.map((k) => ({ value: k, label: t(locale, KIND_LABEL[k]) }))} value={kind} onChange={setKind} />
+      <Segments options={HISTORY_KINDS.map((k) => ({ value: k, label: t(locale, KIND_LABEL[k]) }))} value={kind} onChange={(k) => { setKind(k); if (k === "charge" && more.method) setMore({ ...more, method: "" }); }} />
       <Chips scroll options={HISTORY_PERIODS.map((p) => ({ value: p, label: t(locale, PERIOD_LABEL[p]) }))} value={period} onChange={pickPeriod} />
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }}
+        style={[ui.chip, { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" }, (open || used > 0) && { backgroundColor: c.primarySoft, borderColor: c.primary }]}>
+        <IconFilter color={open || used ? c.primary : c.ink} size={16} /><Text style={[ui.chipText, (open || used > 0) && { color: c.primary, fontWeight: "600" }]}>{t(locale, "hist.filters")}{used ? ` (${used})` : ""}</Text>
+      </Pressable>
+      {open && <HistoryFilters choices={choices} people={people} more={more} onChange={(m) => { setMore(m); if (m.method && kind === "charge") setKind("all"); }} sort={sort} onSort={setSort} />}
       {period === "pick" && (
         <View style={{ flexDirection: "row", gap: 8 }}>
           {(["from", "to"] as const).map((which) => (
             <Pressable key={which} onPress={() => setCalendar(calendar === which ? null : which)} accessibilityRole="button" accessibilityState={{ expanded: calendar === which }}
               style={[ui.input, { flex: 1, justifyContent: "center", paddingVertical: 6 }, calendar === which && { borderColor: c.primary, borderWidth: 2 }]}>
               <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted, textAlign: "left" }}>{t(locale, which === "from" ? "hist.from" : "hist.to")}</Text>
-              <Text style={ui.label}>{picked[which] ? shortDay(picked[which]) : "…"}</Text>
+              <Text style={ui.label}>{picked[which] ? shortDay(locale, picked[which]) : "…"}</Text>
             </Pressable>
           ))}
         </View>
@@ -107,15 +122,19 @@ function History() {
         </View>
         <Text style={[ui.muted, { borderTopWidth: 1, borderColor: c.line, paddingTop: 8 }]}>{whole ? t(locale, "hist.count", { count: found.length }) : error ? "—" : t(locale, "common.loading")}</Text>
       </View>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {action(t(locale, "reminder.whatsapp"), IconSend, () => Linking.openURL(historyWhatsapp(locale, title, found, customer?.phone)))}
+        {action(t(locale, "hist.share"), IconShare, () => Share.share({ message: historyMessage(locale, title, found) }))}
+        {action(t(locale, "hist.excel"), IconDownload, () => shareCsv(historyToCsv(locale, found, people), `${customer?.name ?? account!.name} ${t(locale, "nav.history")}`))}
+        {action(t(locale, "hist.copyShort"), IconCopy, async () => { await Clipboard.setStringAsync(historyMessage(locale, title, found, Infinity)); toast(t(locale, "hist.copied")); })}
+      </View>
     </View>
   );
 
   return (
     <SafeAreaView style={ui.screen} edges={["top"]}>
       <View style={{ padding: 16, paddingBottom: 10, gap: 10 }}>
-        <TabHead title={t(locale, "nav.history")}>
-          <Pressable style={[ui.iconBtn, (!whole || found.length === 0) && { opacity: 0.5 }]} disabled={!whole || found.length === 0} onPress={share} accessibilityRole="button" accessibilityLabel={t(locale, "hist.share")}><IconShare color={c.ink} size={20} /></Pressable>
-        </TabHead>
+        <Text style={ui.h1} accessibilityRole="header">{t(locale, "nav.history")}</Text>
         {items.length > 0 && (
           <View style={[ui.input, { flexDirection: "row", alignItems: "center", gap: 8 }]}>
             <IconSearch color={c.muted} size={18} />
@@ -131,8 +150,8 @@ function History() {
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 124 }}
           refreshControl={<RefreshControl refreshing={refreshing} tintColor={c.primary} onRefresh={async () => { setRefreshing(true); await reload(); setRefreshing(false); }} />}
           ListHeaderComponent={items.length > 0 ? head : undefined}
-          renderSectionHeader={({ section }) => <DayHead day={section.day} entries={section.data} first={section.day === first} whole={whole || section.day !== last} />}
-          renderItem={({ item, index, section }) => <Entry x={item} by={item.created_by ? people[item.created_by] : undefined} last={section.day === last && index === section.data.length - 1} />}
+          renderSectionHeader={({ section }) => <DayHead day={section.day} entries={section.data} first={section.day === first} whole={section.day !== partial} flat={flat} />}
+          renderItem={({ item, index, section }) => <Entry x={item} by={item.created_by ? people[item.created_by] : undefined} last={section.day === last && index === section.data.length - 1} date={flat} top={flat && index === 0} />}
           ListEmptyComponent={!whole ? undefined : (
             <View style={{ gap: 12, marginTop: 20 }}>
               <Text style={[ui.muted, { textAlign: "center" }]}>{t(locale, items.length ? "hist.none" : "hist.empty")}</Text>
@@ -147,8 +166,9 @@ function History() {
 }
 
 /** "Today", with what was added and paid that day when there is more than one entry to add up. */
-const DayHead = memo(function DayHead({ day, entries, first, whole }: { day: string; entries: HistoryItem[]; first: boolean; whole: boolean }) {
+const DayHead = memo(function DayHead({ day, entries, first, whole, flat }: { day: string; entries: HistoryItem[]; first: boolean; whole: boolean; flat: boolean }) {
   const { c, locale } = useApp();
+  if (flat) return null;
   const sum = entries.length > 1 && whole ? historyTotals(entries) : null;
   return (
     // The page's own color behind it keeps the rows out of the rounded corners where the title stays in view.
@@ -162,13 +182,13 @@ const DayHead = memo(function DayHead({ day, entries, first, whole }: { day: str
   );
 });
 
-const Entry = memo(function Entry({ x, by, last }: { x: HistoryItem; by?: string; last: boolean }) {
+const Entry = memo(function Entry({ x, by, last, date, top }: { top: boolean; x: HistoryItem; by?: string; last: boolean; /** the day, in a list without days */ date: boolean }) {
   const { c, locale } = useApp();
-  const time = historyTime(locale, x);
+  const time = date ? shortDay(locale, x.day) : historyTime(locale, x);
   return (
     <Pressable accessibilityRole="button" onPress={() => router.push(`/debt/${x.debt_id}`)}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 68, paddingVertical: 10, paddingHorizontal: 14, backgroundColor: pressed ? c.surface2 : c.surface, borderWidth: 1, borderBottomWidth: last ? 1 : 0, borderColor: c.line,
-        borderBottomLeftRadius: last ? 20 : 0, borderBottomRightRadius: last ? 20 : 0 })}>
+        borderTopLeftRadius: top ? 20 : 0, borderTopRightRadius: top ? 20 : 0, borderBottomLeftRadius: last ? 20 : 0, borderBottomRightRadius: last ? 20 : 0 })}>
       <Avatar name={x.name} photo={x.photo} />
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 16, lineHeight: 23, fontWeight: "600", color: c.ink, textAlign: "left" }} numberOfLines={1}>{x.name}</Text>

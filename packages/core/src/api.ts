@@ -377,7 +377,7 @@ export async function listAccountTransactions(db: SupabaseClient, accountId: str
 /** One entry of an account, with whose it is. */
 export interface HistoryRow extends TxRow {
   debt_id: string;
-  debt: { title: string; currency: CurrencyCode; contact: { name: string; phone: string | null; photo_path: string | null } | null };
+  debt: { contact_id: string; title: string; currency: CurrencyCode; contact: { name: string; phone: string | null; photo_path: string | null } | null };
 }
 
 /** What has arrived of a history: its entries, newest first, and the ids of the ones that were undone. */
@@ -391,7 +391,7 @@ export async function listHistory(db: SupabaseClient, accountId: string, onPart?
   const undos = fetchAll<{ reverses: string }>((from, to) => db.from("transactions").select("id, reverses, debt:debts!inner(account_id)")
     .eq("debt.account_id", accountId).not("reverses", "is", null).order("id").range(from, to)).then((all) => all.map((u) => u.reverses));
   const entries = fetchAll<HistoryRow>((from, to) => db.from("transactions")
-    .select("id, debt_id, kind, amount, method, method_detail, note, occurred_at, recorded_at, created_by, reverses, debt:debts!inner(account_id, title, currency, contact:contacts(name, phone, photo_path))")
+    .select("id, debt_id, kind, amount, method, method_detail, note, occurred_at, recorded_at, created_by, reverses, debt:debts!inner(account_id, contact_id, title, currency, contact:contacts(name, phone, photo_path))")
     .eq("debt.account_id", accountId).is("reverses", null).order("occurred_at", { ascending: false }).order("id").range(from, to),
   // Not before we know which ones were undone, or those would look valid for a moment.
   (rows) => void undos.then((undone) => onPart?.({ rows, undone, complete: false }), () => null));
@@ -537,15 +537,6 @@ export function reminderDaysLeft(d: Pick<DebtRow, "due_date" | "remind_days" | "
 export const REMIND_OPTIONS = [0, 1, 2, 3, 5, 7, 14] as const;
 
 // --- Trash: deleting moves there, and for 30 days everything can be put back
-
-export async function deleteDebt(db: SupabaseClient, debtId: string) {
-  await call(db, "trash_debt", { p_debt_id: debtId });
-}
-
-/** Move a customer to the trash, together with all of their debts and history. */
-export async function deleteContact(db: SupabaseClient, contactId: string) {
-  await call(db, "trash_contact", { p_contact_id: contactId });
-}
 
 export const TRASH_DAYS = 30;
 

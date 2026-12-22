@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { HistoryRow } from "./api.ts";
-import { dayTitle, filterHistory, historyDays, historyFacts, historyItems, historyReaches, historyTime, historyToCsv, historyToText, historyTotals, periodDays, signedAmount, type HistoryFilter } from "./history.ts";
+import { NO_MORE, countMore, dayTitle, filterHistory, historyChoices, historyMessage, historyTitle, historyWhatsapp, sortHistory, historyDays, historyFacts, historyItems, historyReaches, historyTime, historyToCsv, historyToText, historyTotals, periodDays, signedAmount, type HistoryFilter } from "./history.ts";
 
-const ahmad = { title: "بقالة", currency: "ILS" as const, contact: { name: "أحمد منصور", phone: "050-123 4567", photo_path: null } };
-const zoe = { title: "", currency: "USD" as const, contact: { name: "Zoë Levi", phone: "+972 54-999 8877", photo_path: null } };
+const ahmad = { contact_id: "c1", title: "بقالة", currency: "ILS" as const, contact: { name: "أحمد منصور", phone: "050-123 4567", photo_path: null } };
+const zoe = { contact_id: "c2", title: "", currency: "USD" as const, contact: { name: "Zoë Levi", phone: "+972 54-999 8877", photo_path: null } };
 const at = (y: number, m: number, d: number, h = 9, min = 0) => new Date(y, m - 1, d, h, min).toISOString();
 let n = 0;
 const entry = (debt: HistoryRow["debt"], kind: "charge" | "payment", amount: number, occurred_at: string, more: Partial<HistoryRow> = {}): HistoryRow => ({ id: `t${++n}`, debt_id: debt === ahmad ? "d1" : "d2", debt, kind, amount, method: kind === "payment" ? "cash" : null, method_detail: null, note: null, occurred_at, recorded_at: occurred_at, created_by: "u1", reverses: null, ...more });
@@ -87,4 +87,29 @@ test("for Excel and as a message", () => {
   assert.ok(!historyToCsv("en", items, {}).includes("Recorded by"), "alone in the account: no such column");
   assert.match(historyToText("en", items).split("\n")[1]!, /أحمد منصور {2}\+₪50 {2}خبز وحليب$/);
   assert.equal(historyToText("en", items, 2).split("\n")[2], "… 4 transactions");
+});
+
+test("the finer filters, alone and together", () => {
+  const more = (m: Partial<typeof NO_MORE>) => find({ more: { ...NO_MORE, ...m } });
+  assert.deepEqual([more({}), more({ contact: "c1" }), more({ method: "cash" }), more({ method: "other" }), more({ currency: "USD" }), more({ by: "u1" }), more({ by: "u2" })], ["1,2,3,4", "1,2,4", "1,4", "3", "3", "1,2,3,4", ""]);
+  assert.deepEqual([more({ state: "undone" }), more({ state: "valid" }), more({ min: "20" }), more({ max: "٢٠" }), more({ min: "20", max: "50" }), more({ min: "x" })], ["4", "1,2,3", "1,2,4", "3,4", "2,4", "1,2,3,4"]);
+  assert.equal(more({ contact: "c1", method: "cash", state: "valid" }), "1");
+  assert.equal(countMore({ ...NO_MORE, min: "5", state: "valid", max: " " }), 2);
+});
+
+test("only what occurs can be chosen, and amounts sort inside their currency", () => {
+  const c = historyChoices(items);
+  assert.deepEqual([c.contacts.map((x) => x.id).sort(), c.methods, c.by, c.currencies], [["c1", "c2"], ["cash", "other"], ["u1"], ["ILS", "USD"]]);
+  const order = (s: Parameters<typeof sortHistory>[1]) => sortHistory(items, s).map((x) => x.id.slice(1)).join();
+  assert.deepEqual([order("newest"), order("oldest"), order("largest"), order("smallest")], ["1,2,3,4", "4,3,2,1", "1,2,4,3", "4,2,1,3"]);
+  assert.deepEqual([periodDays("yesterday", { from: null, to: null }, new Date(2027, 0, 1)), periodDays("year", { from: null, to: null }, new Date(2027, 4, 1))], [{ from: "2026-12-31", to: "2026-12-31" }, { from: "2027-01-01", to: null }]);
+});
+
+test("the message to send has a title and totals, and goes to the customer when one is chosen", () => {
+  const title = historyTitle("en", "Shop", "pick", { from: "2026-12-01", to: null }, "Zoë");
+  assert.equal(title, "Zoë: statement from Shop · Dec 1, 2026 – …");
+  const lines = historyMessage("en", title, items).split("\n");
+  assert.deepEqual([lines.length, lines.at(-2), lines.at(-1)], [7, "Debts added: ₪50", "Payments: ₪100 · $7"]);
+  assert.match(historyWhatsapp("en", "T", items, "050-1234567"), /^https:\/\/wa\.me\/972501234567\?text=T%0A/);
+  assert.match(historyWhatsapp("en", "T", items), /^https:\/\/wa\.me\/\?text=T%0A/);
 });
