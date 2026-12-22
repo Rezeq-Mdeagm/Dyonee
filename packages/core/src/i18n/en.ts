@@ -480,7 +480,7 @@ export const en = {
   "landing.free": "Free to start. No credit card.",
   "live.title": "Live statement link",
   "live.help": "{name} opens the link and always sees their current balance and history. No sign-up needed.",
-  "live.sees": "They also see the notes on each entry. Anyone who has the link can open it.",
+  "live.sees": "They also see what each debt is for and the notes on each entry. Anyone who has the link can open it.",
   "live.create": "Create link",
   "live.copy": "Copy link",
   "live.copied": "Link copied",

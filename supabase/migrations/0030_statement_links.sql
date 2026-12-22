@@ -10,7 +10,8 @@ create table if not exists statement_links (
 alter table statement_links enable row level security;
 revoke all on statement_links from anon, authenticated;
 
--- The customer's link, or null when there is none. With p_create, makes one (editors only).
+-- The customer's link, or null when there is none. Any member can read it, view-only ones too, since they already see this customer.
+-- With p_create, makes one (editors only).
 create or replace function statement_link(p_contact_id uuid, p_create boolean default false) returns text
 language plpgsql security definer set search_path = public as $$
 declare v_account uuid; v_token text;
@@ -36,7 +37,7 @@ end $$;
 
 -- What the customer sees. Whoever has the link can call this without signing in, so it returns only
 -- the two names and what this customer owes: no phone, email, photo, reminders or other customers.
--- Undone entries are left out. Null when the link is wrong, was turned off, or the owner is suspended.
+-- Undone entries are left out. Null when the link is wrong, was turned off, or every owner of the account is suspended.
 create or replace function public_statement(p_token text) returns jsonb
 language sql stable security definer set search_path = public, auth as $$
   select jsonb_build_object(
