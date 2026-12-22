@@ -4,13 +4,13 @@ import { Text } from "../../components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import {
-  CURRENCIES, PAYMENT_METHODS, accountPeople, addCharge, balanceText, canEditRole, currencySymbol, debtProgress, deleteContact, deleteDebt, errorText, formatDateTime, formatMoney, getDebt, isolate, localIsoDate, momentOf, onceKey,
+  CURRENCIES, PAYMENT_METHODS, addCharge, balanceText, canEditRole, currencySymbol, debtProgress, deleteContact, deleteDebt, errorText, formatDateTime, formatMoney, getDebt, isolate, localIsoDate, momentOf, onceKey,
   recordPayment, remindedText, reminderDaysLeft, reminderLinks, removeContactPhoto, restoreFromTrash, saveErrorText, setContactPhoto, stateText, t, toMinor, undoTransaction, updateDebt,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import { supabase } from "../../lib/supabase";
 import { useApp } from "../../lib/app";
-import { remind, useAccountData } from "../../lib/data";
+import { remind, useAccountData, usePeople } from "../../lib/data";
 import { Field } from "../../components/Field";
 import { Button } from "../../components/Button";
 import { Chips } from "../../components/Chips";
@@ -68,15 +68,7 @@ function DebtScreen({ id }: { id: string }) {
   useEffect(() => { load(); }, [load]);
 
   // Who recorded each entry, when more than one person works in this account.
-  const [people, setPeople] = useState<Record<string, string>>({});
-  const accountId = account?.id;
-  useEffect(() => {
-    if (!supabase || !accountId) return;
-    accountPeople(supabase, accountId).then((list) => {
-      const members = list.filter((p) => p.user_id);
-      if (members.length > 1) setPeople(Object.fromEntries(members.map((p) => [p.user_id!, p.is_me ? t(locale, "act.you") : p.email])));
-    }, () => null);
-  }, [accountId, locale]);
+  const people = usePeople(account?.id);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   if (!shown || !account || !supabase) {

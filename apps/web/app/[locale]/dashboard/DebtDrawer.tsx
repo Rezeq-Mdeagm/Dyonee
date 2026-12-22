@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  DEFAULT_CURRENCY, PAYMENT_METHODS, accountPeople, addCharge, balanceText, currencySymbol, debtProgress, deleteContact, deleteDebt, errorText, formatDateTime, formatMoney, getDebt, localIsoDate, momentOf, onceKey,
+  DEFAULT_CURRENCY, PAYMENT_METHODS, addCharge, balanceText, currencySymbol, debtProgress, deleteContact, deleteDebt, errorText, formatDateTime, formatMoney, getDebt, localIsoDate, momentOf, onceKey,
   recordPayment, remindedText, reminderDaysLeft, reminderLinks, removeContactPhoto, restoreFromTrash, rowsToCsv, saveErrorText, setContactPhoto, stateText, t, toMinor, undoTransaction, updateDebt,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
@@ -16,6 +16,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { Avatar, squareJpeg } from "./Avatar";
 import { NO_SCHEDULE, ScheduleFields, fromSchedule, remindLabel, toSchedule, type Schedule } from "./ScheduleFields";
 import { WhenField } from "./WhenField";
+import { usePeople } from "./usePeople";
 
 type Panel = "pay" | "add" | "edit";
 
@@ -43,14 +44,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
   // Each debt has its own currency; its payments are in that currency too.
   const money = (v: number) => formatMoney(v, shown?.debt.currency ?? DEFAULT_CURRENCY, locale);
 
-  // Who recorded each entry, when more than one person works in this account.
-  const [people, setPeople] = useState<Record<string, string>>({});
-  useEffect(() => {
-    accountPeople(db, account.id).then((list) => {
-      const members = list.filter((p) => p.user_id);
-      if (members.length > 1) setPeople(Object.fromEntries(members.map((p) => [p.user_id!, p.is_me ? t(locale, "act.you") : p.email])));
-    }, () => null);
-  }, [db, account.id, locale]);
+  const people = usePeople(db, account.id, locale);
 
   const load = useCallback(async () => {
     try {

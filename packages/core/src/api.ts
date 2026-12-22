@@ -69,12 +69,13 @@ function check<T>(res: Answer<T>): T {
 
 /** Supabase answers with at most 1,000 rows at a time and says nothing about the rest, so long lists are fetched in parts. */
 const PAGE = 1000;
-export async function fetchAll<T>(part: (from: number, to: number) => PromiseLike<Answer<unknown>>): Promise<T[]> {
+export async function fetchAll<T>(part: (from: number, to: number) => PromiseLike<Answer<unknown>>, /** what has arrived so far, while more follows */ onPart?: (rows: T[]) => void): Promise<T[]> {
   const rows: T[] = [];
   for (;;) {
     const got = check(await part(rows.length, rows.length + PAGE - 1)) as T[];
     rows.push(...got);
     if (got.length < PAGE) return rows;
+    onPart?.([...rows]);
   }
 }
 
@@ -371,6 +372,31 @@ export async function listAccountTransactions(db: SupabaseClient, accountId: str
     .order("occurred_at").order("id")
     .range(from, to));
   return rows.map(({ debt, ...x }) => ({ ...x, currency: debt?.currency ?? DEFAULT_CURRENCY }));
+}
+
+/** One entry of an account, with whose it is. */
+export interface HistoryRow extends TxRow {
+  debt_id: string;
+  debt: { title: string; currency: CurrencyCode; contact: { name: string; phone: string | null; photo_path: string | null } | null };
+}
+
+/** What has arrived of a history: its entries, newest first, and the ids of the ones that were undone. */
+export interface HistoryData { rows: HistoryRow[]; undone: string[]; complete: boolean }
+
+/**
+ * Every entry of all customers of an account. An undo is not an entry of its own here, it marks the one it took back.
+ * A long history comes in parts, so the newest entries can be shown while the older ones follow.
+ */
+export async function listHistory(db: SupabaseClient, accountId: string, onPart?: (part: HistoryData) => void): Promise<HistoryData> {
+  const undos = fetchAll<{ reverses: string }>((from, to) => db.from("transactions").select("id, reverses, debt:debts!inner(account_id)")
+    .eq("debt.account_id", accountId).not("reverses", "is", null).order("id").range(from, to)).then((all) => all.map((u) => u.reverses));
+  const entries = fetchAll<HistoryRow>((from, to) => db.from("transactions")
+    .select("id, debt_id, kind, amount, method, method_detail, note, occurred_at, recorded_at, created_by, reverses, debt:debts!inner(account_id, title, currency, contact:contacts(name, phone, photo_path))")
+    .eq("debt.account_id", accountId).is("reverses", null).order("occurred_at", { ascending: false }).order("id").range(from, to),
+  // Not before we know which ones were undone, or those would look valid for a moment.
+  (rows) => void undos.then((undone) => onPart?.({ rows, undone, complete: false }), () => null));
+  const [rows, undone] = await Promise.all([entries, undos]);
+  return { rows, undone, complete: true };
 }
 
 /** Save this device's push token so the server can send notifications. If someone else used this phone before, it becomes mine. */

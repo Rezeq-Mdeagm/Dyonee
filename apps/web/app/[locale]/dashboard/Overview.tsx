@@ -5,7 +5,7 @@ import { DUE_SOON_OPTIONS, currenciesIn, daysOverdue, dueWithin, monthlySeries, 
 import type { AppCtx } from "./DashboardApp";
 import { Totals } from "./Totals";
 import { DebtItem } from "./DebtItem";
-import { IconPlus } from "../../components/Icons";
+import { IconBolt, IconPlus } from "../../components/Icons";
 
 export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQuick, go, canEdit, reminded }: AppCtx) {
   const sum = summarize(debts);
@@ -65,6 +65,7 @@ export function Overview({ locale, account, debts, txs, openDebt, openAdd, openQ
           </div>
         </div>
       </section>
+      {canEdit && <button className="btn btn-soft btn-block btn-lg phone-only" style={{ marginBottom: 16 }} onClick={() => openQuick()}><IconBolt size={20} /> {t(locale, "quick.open")}</button>}
 
       <div className="grid-2">
         <section className="card with-list">

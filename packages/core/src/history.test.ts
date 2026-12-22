@@ -1,0 +1,90 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { HistoryRow } from "./api.ts";
+import { dayTitle, filterHistory, historyDays, historyFacts, historyItems, historyReaches, historyTime, historyToCsv, historyToText, historyTotals, periodDays, signedAmount, type HistoryFilter } from "./history.ts";
+
+const ahmad = { title: "بقالة", currency: "ILS" as const, contact: { name: "أحمد منصور", phone: "050-123 4567", photo_path: null } };
+const zoe = { title: "", currency: "USD" as const, contact: { name: "Zoë Levi", phone: "+972 54-999 8877", photo_path: null } };
+const at = (y: number, m: number, d: number, h = 9, min = 0) => new Date(y, m - 1, d, h, min).toISOString();
+let n = 0;
+const entry = (debt: HistoryRow["debt"], kind: "charge" | "payment", amount: number, occurred_at: string, more: Partial<HistoryRow> = {}): HistoryRow => ({ id: `t${++n}`, debt_id: debt === ahmad ? "d1" : "d2", debt, kind, amount, method: kind === "payment" ? "cash" : null, method_detail: null, note: null, occurred_at, recorded_at: occurred_at, created_by: "u1", reverses: null, ...more });
+
+const rows = [
+  entry(ahmad, "payment", 10000, at(2026, 12, 22, 20, 3)),
+  entry(ahmad, "charge", 5000, at(2026, 12, 22, 8, 15), { note: "خبز وحليب" }),
+  entry(zoe, "payment", 700, at(2026, 12, 21, 23, 59), { method: "other", method_detail: "cheque" }),
+  entry(ahmad, "payment", 2000, at(2026, 11, 3)),
+];
+const items = historyItems({ rows, undone: [rows[3]!.id] });
+const everything: HistoryFilter = { query: "", kind: "all", days: { from: null, to: null } };
+const find = (f: Partial<HistoryFilter>) => filterHistory(items, { ...everything, ...f }).map((x) => x.id.slice(1)).join();
+
+test("every entry comes with its customer, once, and undone ones say so", () => {
+  assert.deepEqual(items.map((x) => [x.name, x.currency, x.day, x.undone]), [["أحمد منصور", "ILS", "2026-12-22", false], ["أحمد منصور", "ILS", "2026-12-22", false], ["Zoë Levi", "USD", "2026-12-21", false], ["أحمد منصور", "ILS", "2026-11-03", true]]);
+  assert.equal(historyItems({ rows: [rows[0]!, rows[0]!], undone: [] }).length, 1);
+});
+
+test("finds entries by name in any spelling, by phone, by what they were for, by amount and by kind", () => {
+  assert.equal(find({}), "1,2,3,4");
+  assert.deepEqual(["احمد", "zoe", "٠٥٤ ٩٩٩", "حليب", "احمد خبز", "بقاله", "nobody"].map((query) => find({ query })), ["1,2,4", "3", "3", "2", "2", "1,2,4", ""]);
+  assert.deepEqual(["50", "٥٠", "7", "20.00", "51"].map((query) => find({ query })), ["2", "2", "3", "4", ""]);
+  assert.deepEqual(["050", "٠٥٠"].map((query) => find({ query })), ["1,2,4", "1,2,4"], "the start of a phone number is not an amount");
+  assert.deepEqual([find({ kind: "charge" }), find({ kind: "payment" }), find({ kind: "payment", query: "احمد" })], ["2", "1,3,4", "1,4"]);
+});
+
+test("the first and the last day both count", () => {
+  assert.deepEqual([["2026-12-21", null], ["2026-12-21", "2026-12-21"], [null, "2026-12-21"], ["2026-12-01", "2026-12-20"]].map(([from, to]) => find({ days: { from: from!, to: to! } })), ["1,2,3", "3", "3,4", ""]);
+});
+
+test("totals are per currency and leave out what was undone", () => {
+  assert.deepEqual(historyTotals(items), { added: [{ currency: "ILS", amount: 5000 }], paid: [{ currency: "ILS", amount: 10000 }, { currency: "USD", amount: 700 }] });
+});
+
+test("while a long history still arrives, only periods that are complete count as complete", () => {
+  const part = { rows, undone: [], complete: false };
+  assert.deepEqual([{ from: null, to: null }, { from: "2026-11-03", to: null }, { from: "2026-11-04", to: null }].map((d) => historyReaches(part, d)), [false, false, true]);
+  assert.equal(historyReaches({ ...part, complete: true }, { from: null, to: null }), true);
+});
+
+test("days are the person's own days", () => {
+  assert.deepEqual(historyDays(items).map((d) => [d.day, d.items.length]), [["2026-12-22", 2], ["2026-12-21", 1], ["2026-11-03", 1]]);
+  const now = new Date(2026, 11, 22, 1, 30);
+  assert.deepEqual(["2026-12-22", "2026-12-21", "2026-12-20", "2025-12-31"].map((d) => dayTitle("en", d, now)), ["Today", "Yesterday", "Sunday, December 20", "Wednesday, December 31, 2025"]);
+});
+
+test("periods, also across a new year", () => {
+  const now = new Date(2027, 0, 3, 12), none = { from: null, to: null };
+  assert.deepEqual(periodDays("today", none, now), { from: "2027-01-03", to: null });
+  assert.deepEqual(periodDays("week", none, now), { from: "2026-12-28", to: null });
+  assert.deepEqual(periodDays("month", none, now), { from: "2027-01-01", to: null });
+  assert.deepEqual(periodDays("last", none, now), { from: "2026-12-01", to: "2026-12-31" });
+  assert.deepEqual(periodDays("all", { from: "2026-02-01", to: null }, now), none);
+  assert.deepEqual(periodDays("pick", { from: "2026-02-28", to: "2026-02-01" }, now), { from: "2026-02-01", to: "2026-02-28" });
+  assert.deepEqual(periodDays("pick", { from: "2026-02-01", to: null }, now), { from: "2026-02-01", to: null });
+});
+
+test("the small print says what it was, how it was paid, for what and by whom", () => {
+  const one = (...a: Parameters<typeof entry>) => historyItems({ rows: [entry(...a)], undone: [] })[0]!;
+  assert.deepEqual(historyFacts("en", items[0]!), ["Payment", "Cash"]);
+  assert.deepEqual(historyFacts("en", items[1]!, "Sami"), ["Debt added", "خبز وحليب", "Sami"]);
+  assert.deepEqual(historyFacts("en", items[2]!), ["Payment", "cheque"]);
+  assert.deepEqual([signedAmount("en", items[0]!), signedAmount("en", items[1]!)], ["−₪100", "+₪50"]);
+  // Without a note of its own, a debt says what it was for.
+  assert.deepEqual(historyFacts("en", one(ahmad, "charge", 100, at(2026, 12, 1))), ["Debt added", "بقالة"]);
+  assert.equal(historyTime("en", items[0]!), "20:03");
+  // Written down two days later: the hour of the day itself is not known.
+  const later = one(ahmad, "payment", 100, at(2026, 12, 1, 12), { recorded_at: at(2026, 12, 3, 18, 30) });
+  assert.equal(historyTime("en", later), "");
+  assert.match(historyFacts("en", later).at(-1)!, /^recorded .*18:30$/);
+});
+
+test("for Excel and as a message", () => {
+  const csv = historyToCsv("en", items, { u1: "Sami" }).split("\r\n");
+  assert.equal(csv.length, 5);
+  assert.match(csv[0]!, /Date,Customer,Phone,Type,Amount,Currency,Payment method,Note,Recorded by,Status$/);
+  assert.match(csv[1]!, /أحمد منصور,050-123 4567,Payment,-100\.00,ILS,Cash,,Sami,$/);
+  assert.match(csv[4]!, /,-20\.00,ILS,Cash,,Sami,Undone$/);
+  assert.ok(!historyToCsv("en", items, {}).includes("Recorded by"), "alone in the account: no such column");
+  assert.match(historyToText("en", items).split("\n")[1]!, /أحمد منصور {2}\+₪50 {2}خبز وحليب$/);
+  assert.equal(historyToText("en", items, 2).split("\n")[2], "… 4 transactions");
+});

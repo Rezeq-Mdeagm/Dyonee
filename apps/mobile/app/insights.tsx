@@ -12,6 +12,7 @@ import { Button } from "../components/Button";
 import { Gate } from "../components/Gate";
 import { Avatar } from "../components/Avatar";
 import { TabBar } from "../components/TabBar";
+import { TabHead } from "../components/TabHead";
 
 export default function InsightsScreen() {
   return <Gate><Insights /></Gate>;
@@ -79,7 +80,7 @@ function Insights() {
   return (
     <SafeAreaView style={ui.screen} edges={["top"]}>
       <ScrollView contentContainerStyle={ui.content}>
-        <Text style={ui.h1}>{t(locale, "nav.insights")}</Text>
+        <TabHead title={t(locale, "nav.insights")} />
         {used.length > 1 && (
           <View style={{ gap: 6 }}>
             <Text style={ui.muted}>{t(locale, "ins.currency")}</Text>
