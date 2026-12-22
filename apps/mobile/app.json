@@ -16,7 +16,6 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#4338CA"
       },
-      "edgeToEdgeEnabled": true,
       "permissions": [
         "READ_CONTACTS"
       ],

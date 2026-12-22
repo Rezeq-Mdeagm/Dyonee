@@ -658,7 +658,7 @@ export async function isAdmin(db: SupabaseClient): Promise<boolean> {
 }
 
 export async function adminListUsers(db: SupabaseClient): Promise<AdminUserRow[]> {
-  return check(await db.rpc("admin_users")) as AdminUserRow[];
+  return fetchAll<AdminUserRow>((from, to) => db.rpc("admin_users").range(from, to));
 }
 
 export async function adminSetSuspended(db: SupabaseClient, userId: string, suspended: boolean) {
@@ -719,7 +719,7 @@ export interface AdminUserAccount { id: string; kind: AccountKind; name: string;
 export interface AdminUserInvite { id: string; account_id: string; account_name: string; role: MemberRole; created_at: string }
 
 export async function adminListAccounts(db: SupabaseClient): Promise<AdminAccountRow[]> {
-  return check(await db.rpc("admin_accounts")) as AdminAccountRow[];
+  return fetchAll<AdminAccountRow>((from, to) => db.rpc("admin_accounts").range(from, to));
 }
 
 export async function adminAccountPeople(db: SupabaseClient, accountId: string): Promise<AdminPerson[]> {
@@ -727,12 +727,12 @@ export async function adminAccountPeople(db: SupabaseClient, accountId: string):
 }
 
 export async function adminAccountDebts(db: SupabaseClient, accountId: string): Promise<AdminDebtRow[]> {
-  const rows = check(await db.rpc("admin_account_debts", { p_account: accountId })) as AdminDebtRow[];
+  const rows = await fetchAll<AdminDebtRow>((from, to) => db.rpc("admin_account_debts", { p_account: accountId }).range(from, to));
   return rows.map((r) => ({ ...r, balance: Number(r.balance) }));
 }
 
 export async function adminAccountContacts(db: SupabaseClient, accountId: string): Promise<AdminContactRow[]> {
-  return check(await db.rpc("admin_account_contacts", { p_account: accountId })) as AdminContactRow[];
+  return fetchAll<AdminContactRow>((from, to) => db.rpc("admin_account_contacts", { p_account: accountId }).range(from, to));
 }
 
 export async function adminUserAccounts(db: SupabaseClient, userId: string): Promise<AdminUserAccount[]> {

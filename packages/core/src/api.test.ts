@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { asSaveError, isOffline } from "./net.ts";
-import { addCharge, authErrorText, dayBefore, daysAgo, fetchAll, isRealDate, listAllDebts, localIsoDate, momentOf, recordPayment, respondInvite, summarize, trashDaysLeft } from "./api.ts";
+import { addCharge, adminListUsers, authErrorText, dayBefore, daysAgo, fetchAll, isRealDate, listAllDebts, localIsoDate, momentOf, recordPayment, respondInvite, summarize, trashDaysLeft } from "./api.ts";
 import { monthlySeries } from "./insights.ts";
 
 /** A database that answers rpc() calls from a list and remembers what it was asked. */
@@ -19,6 +19,12 @@ test("a list longer than 1,000 rows is fetched to the end", async () => {
   assert.deepEqual(rows, table);
   assert.deepEqual(parts, [[0, 999], [1000, 1999], [2000, 2999]]);
   assert.deepEqual(await fetchAll(async () => ({ data: [], error: null })), []);
+});
+
+test("the admin sees every user, not only the first 1,000", async () => {
+  const users = Array.from({ length: 1001 }, (_, id) => ({ id }));
+  const db = { rpc: () => ({ range: async (from: number, to: number) => ({ data: users.slice(from, to + 1), error: null }) }) } as unknown as SupabaseClient;
+  assert.equal((await adminListUsers(db)).length, 1001);
 });
 
 test("a failing part fails the whole list, instead of showing half of it", async () => {
