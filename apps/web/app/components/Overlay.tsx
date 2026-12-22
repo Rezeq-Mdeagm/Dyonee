@@ -24,6 +24,13 @@ function dropSteps() {
   if (steps) { ownSteps++; history.go(-steps); }
 }
 
+/** For going to another page while panels close with it, as when signing out: a step back at that moment would cancel the way there. */
+export function forgetSteps() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  gone = [];
+}
+
 function onBack() {
   if (ownSteps) { ownSteps--; return; }
   const top = layers[layers.length - 1];

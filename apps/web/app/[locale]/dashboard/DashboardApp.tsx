@@ -12,6 +12,7 @@ import { supabase } from "../../../lib/supabase";
 import { clearCache, readCache, writeCache } from "../../../lib/cache";
 import { catchInviteCode } from "../../../lib/invite";
 import { IconBolt, IconChart, IconGear, IconHome, IconList, IconLogout, IconPlus, Logo } from "../../components/Icons";
+import { forgetSteps } from "../../components/Overlay";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { Onboarding } from "./Onboarding";
 import { InvitesBanner } from "./InvitesBanner";
@@ -137,6 +138,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (session !== null) return;
     clearCache();
+    forgetSteps();
     router.replace(`/${locale}/auth${suspended.current ? "?suspended=1" : ""}`);
   }, [session, router, locale]);
 
