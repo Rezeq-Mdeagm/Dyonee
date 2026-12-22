@@ -8,24 +8,29 @@ export interface MonthPoint {
   collected: Minor;
 }
 
-/** Last N calendar months (oldest first) of debt added vs payments collected. */
+const monthOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+
+/**
+ * Last N calendar months (oldest first) of debt added vs payments collected, in the person's own time zone:
+ * a payment at one in the morning on the 1st belongs to the new month.
+ * An entry that was undone, and its undo, are left out of every month, so no month ever goes below zero.
+ */
 export function monthlySeries(
-  txs: { kind: string; amount: Minor; occurred_at: string }[],
+  txs: { id?: string; kind: string; amount: Minor; occurred_at: string; reverses?: string | null }[],
   months = 6,
   today = new Date(),
 ): MonthPoint[] {
   const out: MonthPoint[] = [];
-  for (let i = months - 1; i >= 0; i--) {
-    const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - i, 1));
-    out.push({ month: d.toISOString().slice(0, 7), added: 0, collected: 0 });
-  }
+  for (let i = months - 1; i >= 0; i--) out.push({ month: monthOf(new Date(today.getFullYear(), today.getMonth() - i, 1)), added: 0, collected: 0 });
   const byMonth = new Map(out.map((p) => [p.month, p]));
+  const undone = new Set(txs.map((x) => x.reverses).filter(Boolean));
   for (const tx of txs) {
-    const p = byMonth.get(tx.occurred_at.slice(0, 7));
+    if (tx.reverses || (tx.id && undone.has(tx.id))) continue;
+    const p = byMonth.get(monthOf(new Date(tx.occurred_at)));
     if (!p) continue;
     if (tx.kind === "charge") p.added += tx.amount;
     else if (tx.kind === "payment") p.collected += tx.amount;
-    // An undo: positive cancels a payment, negative cancels an added amount.
+    // An undo saved on this phone before undos carried what they undo: positive cancels a payment, negative an added amount.
     else if (tx.kind === "adjustment") { if (tx.amount > 0) p.collected -= tx.amount; else p.added += tx.amount; }
   }
   return out;
@@ -57,12 +62,12 @@ export function topContacts(
   debts: { balance: Minor; status: string; contact_id: string; contact: { name: string } | null }[],
   n = 5,
 ) {
-  const byContact = new Map<string, { name: string; balance: Minor }>();
+  const byContact = new Map<string, { id: string; name: string; balance: Minor }>();
   let total = 0;
   for (const d of debts) {
     if (d.status !== "open") continue;
     total += d.balance;
-    const cur = byContact.get(d.contact_id) ?? { name: d.contact?.name ?? "?", balance: 0 };
+    const cur = byContact.get(d.contact_id) ?? { id: d.contact_id, name: d.contact?.name ?? "?", balance: 0 };
     cur.balance += d.balance;
     byContact.set(d.contact_id, cur);
   }
@@ -93,7 +98,7 @@ export interface InsightDebt {
  */
 export function insightSummary(
   debts: { id: string; balance: Minor; due_date: string | null; status: string; contact_id: string; contact: { name: string } | null }[],
-  txs: { kind: string; amount: Minor; occurred_at: string }[],
+  txs: { id?: string; kind: string; amount: Minor; occurred_at: string; reverses?: string | null }[],
   today = new Date(),
 ) {
   const series = monthlySeries(txs, 6, today);

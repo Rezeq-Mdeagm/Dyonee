@@ -1,4 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { errorText, t } from "./i18n/index.ts";
+import { isOffline } from "./net.ts";
+import { newId } from "./text.ts";
 import { DEFAULT_CURRENCY, type AccountKind, type CurrencyCode, type DebtDirection, type DebtStatus, type Locale, type Minor, type TransactionKind } from "./types.ts";
 
 /** Data access shared by the web and mobile apps. Row-level security limits every call to the user's own accounts. */
@@ -46,15 +49,53 @@ export interface TxRow {
   occurred_at: string;
   /** set on an undo entry: the entry it cancels */
   reverses: string | null;
+  /** who recorded it, and when it was typed in (occurred_at is the day it happened) */
+  created_by?: string | null;
+  recorded_at?: string;
 }
 
-function check<T>(res: { data: T; error: { message: string } | null }): T {
+type Answer<T> = { data: T; error: { message: string; code?: string } | null };
+
+function check<T>(res: Answer<T>): T {
   if (res.error) {
+    const m = res.error.message;
+    if (isOffline(m)) throw new Error("common.offline");
     // A view-only member who still tries to change something gets a plain message instead of the database's.
-    if (/row-level security|not allowed/i.test(res.error.message)) throw new Error("share.viewOnlyError");
-    throw new Error(res.error.message);
+    if (/row-level security|not allowed|permission denied/i.test(m)) throw new Error("share.viewOnlyError");
+    throw new Error(m);
   }
   return res.data;
+}
+
+/** Supabase answers with at most 1,000 rows at a time and says nothing about the rest, so long lists are fetched in parts. */
+const PAGE = 1000;
+export async function fetchAll<T>(part: (from: number, to: number) => PromiseLike<Answer<unknown>>): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const got = check(await part(rows.length, rows.length + PAGE - 1)) as T[];
+    rows.push(...got);
+    if (got.length < PAGE) return rows;
+  }
+}
+
+/** The database doesn't have this function (or this form of it) yet: its newest migrations were not applied. */
+const isMissing = (error: { code?: string } | null) => error?.code === "PGRST202";
+
+/**
+ * A save that carries its own key, so sending it twice saves it once. A database without the newest migrations doesn't know
+ * the key yet; there it is saved the old way, except when a past date was picked, which it would quietly get wrong.
+ */
+async function saveOnce<T>(db: SupabaseClient, fn: string, args: Record<string, unknown>, extra: { p_key: string; p_at: string | null }): Promise<T> {
+  let res = await db.rpc(fn, { ...args, ...extra });
+  if (isMissing(res.error) && !extra.p_at) res = await db.rpc(fn, args);
+  if (isMissing(res.error)) throw new Error("common.needsUpdate");
+  return check(res) as T;
+}
+
+async function call<T>(db: SupabaseClient, fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  const res = await db.rpc(fn, args);
+  if (isMissing(res.error)) throw new Error("common.needsUpdate");
+  return check(res) as T;
 }
 
 // --- Auth: email sign-in link (magic link). The code functions stay for when custom SMTP allows a 6-digit code.
@@ -107,7 +148,7 @@ export async function signOut(db: SupabaseClient) {
 export async function listAccounts(db: SupabaseClient): Promise<AccountRow[]> {
   const rows = check(await db.from("accounts").select("id, kind, name, currency, locale, account_members(role)").order("created_at")) as
     (Omit<AccountRow, "role"> & { account_members: { role: MemberRole }[] | null })[];
-  return rows.map(({ account_members, ...a }) => ({ ...a, role: account_members?.[0]?.role ?? "owner" }));
+  return rows.map(({ account_members, ...a }) => ({ ...a, role: account_members?.[0]?.role ?? "viewer" }));
 }
 
 // --- Sharing an account
@@ -117,8 +158,10 @@ export interface Person {
   email: string;
   role: MemberRole;
   is_me: boolean;
-  /** set while the person hasn't signed in yet */
+  /** set while the person hasn't accepted yet */
   invite_id: string | null;
+  /** the invite's code, only for the owner */
+  code?: string | null;
 }
 
 export async function accountPeople(db: SupabaseClient, accountId: string): Promise<Person[]> {
@@ -145,16 +188,27 @@ export async function myKnownPeople(db: SupabaseClient): Promise<string[]> {
   return ((check(await db.rpc("my_known_people")) ?? []) as { email: string }[]).map((r) => r.email);
 }
 
-export interface MyInvite { id: string; account_name: string; account_kind: AccountKind; role: "staff" | "viewer"; invited_by: string; created_at: string }
+export interface MyInvite {
+  id: string; account_name: string; account_kind: AccountKind; role: "staff" | "viewer"; invited_by: string; created_at: string;
+  /** my address isn't proven (no Google, no confirmation email), so accepting needs the code from the link I was sent */
+  needs_code?: boolean;
+}
 
 export async function myInvites(db: SupabaseClient): Promise<MyInvite[]> {
   return (check(await db.rpc("my_invites")) ?? []) as MyInvite[];
 }
 
-/** Accept (returns the account id) or decline an invite. */
-export async function respondInvite(db: SupabaseClient, inviteId: string, accept: boolean): Promise<string | null> {
-  return check(await db.rpc("respond_invite", { p_invite_id: inviteId, p_accept: accept })) as string | null;
+/** Accept (returns the account id) or decline an invite. Throws "inv.wrongCode" when the code isn't the invite's. */
+export async function respondInvite(db: SupabaseClient, inviteId: string, accept: boolean, code?: string): Promise<string | null> {
+  const id = check(await db.rpc("respond_invite", { p_invite_id: inviteId, p_accept: accept, ...(code ? { p_code: code } : {}) })) as string | null;
+  if (accept && !id) throw new Error("inv.wrongCode");
+  return id;
 }
+
+/** "K7QM-4TXD": an invite's code the way it is shown and read out. */
+export const showCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
+/** The address an invited person opens. The code in it proves that the owner sent it. */
+export const inviteUrl = (site: string, locale: Locale, code: string | null | undefined) => `${site}/${locale}/dashboard${code ? `?invite=${code}` : ""}`;
 
 export async function setMemberRole(db: SupabaseClient, accountId: string, userId: string, role: "staff" | "viewer") {
   check(await db.rpc("set_member_role", { p_account_id: accountId, p_user_id: userId, p_role: role }));
@@ -217,28 +271,16 @@ export async function createAccount(db: SupabaseClient, kind: AccountKind, name:
 
 // --- Debts
 
-export async function listDebts(db: SupabaseClient, accountId: string, status: DebtStatus = "open"): Promise<DebtRow[]> {
-  const rows = check(
-    await db
-      .from("debt_balances")
-      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email, photo_path)")
-      .eq("account_id", accountId)
-      .eq("status", status)
-      .order("due_date", { ascending: true, nullsFirst: false }),
-  );
-  return rows as unknown as DebtRow[];
-}
+const DEBT_COLUMNS = "id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email, photo_path)";
 
 export async function getDebt(db: SupabaseClient, debtId: string): Promise<{ debt: DebtRow; txs: TxRow[] }> {
   const [debt, txs] = await Promise.all([
-    db
-      .from("debt_balances")
-      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email, photo_path)")
-      .eq("id", debtId)
-      .single(),
-    db.from("transactions").select("id, kind, amount, method, method_detail, note, occurred_at, reverses").eq("debt_id", debtId).order("occurred_at", { ascending: false }),
+    db.from("debt_balances").select(DEBT_COLUMNS).eq("id", debtId).maybeSingle(),
+    fetchAll<TxRow>((from, to) => db.from("transactions").select("*").eq("debt_id", debtId).order("occurred_at", { ascending: false }).order("id").range(from, to)),
   ]);
-  return { debt: check(debt) as unknown as DebtRow, txs: check(txs) as TxRow[] };
+  const row = check(debt) as unknown as DebtRow | null;
+  if (!row) throw new Error("debt.gone");
+  return { debt: row, txs };
 }
 
 export interface NewDebt {
@@ -258,34 +300,36 @@ export interface NewDebt {
   currency?: CurrencyCode;
 }
 
-export async function addDebt(db: SupabaseClient, d: NewDebt): Promise<string> {
-  return check(
-    await db.rpc("add_debt", {
-      p_account_id: d.accountId,
-      p_contact_name: d.contactName,
-      p_contact_phone: d.contactPhone ?? null,
-      p_direction: d.direction,
-      p_title: d.title ?? "",
-      p_amount: d.amount,
-      p_due_date: d.dueDate || null,
-      p_contact_id: d.contactId ?? null,
-      p_repeat_day: d.repeatDay ?? null,
-      p_remind_days: d.remindDays ?? null,
-      p_contact_email: d.contactEmail ?? null,
-      p_currency: d.currency ?? DEFAULT_CURRENCY,
-    }),
-  ) as string;
+/** The two things every money save can carry: its key (see onceKey) and the day it happened, when that wasn't now. */
+export interface SaveInfo { key?: string; at?: string | null }
+const saveInfo = (s?: SaveInfo) => ({ p_key: s?.key ?? newId(), p_at: s?.at ?? null });
+
+export async function addDebt(db: SupabaseClient, d: NewDebt, save?: SaveInfo): Promise<string> {
+  return saveOnce<string>(db, "add_debt", {
+    p_account_id: d.accountId,
+    p_contact_name: d.contactName,
+    p_contact_phone: d.contactPhone ?? null,
+    p_direction: d.direction,
+    p_title: d.title ?? "",
+    p_amount: d.amount,
+    p_due_date: d.dueDate || null,
+    p_contact_id: d.contactId ?? null,
+    p_repeat_day: d.repeatDay ?? null,
+    p_remind_days: d.remindDays ?? null,
+    p_contact_email: d.contactEmail ?? null,
+    p_currency: d.currency ?? DEFAULT_CURRENCY,
+  }, saveInfo(save));
 }
 
 export type PaymentMethod = "cash" | "card" | "bank" | "bit" | "paybox" | "paypal" | "other";
 export const PAYMENT_METHODS: PaymentMethod[] = ["cash", "card", "bank", "bit", "paybox", "paypal", "other"];
 
 export async function recordPayment(
-  db: SupabaseClient, debtId: string, amount: Minor, method: PaymentMethod = "cash", note?: string, methodDetail?: string,
+  db: SupabaseClient, debtId: string, amount: Minor, method: PaymentMethod = "cash", note?: string, methodDetail?: string, save?: SaveInfo,
 ): Promise<Minor> {
-  return check(await db.rpc("record_payment", {
+  return saveOnce<Minor>(db, "record_payment", {
     p_debt_id: debtId, p_amount: amount, p_method: method, p_note: note ?? null, p_method_detail: method === "other" ? methodDetail ?? null : null,
-  })) as Minor;
+  }, saveInfo(save));
 }
 
 /** Totals for the home card and dashboard. */
@@ -297,7 +341,7 @@ export function summarize(debts: { balance: Minor; due_date: string | null; stat
   for (const d of debts) {
     if (d.status !== "open") continue;
     total += d.balance;
-    if (d.due_date && d.due_date < todayIso) {
+    if (d.balance > 0 && d.due_date && d.due_date < todayIso) {
       overdue += d.balance;
       overdueCount += 1;
     }
@@ -306,6 +350,10 @@ export function summarize(debts: { balance: Minor; due_date: string | null; stat
 }
 
 export interface AccountTxRow {
+  /** missing in copies saved on a device by an older version */
+  id?: string;
+  /** set on an undo entry: the entry it cancels */
+  reverses?: string | null;
   kind: TransactionKind;
   amount: Minor;
   occurred_at: string;
@@ -315,15 +363,14 @@ export interface AccountTxRow {
 
 /** Transactions of one account since a date, for the insights charts. */
 export async function listAccountTransactions(db: SupabaseClient, accountId: string, sinceIso: string): Promise<AccountTxRow[]> {
-  const rows = check(
-    await db
-      .from("transactions")
-      .select("kind, amount, occurred_at, debt:debts!inner(account_id, currency)")
-      .eq("debt.account_id", accountId)
-      .gte("occurred_at", sinceIso)
-      .order("occurred_at"),
-  ) as unknown as (Omit<AccountTxRow, "currency"> & { debt: { currency: CurrencyCode } | null })[];
-  return rows.map(({ kind, amount, occurred_at, debt }) => ({ kind, amount, occurred_at, currency: debt?.currency ?? DEFAULT_CURRENCY }));
+  const rows = await fetchAll<Omit<AccountTxRow, "currency"> & { debt: { currency: CurrencyCode } | null }>((from, to) => db
+    .from("transactions")
+    .select("id, kind, amount, occurred_at, reverses, debt:debts!inner(account_id, currency)")
+    .eq("debt.account_id", accountId)
+    .gte("occurred_at", sinceIso)
+    .order("occurred_at").order("id")
+    .range(from, to));
+  return rows.map(({ debt, ...x }) => ({ ...x, currency: debt?.currency ?? DEFAULT_CURRENCY }));
 }
 
 /** Save this device's push token so the server can send notifications. If someone else used this phone before, it becomes mine. */
@@ -340,6 +387,37 @@ export async function forgetDevice(db: SupabaseClient, pushToken: string) {
 /** Today's date as "YYYY-MM-DD" in the person's own time zone (not UTC). */
 export function localIsoDate(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** The day before a "YYYY-MM-DD" date. */
+export function dayBefore(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return localIsoDate(new Date(y!, m! - 1, d! - 1));
+}
+
+/** Whether this is a real "YYYY-MM-DD" date: 2027-02-31 isn't. */
+export function isRealDate(day: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  return !!m && localIsoDate(new Date(+m[1]!, +m[2]! - 1, +m[3]!)) === day;
+}
+
+/** Calendar days since a moment, in the person's own time zone: 0 is today, 1 is yesterday. */
+export function daysAgo(iso: string, now = new Date()): number {
+  const d = new Date(iso);
+  return Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 86_400_000);
+}
+
+/**
+ * The moment to save for the day a person picked: null for today (the database uses the exact time), noon for an earlier
+ * day. Throws a message key for a day that isn't real or hasn't come yet.
+ */
+export function momentOf(day: string, now = new Date()): string | null {
+  const today = localIsoDate(now);
+  if (day === today) return null;
+  if (!isRealDate(day)) throw new Error("common.invalidDate");
+  if (day > today || day < "2000-01-01") throw new Error("tx.badDate");
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y!, m! - 1, d!, 12).toISOString();
 }
 
 /**
@@ -392,8 +470,8 @@ export async function signInWithGoogle(db: SupabaseClient, redirectTo: string, s
 
 // --- More debt actions
 
-export async function addCharge(db: SupabaseClient, debtId: string, amount: Minor, note?: string): Promise<Minor> {
-  return check(await db.rpc("add_charge", { p_debt_id: debtId, p_amount: amount, p_note: note ?? null })) as Minor;
+export async function addCharge(db: SupabaseClient, debtId: string, amount: Minor, note?: string, save?: SaveInfo): Promise<Minor> {
+  return saveOnce<Minor>(db, "add_charge", { p_debt_id: debtId, p_amount: amount, p_note: note ?? null }, saveInfo(save));
 }
 
 export async function updateDebt(
@@ -418,11 +496,8 @@ export async function updateDebt(
  */
 export async function undoTransaction(db: SupabaseClient, txId: string): Promise<Minor> {
   const res = await db.rpc("undo_transaction", { p_tx_id: txId });
-  if (res.error) {
-    const m = res.error.message;
-    throw new Error(m.includes("undo_negative") ? "tx.undoNegative" : m.includes("already_undone") ? "tx.undone" : m);
-  }
-  return res.data as Minor;
+  if (res.error?.message.includes("already_undone")) throw new Error("tx.undone");
+  return check(res) as Minor;
 }
 
 /** Days left until the due date, when the debt's reminder window has started; otherwise null. */
@@ -435,35 +510,116 @@ export function reminderDaysLeft(d: Pick<DebtRow, "due_date" | "remind_days" | "
 
 export const REMIND_OPTIONS = [0, 1, 2, 3, 5, 7, 14] as const;
 
+// --- Trash: deleting moves there, and for 30 days everything can be put back
+
 export async function deleteDebt(db: SupabaseClient, debtId: string) {
-  check(await db.from("debts").delete().eq("id", debtId));
+  await call(db, "trash_debt", { p_debt_id: debtId });
 }
 
-/** Remove a customer together with all of their debts and history. */
+/** Move a customer to the trash, together with all of their debts and history. */
 export async function deleteContact(db: SupabaseClient, contactId: string) {
-  check(await db.from("contacts").delete().eq("id", contactId));
+  await call(db, "trash_contact", { p_contact_id: contactId });
+}
+
+export const TRASH_DAYS = 30;
+
+export interface TrashRow {
+  kind: "customer" | "debt";
+  id: string;
+  /** the customer's name, also for a debt */
+  name: string;
+  title: string;
+  /** null for a customer, whose debts can be in several currencies */
+  currency: CurrencyCode | null;
+  balance: Minor | null;
+  /** how many debts come back with it */
+  debts: number;
+  deleted_at: string;
+  deleted_by: string | null;
+}
+
+export async function listTrash(db: SupabaseClient, accountId: string): Promise<TrashRow[]> {
+  return call<TrashRow[]>(db, "list_trash", { p_account_id: accountId });
+}
+
+export async function restoreFromTrash(db: SupabaseClient, row: Pick<TrashRow, "kind" | "id">) {
+  await call(db, row.kind === "debt" ? "restore_debt" : "restore_contact", row.kind === "debt" ? { p_debt_id: row.id } : { p_contact_id: row.id });
+}
+
+/** Owner only: remove everything in the trash for good, right now. */
+export async function emptyTrash(db: SupabaseClient, accountId: string) {
+  await call(db, "empty_trash", { p_account_id: accountId });
+}
+
+/** Whole days until something in the trash is removed for good. */
+export function trashDaysLeft(deletedAt: string, now = new Date()): number {
+  return Math.max(0, Math.ceil((Date.parse(deletedAt) + TRASH_DAYS * 86_400_000 - now.getTime()) / 86_400_000));
+}
+
+// --- Activity: who did what
+
+export type ActivityAction = "charge" | "payment" | "undo" | "debt_deleted" | "debt_restored" | "customer_deleted" | "customer_restored" | "trash_emptied" | "edited" | "joined" | "left" | "role";
+export type EditedField = "name" | "phone" | "email" | "title" | "currency" | "due" | "remind";
+
+export interface ActivityRow {
+  at: string;
+  /** the person's email, or null when they no longer use Dyonee */
+  who: string | null;
+  is_me: boolean;
+  action: ActivityAction;
+  /** the customer's name, or the email of the member it is about */
+  subject: string;
+  amount: Minor | null;
+  currency: CurrencyCode | null;
+  details: { note?: string; method?: string; undoOf?: TransactionKind; on?: string; fields?: EditedField[]; oldName?: string; oldDue?: string; newDue?: string; role?: MemberRole; title?: string; debts?: number };
+  /** set while the debt can still be opened */
+  debt_id: string | null;
+}
+
+/** Everything that happened in an account, newest first. Pass the last row's time to get older ones. */
+export async function accountActivity(db: SupabaseClient, accountId: string, before?: string, limit = 50): Promise<ActivityRow[]> {
+  return call<ActivityRow[]>(db, "account_activity", { p_account_id: accountId, p_before: before ?? null, p_limit: limit });
+}
+
+// --- When a customer was last reminded
+
+/** Remember that a reminder was opened in WhatsApp or SMS. Never gets in the way: a failure is ignored. */
+export async function logReminder(db: SupabaseClient, debtId: string, channel: "whatsapp" | "sms") {
+  await db.rpc("log_reminder", { p_debt_id: debtId, p_channel: channel }).then(() => null, () => null);
+}
+
+/** The last reminder of each debt in the past 60 days. */
+export async function lastReminders(db: SupabaseClient, accountId: string): Promise<Record<string, string>> {
+  const rows = await fetchAll<{ debt_id: string; sent_at: string }>((from, to) => db.from("reminders").select("debt_id, sent_at, debt:debts!inner(account_id)")
+    .eq("debt.account_id", accountId).in("channel", ["sms", "whatsapp"]).gte("sent_at", new Date(Date.now() - 60 * 86_400_000).toISOString())
+    .order("sent_at").order("id").range(from, to));
+  return Object.fromEntries(rows.map((r) => [r.debt_id, r.sent_at]));
 }
 
 /** Remove a whole account with its customers, debts and history (owner only). */
 export async function deleteAccount(db: SupabaseClient, accountId: string) {
+  // The customers' photos are files, which the database can't remove. They go first, while I'm still allowed to.
+  await removePhotos(db, accountId).catch(() => null);
   check(await db.rpc("delete_account", { p_account_id: accountId }));
+}
+
+async function removePhotos(db: SupabaseClient, accountId: string) {
+  for (;;) {
+    const { data } = await db.storage.from(PHOTO_BUCKET).list(accountId, { limit: 100 });
+    if (!data?.length) return;
+    const { error } = await db.storage.from(PHOTO_BUCKET).remove(data.map((f) => `${accountId}/${f.name}`));
+    if (error || data.length < 100) return;
+  }
 }
 
 export async function updateAccount(db: SupabaseClient, accountId: string, fields: Partial<Pick<AccountRow, "name" | "currency" | "locale">>) {
   check(await db.from("accounts").update(fields).eq("id", accountId));
 }
 
-/** Open and paid debts together, newest activity first. */
+/** Open and paid debts together, newest first. */
 export async function listAllDebts(db: SupabaseClient, accountId: string): Promise<DebtRow[]> {
-  const rows = check(
-    await db
-      .from("debt_balances")
-      .select("id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email, photo_path)")
-      .eq("account_id", accountId)
-      .neq("status", "cancelled")
-      .order("created_at", { ascending: false }),
-  );
-  return rows as unknown as DebtRow[];
+  return fetchAll<DebtRow>((from, to) => db.from("debt_balances").select(DEBT_COLUMNS).eq("account_id", accountId).neq("status", "cancelled")
+    .order("created_at", { ascending: false }).order("id").range(from, to));
 }
 
 // --- Password rule: at least 8 characters, with a letter and a number.
@@ -635,7 +791,7 @@ export async function isSuspended(db: SupabaseClient): Promise<boolean> {
 }
 
 /** Sign-in error text from Supabase turned into a message key, when we have a friendlier one. */
-export type AuthErrorKey = "auth.notConfirmed" | "auth.suspended" | "auth.badLogin" | "auth.linkExpired" | "auth.alreadyRegistered" | "auth.samePassword" | "auth.tooMany";
+export type AuthErrorKey = "auth.notConfirmed" | "auth.suspended" | "auth.badLogin" | "auth.linkExpired" | "auth.alreadyRegistered" | "auth.samePassword" | "auth.tooMany" | "auth.passwordLeaked" | "auth.passwordWeak";
 /** Turns Supabase's English auth errors into a message key, so people see them in their own language. */
 export function authErrorKey(message: string): AuthErrorKey | null {
   if (/not confirmed/i.test(message)) return "auth.notConfirmed";
@@ -644,8 +800,21 @@ export function authErrorKey(message: string): AuthErrorKey | null {
   if (/session missing|expired|invalid.*(token|link)/i.test(message)) return "auth.linkExpired";
   if (/already (registered|been registered)|already exists/i.test(message)) return "auth.alreadyRegistered";
   if (/should be different/i.test(message)) return "auth.samePassword";
+  // Only when leaked-password protection is on in Supabase.
+  if (/known to be weak/i.test(message)) return "auth.passwordLeaked";
+  if (/password should (be at least|contain)/i.test(message)) return "auth.passwordWeak";
   if (/rate limit|too many|security purposes/i.test(message)) return "auth.tooMany";
   return null;
+}
+
+/**
+ * What to show for a sign-in problem. Text we don't know is never shown as it is: part of it can come from the address
+ * bar, where anyone who makes a link could have written it.
+ */
+export function authErrorText(locale: Locale, e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e);
+  const k = authErrorKey(m);
+  return k ? t(locale, k) : errorText(locale, e);
 }
 
 /** Payment method as shown in history: "Other" shows what was typed, when there is something. */

@@ -1,3 +1,4 @@
+import { latinDigits } from "./text.ts";
 import { CURRENCIES, DEFAULT_CURRENCY, type CurrencyCode, type Debt, type Locale, type Minor, type Transaction } from "./types.ts";
 
 // Building an Intl formatter is slow (very slow on Android), and a list needs one per row, so each kind is built once.
@@ -28,9 +29,7 @@ export const MAX_AMOUNT: Minor = 9_999_999_999;
  * which is what Arabic, Hebrew and Russian phone keypads type. "1,240" (comma then 3 digits) stays a thousands sign.
  */
 export function toMinor(input: string): Minor | null {
-  let clean = input
-    .replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660))
-    .replace(/[\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) - 0x06f0))
+  let clean = latinDigits(input)
     .replace(/\u066B/g, ".")
     .replace(/[\s\u066C\u00A0\u202F']/g, "");
   if (!clean.includes(".") && /^\d+,\d{1,2}$/.test(clean)) clean = clean.replace(",", ".");
