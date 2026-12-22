@@ -8,14 +8,14 @@ export const LIGHT = {
   ink: "#17152E", muted: "#5F5D78", primary: "#4338CA", primaryInk: "#FFFFFF", primarySoft: "#ECEBFC",
   hero: "#1F1A5E", hero2: "#2C2580", heroInk: "#FFFFFF", heroMuted: "#BCB8EA", heroDebt: "#FF9D92", heroPaid: "#5EEAD4",
   overdue: "#B3380F", overdueBg: "#FDEAE0", paid: "#0B7468", paidBg: "#D9F3ED", soon: "#4338CA", soonBg: "#ECEBFC",
-  bar2: "#9FB0F9", amber: "#D97706", debt: "#CF2424", segOn: "#FFFFFF", segBg: "#E8E8F0",
+  bar2: "#9FB0F9", amber: "#D97706", amberInk: "#B45309", debt: "#CF2424", segOn: "#FFFFFF", segBg: "#E8E8F0",
 };
 export const DARK: typeof LIGHT = {
   bg: "#0E0D1B", surface: "#181729", surface2: "#201F36", line: "#2A2844", lineStrong: "#434063",
   ink: "#EEEDFB", muted: "#A8A5C6", primary: "#A09BFF", primaryInk: "#14113A", primarySoft: "#2A2756",
   hero: "#272168", hero2: "#342C8A", heroInk: "#FFFFFF", heroMuted: "#C3BFF0", heroDebt: "#FF9D92", heroPaid: "#5EEAD4",
   overdue: "#FDB48C", overdueBg: "#3E2317", paid: "#5EEAD4", paidBg: "#12332F", soon: "#B1ADFF", soonBg: "#2A2756",
-  bar2: "#4B55B8", amber: "#FBBF24", debt: "#FF8A80", segOn: "#434063", segBg: "#201F36",
+  bar2: "#4B55B8", amber: "#FBBF24", amberInk: "#FBBF24", debt: "#FF8A80", segOn: "#434063", segBg: "#201F36",
 };
 /** Avatar colors [background, letter]; each name keeps its own (see avatarTone). */
 export const TONES: Record<ThemeChoice, [string, string][]> = {

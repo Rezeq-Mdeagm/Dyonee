@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
 import Svg, { Path } from "react-native-svg";
 import {
-  PASSWORD_RULES, appName, authErrorKey, completeLoginFromUrl, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t,
+  PASSWORD_RULES, appName, authErrorText, completeLoginFromUrl, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t,
 } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
@@ -45,7 +45,7 @@ export function SignIn() {
         await sendPasswordReset(db, email, "https://dyonee.vercel.app/" + locale + "/reset");
         setInfo(t(locale, "auth.resetSent", { email }));
       }
-    } catch (e) { const m = (e as Error).message; const k = authErrorKey(m); setError(k ? t(locale, k) : t(locale, "common.error", { message: m })); }
+    } catch (e) { setError(authErrorText(locale, e)); }
     finally { setBusy(false); }
   }
 
@@ -57,13 +57,14 @@ export function SignIn() {
       if (!url) return;
       const res = await WebBrowser.openAuthSessionAsync(url, redirect);
       if (res.type === "success") await completeLoginFromUrl(db, res.url);
-    } catch (e) { setError(t(locale, "common.error", { message: (e as Error).message })); }
+    } catch (e) { setError(authErrorText(locale, e)); }
   }
 
-  // Sign in and Create account are separate forms: switching tabs starts with empty boxes.
-  function switchTab(m: Mode) {
+  /** Between signing in and a forgotten password the address stays; Create account starts with empty boxes. */
+  function show(m: Mode) {
     if (m === mode) return;
-    setMode(m); setEmail(""); setPassword(""); setConfirm(""); setError(null); setInfo(null);
+    if (m === "signup" || mode === "signup") setEmail("");
+    setMode(m); setPassword(""); setConfirm(""); setError(null); setInfo(null);
   }
   const checks = passwordChecks(password);
 
@@ -78,9 +79,9 @@ export function SignIn() {
           </View>
           <Text style={ui.h2}>{mode === "signup" ? t(locale, "auth.welcomeNew") : mode === "forgot" ? t(locale, "auth.forgot") : t(locale, "auth.welcome")}</Text>
 
-          {mode !== "forgot" && (
+          {mode === "forgot" ? <Text style={ui.muted}>{t(locale, "auth.resetHelp")}</Text> : (
             <>
-              <Segments options={[{ value: "signin", label: t(locale, "auth.signIn") }, { value: "signup", label: t(locale, "auth.signUp") }]} value={mode} onChange={switchTab} />
+              <Segments options={[{ value: "signin", label: t(locale, "auth.signIn") }, { value: "signup", label: t(locale, "auth.signUp") }]} value={mode} onChange={show} />
               <Button ghost title={t(locale, "auth.google")} onPress={google} icon={
                 <Svg width={20} height={20} viewBox="0 0 48 48">
                   <Path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.5z" />
@@ -112,9 +113,9 @@ export function SignIn() {
           )}
           {error && <Text style={ui.error}>{error}</Text>}
           {info && <Text style={[ui.error, { color: c.paid, backgroundColor: c.paidBg }]}>{info}</Text>}
-          <Button title={mode === "signin" ? t(locale, "auth.signIn") : mode === "signup" ? t(locale, "auth.signUp") : t(locale, "auth.sendLink")}
+          <Button title={mode === "signin" ? t(locale, "auth.signIn") : mode === "signup" ? t(locale, "auth.signUp") : t(locale, "auth.sendReset")}
             onPress={submit} busy={busy} disabled={!email.includes("@") || (mode !== "forgot" && password.length < 6) || (mode === "signup" && confirm.length < 8)} />
-          <Pressable onPress={() => setMode(mode === "forgot" ? "signin" : "forgot")} style={{ alignSelf: "center", padding: 10 }}>
+          <Pressable accessibilityRole="button" onPress={() => show(mode === "forgot" ? "signin" : "forgot")} style={{ alignSelf: "center", minHeight: 44, justifyContent: "center", paddingHorizontal: 10 }}>
             <Text style={{ color: c.primary, fontWeight: "600" }}>{mode === "forgot" ? t(locale, "common.back") : t(locale, "auth.forgot")}</Text>
           </Pressable>
         </ScrollView>

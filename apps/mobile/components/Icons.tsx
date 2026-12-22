@@ -26,3 +26,5 @@ export const IconLogout = (p: P) => <S {...p}><Path d="M9 21H5a2 2 0 0 1-2-2V5a2
 export const IconEye = (p: P) => <S {...p}><Path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><Circle cx={12} cy={12} r={3} /></S>;
 export const IconEyeOff = (p: P) => <S {...p}><Path d="M9.9 4.2A10 10 0 0 1 12 4c6.4 0 10 8 10 8a18 18 0 0 1-2.2 3.2M6.6 6.6A18 18 0 0 0 2 12s3.6 8 10 8a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20" /></S>;
 export const IconUndo = (p: P) => <S {...p}><Path d="M9 14 4 9l5-5" /><Path d="M4 9h11a5 5 0 0 1 0 10h-3" /></S>;
+export const IconTrash = (p: P) => <S {...p}><Path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></S>;
+export const IconHistory = (p: P) => <S {...p}><Path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" /></S>;

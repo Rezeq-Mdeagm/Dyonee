@@ -116,8 +116,13 @@ function Home() {
           <Button kind="soft" title={t(locale, "quick.open")} icon={<IconBolt color={c.primary} size={20} />} onPress={() => router.push("/quick")} />
         )}
 
-        {error && <Text style={ui.error}>{t(locale, "common.error", { message: error })}</Text>}
-        {!debts ? <ListSkeleton /> : debts.length === 0 ? (
+        {error && (
+          <View style={{ gap: 10 }}>
+            <Text style={ui.error}>{debts && error === t(locale, "common.offline") ? t(locale, "common.oldCopy") : error}</Text>
+            <Button ghost title={t(locale, "common.retry")} onPress={reload} />
+          </View>
+        )}
+        {!debts ? error ? null : <ListSkeleton /> : debts.length === 0 ? (
           <View style={[ui.card, { alignItems: "center", paddingVertical: 32 }]}>
             <Text style={[ui.h2, { textAlign: "center" }]}>{t(locale, "debt.empty")}</Text>
             <Text style={[ui.muted, { textAlign: "center" }]}>{t(locale, shop ? "onb.shopDesc" : "onb.personalDesc")}</Text>

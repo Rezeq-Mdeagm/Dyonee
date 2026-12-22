@@ -2,6 +2,7 @@ import { Text } from "./Text";
 import { localIsoDate, REMIND_OPTIONS, t, type Locale } from "@dyonee/core";
 import { useApp } from "../lib/app";
 import { Chips } from "./Chips";
+import { DayPicker } from "./DayPicker";
 import { Field } from "./Field";
 
 /**
@@ -28,7 +29,7 @@ export function fromSchedule(s: Schedule) {
 }
 
 export function remindLabel(locale: Locale, days: number) {
-  return days === 0 ? t(locale, "debt.remindSameDay") : t(locale, "debt.remindBefore", { days });
+  return days === 0 ? t(locale, "debt.remindSameDay") : t(locale, "debt.remindBefore", { count: days });
 }
 
 const isoIn = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return localIsoDate(d); };
@@ -44,9 +45,8 @@ export function ScheduleFields({ value, onChange }: { value: Schedule; onChange:
         value={value.kind} onChange={(k) => set(k === "repeat" ? { kind: k, repeat: value.repeat || String(new Date().getDate()) } : k === "once" ? { kind: k, due: value.due || isoIn(7) } : { kind: k, due: "" })} />
       {value.kind === "none" ? null : value.kind === "once" ? (
         <>
-          <Chips options={[{ value: isoIn(7), label: "+7" }, { value: isoIn(14), label: "+14" }, { value: isoIn(30), label: "+30" }]}
-            value={value.due} onChange={(v) => set({ due: v })} />
-          <Field label="YYYY-MM-DD" value={value.due} onChangeText={(v) => set({ due: v })} placeholder="2027-01-31" keyboardType="numbers-and-punctuation" />
+          <Chips options={[7, 14, 30].map((n) => ({ value: isoIn(n), label: t(locale, "home.days", { count: n }) }))} value={value.due} onChange={(v) => set({ due: v })} />
+          <DayPicker value={value.due} onChange={(v) => set({ due: v })} />
         </>
       ) : (
         <Field label={`${t(locale, "debt.repeatDay")} (1-31)`} value={value.repeat} keyboardType="number-pad" maxLength={2}

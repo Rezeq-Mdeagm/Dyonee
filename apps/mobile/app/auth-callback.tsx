@@ -4,7 +4,7 @@ import { Text } from "../components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
-import { completeLoginFromUrl, t } from "@dyonee/core";
+import { authErrorText, completeLoginFromUrl, t } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
 import { Button } from "../components/Button";
@@ -19,14 +19,14 @@ export default function AuthCallback() {
     if (!url || !supabase) return;
     completeLoginFromUrl(supabase, url)
       .then(() => router.replace("/"))
-      .catch((e: Error) => setError(e.message));
-  }, [url]);
+      .catch((e) => setError(authErrorText(locale, e)));
+  }, [url, locale]);
 
   return (
     <SafeAreaView style={[ui.screen, { alignItems: "center", justifyContent: "center", padding: 24, gap: 16 }]}>
       {error ? (
         <>
-          <Text style={ui.error}>{t(locale, "common.error", { message: error })}</Text>
+          <Text style={ui.error}>{error}</Text>
           <Button title={t(locale, "common.back")} onPress={() => router.replace("/")} />
         </>
       ) : (

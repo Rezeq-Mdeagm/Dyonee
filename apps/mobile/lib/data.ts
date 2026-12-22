@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { listAccountTransactions, listAllDebts, type AccountTxRow, type DebtRow, type Locale } from "@dyonee/core";
+import { errorText, lastReminders, listAccountTransactions, listAllDebts, logReminder, type AccountTxRow, type DebtRow, type Locale } from "@dyonee/core";
 import { supabase } from "./supabase";
 import { useApp } from "./app";
 import { savedCopy, saveCopy } from "./cache";
@@ -9,8 +9,12 @@ import { syncReminders } from "./notifications";
  * One copy of each account's data for the whole app. Before, every screen fetched its own and showed a spinner each time;
  * now a screen draws at once from this copy and it is refreshed behind the scenes.
  */
-interface Entry { debts: DebtRow[] | null; txs: AccountTxRow[]; error: string | null; at: number; version: number }
-const EMPTY: Entry = { debts: null, txs: [], error: null, at: 0, version: -1 };
+interface Entry {
+  debts: DebtRow[] | null; txs: AccountTxRow[]; error: string | null; at: number; version: number;
+  /** when each debt's customer was last reminded, by debt id */
+  reminded: Record<string, string>;
+}
+const EMPTY: Entry = { debts: null, txs: [], error: null, at: 0, version: -1, reminded: {} };
 const FRESH_MS = 20_000;
 
 const entries = new Map<string, Entry>();
@@ -44,19 +48,27 @@ function load(id: string, userId: string, version: number, locale: Locale): Prom
     try {
       const since = new Date();
       since.setMonth(since.getMonth() - 6, 1);
-      const [debts, txs] = await Promise.all([listAllDebts(db, id), listAccountTransactions(db, id, since.toISOString())]);
+      // The last reminders are nice to know, never in the way.
+      const [debts, txs, reminded] = await Promise.all([listAllDebts(db, id), listAccountTransactions(db, id, since.toISOString()), lastReminders(db, id).catch(() => read(id).reminded)]);
       if (latest.get(id) !== turn) return; // a newer load, or a sign-out, came after this one
-      put(id, { debts, txs, error: null, at: Date.now(), version });
+      put(id, { debts, txs, reminded, error: null, at: Date.now(), version });
       saveCopy(userId, { accountId: id, data: { debts, txs } });
       syncReminders(id, debts, locale).catch(() => null);
     } catch (e) {
-      if (latest.get(id) === turn) put(id, { ...read(id), error: (e as Error).message });
+      if (latest.get(id) === turn) put(id, { ...read(id), error: errorText(locale, e) });
     } finally {
       if (latest.get(id) === turn) loading.delete(id);
     }
   })();
   loading.set(id, { version, done });
   return done;
+}
+
+/** Remember that a reminder to this customer was opened. */
+export function remind(accountId: string, debtId: string, channel: "whatsapp" | "sms") {
+  const e = read(accountId);
+  put(accountId, { ...e, reminded: { ...e.reminded, [debtId]: new Date().toISOString() } });
+  if (supabase) logReminder(supabase, debtId, channel);
 }
 
 /** All debts (open and paid) and recent transactions of the current account. Reloads after any change. */
@@ -75,5 +87,5 @@ export function useAccountData() {
   }, [id, userId, version, locale]);
 
   const reload = useCallback(async () => { if (id && userId) await load(id, userId, version, locale); }, [id, userId, version, locale]);
-  return { debts: e.debts, txs: e.txs, error: e.error, reload };
+  return { debts: e.debts, txs: e.txs, reminded: e.reminded, error: e.error, reload };
 }

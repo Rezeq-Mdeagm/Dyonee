@@ -3,7 +3,7 @@ import { Pressable, ScrollView } from "react-native";
 import { Text } from "./Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { createAccount, t, type AccountKind } from "@dyonee/core";
+import { createAccount, errorText, t, type AccountKind } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
 import { Field } from "./Field";
@@ -25,7 +25,7 @@ export function Onboarding({ canCancel }: { canCancel?: boolean }) {
       setAccountId(id);
       await reloadAccounts();
       if (canCancel) router.replace("/");
-    } catch (e) { setError((e as Error).message); setBusy(false); }
+    } catch (e) { setError(errorText(locale, e)); setBusy(false); }
   }
 
   return (
@@ -42,7 +42,7 @@ export function Onboarding({ canCancel }: { canCancel?: boolean }) {
           </Pressable>
         ))}
         <Field label={t(locale, "onb.name")} value={name} onChangeText={setName} />
-        {error && <Text style={ui.error}>{t(locale, "common.error", { message: error })}</Text>}
+        {error && <Text style={ui.error}>{error}</Text>}
         <Button title={t(locale, "onb.create")} onPress={submit} busy={busy} disabled={!name.trim()} />
         {canCancel && <Button ghost title={t(locale, "debt.cancel")} onPress={() => router.back()} />}
       </ScrollView>

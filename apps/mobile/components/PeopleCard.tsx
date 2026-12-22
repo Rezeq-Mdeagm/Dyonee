@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Linking, Pressable, Share, View } from "react-native";
 import { Text } from "./Text";
-import { accountPeople, cancelInvite, emailHasAccount, errorText, inviteMember, myKnownPeople, removeMember, setMemberRole, t, type Person } from "@dyonee/core";
+import { accountPeople, cancelInvite, emailHasAccount, errorText, inviteMember, inviteUrl, myKnownPeople, removeMember, setMemberRole, showCode, t, type Person } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
 import { Button } from "./Button";
@@ -18,7 +18,8 @@ export function PeopleCard() {
   const [role, setRole] = useState<Role>("staff");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [invited, setInvited] = useState<string | null>(null);
+  /** the invite that was just made: its link still has to be sent */
+  const [invited, setInvited] = useState<{ email: string; known: boolean } | null>(null);
   const owner = account?.role === "owner";
   const [known, setKnown] = useState<string[]>([]);
   const [exists, setExists] = useState<boolean | null>(null);
@@ -43,7 +44,11 @@ export function PeopleCard() {
   const acc = account;
 
   const roleName = (r: string) => t(locale, r === "owner" ? "share.owner" : r === "viewer" ? "share.viewer" : "share.staff");
-  const message = (to: string) => t(locale, "share.message", { account: acc.name, email: to, url: `${SITE}/${locale}/dashboard` });
+  /** The code in the link proves it came from the owner, so it has to be the one of this invite. */
+  const message = (to: string) => {
+    const code = people?.find((p) => p.email === to && p.invite_id)?.code;
+    return t(locale, "share.message", { account: acc.name, email: to, url: inviteUrl(SITE, locale, code) }) + (code ? `\n${t(locale, "share.codeIs", { code: showCode(code) })}` : "");
+  };
 
   async function invite() {
     setBusy(true); setMsg(null); setInvited(null);
@@ -51,10 +56,9 @@ export function PeopleCard() {
       const clean = email.trim().toLowerCase();
       const res = await inviteMember(db, acc.id, clean, role);
       if (res === "updated") setMsg({ ok: true, text: t(locale, "share.updated", { email: clean }) });
-      else if (res === "invited") setMsg({ ok: true, text: t(locale, "share.sentExisting", { email: clean }) });
-      else setInvited(clean);
       setEmail("");
       await load();
+      if (res !== "updated") setInvited({ email: clean, known: res === "invited" });
     } catch (e) { setMsg({ ok: false, text: errorText(locale, e) }); }
     finally { setBusy(false); }
   }
@@ -62,7 +66,7 @@ export function PeopleCard() {
   function manage(p: Person) {
     const other: Role = p.role === "viewer" ? "staff" : "viewer";
     Alert.alert(p.email, roleName(p.role), [
-      ...(p.invite_id ? [{ text: t(locale, "share.tellThem"), onPress: () => { Share.share({ message: message(p.email) }); } }]
+      ...(p.invite_id ? [{ text: t(locale, "share.tellThem"), onPress: () => { Share.share({ message: message(p.email) }).catch(() => null); } }]
         : [{ text: roleName(other), onPress: async () => { try { await setMemberRole(db, acc.id, p.user_id!, other); await load(); } catch (e) { setMsg({ ok: false, text: errorText(locale, e) }); } } }]),
       { text: p.invite_id ? t(locale, "share.cancelInvite") : t(locale, "share.remove"), style: "destructive", onPress: async () => {
         try { if (p.invite_id) await cancelInvite(db, p.invite_id); else await removeMember(db, acc.id, p.user_id!); await load(); }
@@ -93,15 +97,15 @@ export function PeopleCard() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={ui.label} numberOfLines={1}>{p.email}{p.is_me ? ` (${t(locale, "share.you")})` : ""}</Text>
-            <Text style={ui.muted}>{p.invite_id ? `⏳ ${t(locale, "share.waiting")} · ` : ""}{roleName(p.role)}</Text>
+            <Text style={ui.muted}>{p.invite_id ? `${t(locale, "share.waiting")} · ` : ""}{roleName(p.role)}{p.code ? ` · ${showCode(p.code)}` : ""}</Text>
           </View>
           {owner && p.role !== "owner" && <Text style={{ color: c.primary, fontSize: 18 }}>⋯</Text>}
         </Pressable>
       ))}
       {invited && (
         <View style={{ gap: 8, padding: 12, borderRadius: 14, backgroundColor: c.paidBg }}>
-          <Text style={{ color: c.paid, fontWeight: "600", textAlign: "left" }}>✓ {t(locale, "share.invited", { email: invited })}</Text>
-          <Button title={`${t(locale, "share.tellThem")} (WhatsApp)`} onPress={() => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(message(invited))}`)} />
+          <Text style={{ color: c.paid, fontWeight: "600", textAlign: "left" }}>✓ {t(locale, invited.known ? "share.sentExisting" : "share.invited", { email: invited.email })}</Text>
+          <Button title={`${t(locale, "share.tellThem")} (WhatsApp)`} onPress={() => { Linking.openURL(`https://wa.me/?text=${encodeURIComponent(message(invited.email))}`).catch((e) => setMsg({ ok: false, text: errorText(locale, e) })); }} />
         </View>
       )}
       {msg && <Text style={[ui.error, msg.ok ? { color: c.paid, backgroundColor: c.paidBg } : null]}>{msg.text}</Text>}

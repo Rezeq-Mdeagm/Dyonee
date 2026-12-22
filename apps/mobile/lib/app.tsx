@@ -1,15 +1,17 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState as Phone, Platform, useColorScheme } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import * as SystemUI from "expo-system-ui";
 import type { Session } from "@supabase/supabase-js";
-import { canEditRole, isSuspended, listAccounts, saveDevice, signOut, type AccountRow, type Locale } from "@dyonee/core";
+import { canEditRole, errorText, isSuspended, listAccounts, saveDevice, signOut, type AccountRow, type Locale } from "@dyonee/core";
 import { supabase } from "./supabase";
 import { applyDirection, deviceLocale } from "./locale";
 import { clearCopy, saveCopy, savedCopy } from "./cache";
 import { clearData } from "./data";
-import { registerForPush } from "./notifications";
+import { keepRemindersOf, registerForPush, setPushOn } from "./notifications";
 import { DARK, LIGHT, makeUi, type Colors, type ThemeChoice, type Ui } from "./theme";
+
+export interface Toast { text: string; action?: { label: string; run: () => Promise<void> } }
 
 interface AppState {
   locale: Locale;
@@ -28,8 +30,10 @@ interface AppState {
   version: number;
   bump: () => void;
   pushToken: string | null;
-  enablePush: () => Promise<void>;
   error: string | null;
+  /** a short message at the bottom, with one button when there is something to take back */
+  toastMsg: Toast | null;
+  toast: (text: string, action?: Toast["action"]) => void;
   /** set when the account was signed out because it is suspended */
   suspendedNotice: boolean;
   /** false for view-only members: hide every button that changes data */
@@ -62,6 +66,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState(0);
   const [pushToken, setPushToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<Toast | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toast = useCallback((text: string, action?: Toast["action"]) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToastMsg(text ? { text, action } : null);
+    toastTimer.current = setTimeout(() => setToastMsg(null), action ? 8000 : 2600);
+  }, []);
 
   useEffect(() => { if (applyDirection(locale)) setNeedsRestart(savedLocale() !== null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -106,15 +117,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const reloadAccounts = useCallback(async () => {
     if (!supabase || !userId) return;
-    try { const rows = await listAccounts(supabase); setAccounts(rows); saveCopy(userId, { accounts: rows }); setError(null); }
-    catch (e) { if (!savedCopy()) setError((e as Error).message); }
-  }, [userId]);
+    try {
+      const rows = await listAccounts(supabase);
+      setAccounts(rows); saveCopy(userId, { accounts: rows }); setError(null);
+      // No reminders about accounts I can't open anymore.
+      keepRemindersOf(rows.map((r) => r.id)).catch(() => null);
+    } catch (e) { if (!savedCopy()) setError(errorText(locale, e)); }
+  }, [userId, locale]);
 
   const enablePush = useCallback(async () => {
     if (!supabase) return;
     const token = await registerForPush();
-    setPushToken(token);
     if (token) await saveDevice(supabase, token, Platform.OS === "ios" ? "ios" : "android", locale);
+    setPushToken(token);
+    await setPushOn(!!token);
   }, [locale]);
 
   useEffect(() => {
@@ -122,7 +138,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const copy = savedCopy();
       if (copy && copy.userId !== userId) { clearCopy(); clearData(); setAccounts(null); }
       reloadAccounts(); enablePush().catch(() => null);
-    } else if (session === null) { clearCopy(); clearData(); setAccounts(null); }
+    } else if (session === null) { clearCopy(); clearData(); setAccounts(null); setPushToken(null); setPushOn(false).then(() => keepRemindersOf([])).catch(() => null); }
   }, [userId, session === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Coming back to the app after a while: fetch what others changed meanwhile.
@@ -139,9 +155,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AppState>(() => ({
     locale, setLocale, needsRestart, themeChoice, setThemeChoice, dark, c, ui, session, accounts, account,
-    setAccountId, reloadAccounts, version, bump: () => setVersion((v) => v + 1), pushToken, enablePush, error, suspendedNotice,
+    setAccountId, reloadAccounts, version, bump: () => setVersion((v) => v + 1), pushToken, error, suspendedNotice, toastMsg, toast,
     canEdit: canEditRole(account?.role),
-  }), [locale, setLocale, needsRestart, themeChoice, setThemeChoice, dark, c, ui, session, accounts, account, setAccountId, reloadAccounts, version, pushToken, enablePush, error, suspendedNotice]);
+  }), [locale, setLocale, needsRestart, themeChoice, setThemeChoice, dark, c, ui, session, accounts, account, setAccountId, reloadAccounts, version, pushToken, error, suspendedNotice, toastMsg, toast]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
