@@ -4,7 +4,7 @@ import { router, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "@dyonee/core";
 import { useApp } from "../lib/app";
-import { IconChart, IconGear, IconHome, IconList, IconPlus } from "./Icons";
+import { IconChart, IconGear, IconHistory, IconHome, IconList, IconPlus } from "./Icons";
 
 /** Bottom menu with a big add button in the middle. */
 export function TabBar() {
@@ -16,6 +16,7 @@ export function TabBar() {
     { href: "/debts", label: t(locale, account?.kind === "personal" ? "nav.debts" : "nav.customers"), Icon: IconList },
     ...(canEdit ? [{ href: "add", label: t(locale, account?.kind === "personal" ? "action.addDebt" : "action.addCustomer"), Icon: IconPlus }] : []),
     { href: "/insights", label: t(locale, "nav.insights"), Icon: IconChart },
+    { href: "/history", label: t(locale, "nav.history"), Icon: IconHistory },
     { href: "/settings", label: t(locale, "nav.settings"), Icon: IconGear },
   ];
   return (
@@ -24,10 +25,10 @@ export function TabBar() {
         if (href === "add") {
           return (
             <Pressable key={href} accessibilityRole="button" accessibilityLabel={label} onPress={() => router.push("/add")} style={{ flex: 1, alignItems: "center" }}>
-              <View style={{ width: 58, height: 58, borderRadius: 20, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", marginTop: -26, borderWidth: 5, borderColor: c.surface }}>
-                <IconPlus color={c.primaryInk} size={26} />
+              <View style={{ width: 58, height: 58, borderRadius: 20, backgroundColor: c.action, alignItems: "center", justifyContent: "center", marginTop: -26, borderWidth: 5, borderColor: c.surface }}>
+                <IconPlus color={c.actionInk} size={26} />
               </View>
-              <Text style={{ fontSize: 12, color: c.primary, fontWeight: "600", marginTop: -3 }} numberOfLines={1}>{t(locale, "nav.add")}</Text>
+              <Text style={{ fontSize: 11, color: c.primary, fontWeight: "600", marginTop: -3 }} numberOfLines={1}>{t(locale, "nav.add")}</Text>
             </Pressable>
           );
         }
@@ -35,7 +36,7 @@ export function TabBar() {
         return (
           <Pressable key={href} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => router.replace(href)} style={{ flex: 1, alignItems: "center", gap: 2, minHeight: 50, justifyContent: "center" }}>
             <Icon color={on ? c.primary : c.muted} />
-            <Text style={{ fontSize: 12, color: on ? c.primary : c.muted, fontWeight: on ? "600" : "400" }} numberOfLines={1}>{label}</Text>
+            <Text style={{ fontSize: 11, color: on ? c.primary : c.muted, fontWeight: on ? "600" : "400" }} numberOfLines={1}>{label}</Text>
           </Pressable>
         );
       })}

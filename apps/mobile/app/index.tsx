@@ -91,21 +91,21 @@ function Home() {
 
         <View style={{ backgroundColor: c.hero, borderRadius: 24, overflow: "hidden" }}>
           <View style={{ padding: 20 }}>
-            <Text style={{ color: c.heroMuted, fontSize: 14, textAlign: "left" }}>{t(locale, shop ? "home.customersOweYou" : "home.youOwe")}</Text>
+            <Text style={{ color: c.heroMuted, fontSize: 15, textAlign: "left" }}>{t(locale, shop ? "home.customersOweYou" : "home.youOwe")}</Text>
             {(owedLines.length ? owedLines : [{ currency: owed[0]?.currency ?? ("ILS" as const), amount: 0 }]).map((p, i) => (
               <Text key={p.currency} style={{ color: c.heroDebt, fontSize: i ? 24 : 40, lineHeight: i ? 32 : 50, fontWeight: "700", textAlign: "left" }} numberOfLines={1} adjustsFontSizeToFit>{formatMoney(p.amount, p.currency, locale)}</Text>
             ))}
             {latePct !== null && (
               <View style={{ flexDirection: "row", gap: 3, height: 8, borderRadius: 4, overflow: "hidden", marginTop: 12 }} accessibilityLabel={`${t(locale, "home.overdue")} ${latePct}%`}>
                 {latePct > 0 && <View style={{ flex: latePct, backgroundColor: c.heroDebt }} />}
-                {latePct < 100 && <View style={{ flex: 100 - latePct, backgroundColor: "#8B84EA" }} />}
+                {latePct < 100 && <View style={{ flex: 100 - latePct, backgroundColor: c.heroRest }} />}
               </View>
             )}
-            <Text style={{ color: c.heroMuted, fontSize: 13, textAlign: "left", marginTop: 8 }}>{t(locale, "list.count", { count: sum.open })}</Text>
+            <Text style={{ color: c.heroMuted, fontSize: 14, textAlign: "left", marginTop: 8 }}>{t(locale, "list.count", { count: sum.open })}</Text>
           </View>
           <View style={{ flexDirection: "row", backgroundColor: c.hero2 }}>
             <Stat label={t(locale, "home.overdue")} value={formatTotals(overdue, locale)} color={c.heroDebt} note={t(locale, "list.count", { count: sum.overdueCount })} onPress={() => router.replace("/debts")} />
-            <View style={{ width: 1, backgroundColor: "rgba(255,255,255,0.13)" }} />
+            <View style={{ width: 1, backgroundColor: c.heroLine }} />
             <Stat label={t(locale, shop ? "dash.collectedThisMonth" : "ins.paid")} value={formatTotals(collected, locale)} color={c.heroPaid} />
           </View>
         </View>
@@ -151,9 +151,9 @@ function Stat({ label, value, color, note, onPress }: { label: string; value: st
   const { c } = useApp();
   return (
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? "button" : undefined} style={({ pressed }) => ({ flex: 1, paddingVertical: 14, paddingHorizontal: 18, opacity: pressed ? 0.6 : 1 })}>
-      <Text style={{ fontSize: 13, color: c.heroMuted, textAlign: "left" }}>{label}</Text>
+      <Text style={{ fontSize: 14, color: c.heroMuted, textAlign: "left" }}>{label}</Text>
       <Text style={{ fontSize: 18, fontWeight: "600", color, marginTop: 2, textAlign: "left" }} numberOfLines={2}>{value}</Text>
-      {note ? <Text style={{ fontSize: 12, color: c.heroMuted, textAlign: "left", marginTop: 2 }}>{note}</Text> : null}
+      {note ? <Text style={{ fontSize: 13, color: c.heroMuted, textAlign: "left", marginTop: 2 }}>{note}</Text> : null}
     </Pressable>
   );
 }

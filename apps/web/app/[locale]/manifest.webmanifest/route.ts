@@ -17,8 +17,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ locale: st
     start_url: `/${locale}/dashboard`,
     scope: "/",
     display: "standalone",
-    background_color: "#f4f4f8",
-    theme_color: "#f4f4f8",
+    background_color: "#edeff4",
+    theme_color: "#edeff4",
     icons: [
       { src: "/icons/192.png", sizes: "192x192", type: "image/png" },
       { src: "/icons/512.png", sizes: "512x512", type: "image/png" },

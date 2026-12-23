@@ -115,7 +115,7 @@ export default function QuickEntry() {
             </>
           ) : (
             <>
-              <TextInput value={q} onChangeText={setQ} placeholder={t(locale, "quick.pick")} placeholderTextColor={c.muted} autoFocus
+              <TextInput value={q} onChangeText={setQ} placeholder={t(locale, "quick.pick")} placeholderTextColor={c.placeholder} autoFocus
                 accessibilityLabel={t(locale, "quick.pick")} style={ui.input} />
               {list.length === 0 && debts ? <Text style={ui.muted}>{t(locale, "list.noResults")}</Text> : <View style={{ gap: 8 }}>{list.map((d) => row(d, false))}</View>}
             </>

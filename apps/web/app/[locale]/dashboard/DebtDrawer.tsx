@@ -3,19 +3,20 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  DEFAULT_CURRENCY, PAYMENT_METHODS, accountPeople, addCharge, balanceText, currencySymbol, debtProgress, deleteContact, deleteDebt, errorText, formatDateTime, formatMoney, getDebt, localIsoDate, momentOf, onceKey,
-  recordPayment, remindedText, reminderDaysLeft, reminderLinks, removeContactPhoto, restoreFromTrash, rowsToCsv, saveErrorText, setContactPhoto, stateText, t, toMinor, undoTransaction, updateDebt,
+  DEFAULT_CURRENCY, PAYMENT_METHODS, addCharge, balanceText, currencySymbol, debtProgress, errorText, formatDateTime, formatMoney, getDebt, localIsoDate, momentOf, onceKey,
+  recordPayment, remindedText, reminderDaysLeft, reminderLinks, removeContactPhoto, rowsToCsv, saveErrorText, setContactPhoto, stateText, t, toMinor, undoTransaction, updateDebt,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import { csvName, downloadCsv } from "../../../lib/download";
 import type { AppCtx } from "./DashboardApp";
-import { IconBell, IconCheck, IconCamera, IconClose, IconDownload, IconSend, IconTrash, IconUndo } from "../../components/Icons";
+import { IconBell, IconCheck, IconCamera, IconClose, IconDownload, IconSend, IconUndo } from "../../components/Icons";
 import { Overlay } from "../../components/Overlay";
 import { CurrencyPicker } from "./Totals";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Avatar, squareJpeg } from "./Avatar";
 import { NO_SCHEDULE, ScheduleFields, fromSchedule, remindLabel, toSchedule, type Schedule } from "./ScheduleFields";
 import { WhenField } from "./WhenField";
+import { usePeople } from "./usePeople";
 
 type Panel = "pay" | "add" | "edit";
 
@@ -33,7 +34,6 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
   const [schedule, setSchedule] = useState<Schedule>(known ? toSchedule(known) : NO_SCHEDULE);
   const [methodDetail, setMethodDetail] = useState("");
   const [undoId, setUndoId] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"debt" | "customer" | null>(null);
   const [overpay, setOverpay] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -43,14 +43,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
   // Each debt has its own currency; its payments are in that currency too.
   const money = (v: number) => formatMoney(v, shown?.debt.currency ?? DEFAULT_CURRENCY, locale);
 
-  // Who recorded each entry, when more than one person works in this account.
-  const [people, setPeople] = useState<Record<string, string>>({});
-  useEffect(() => {
-    accountPeople(db, account.id).then((list) => {
-      const members = list.filter((p) => p.user_id);
-      if (members.length > 1) setPeople(Object.fromEntries(members.map((p) => [p.user_id!, p.is_me ? t(locale, "act.you") : p.email])));
-    }, () => null);
-  }, [db, account.id, locale]);
+  const people = usePeople(db, account.id, locale);
 
   const load = useCallback(async () => {
     try {
@@ -159,15 +152,6 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
       if (debt.balance > 0 && minor > debt.balance) return setOverpay(minor);
       pay(minor);
     } else run(async () => addCharge(db, debt.id, minor, note.trim() || undefined, saveInfo(minor)), t(locale, "toast.saved"));
-  }
-
-  /** To the trash, with a way straight back. */
-  async function remove(what: "debt" | "customer") {
-    const row = { kind: what, id: what === "debt" ? debt.id : debt.contact_id };
-    await (what === "debt" ? deleteDebt(db, row.id) : deleteContact(db, row.id));
-    onClose();
-    toast(t(locale, "trash.moved", { name }), { label: t(locale, "tx.undo"), run: async () => { await restoreFromTrash(db, row); await reload(); toast(t(locale, "trash.restored", { name })); } });
-    await reload();
   }
 
   return (
@@ -349,19 +333,6 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
           </ul>
         </div>
 
-        {canEdit && (
-          <div className="cta-row remove-row">
-            <button className="btn btn-sm btn-ghost" onClick={() => setAsking("debt")}><IconTrash size={16} /> {t(locale, "debt.delete")}</button>
-            <button className="btn btn-sm btn-ghost" onClick={() => setAsking("customer")}><IconTrash size={16} /> {t(locale, "cust.remove")}</button>
-          </div>
-        )}
-        {asking && (
-          <ConfirmDialog locale={locale} icon={<IconTrash />}
-            title={asking === "debt" ? `${t(locale, "debt.delete")} · ${name}` : t(locale, "cust.removeQ", { name })}
-            body={asking === "debt" ? t(locale, "debt.deleteConfirm") : t(locale, "cust.removeBody", { name, count: others.length + 1 })}
-            confirmLabel={asking === "debt" ? t(locale, "debt.delete") : t(locale, "acct.removeYes")} cancelLabel={t(locale, "debt.cancel")}
-            onCancel={() => setAsking(null)} onConfirm={() => remove(asking)} />
-        )}
         {overpay != null && (
           <ConfirmDialog locale={locale} tone="primary" icon={<IconCheck />}
             title={t(locale, "pay.overTitle", { name })}

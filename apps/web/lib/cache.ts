@@ -1,4 +1,4 @@
-import type { AccountRow, AccountTxRow, DebtRow } from "@dyonee/core";
+import type { AccountRow, AccountTxRow, DebtRow, HistoryData } from "@dyonee/core";
 import { getRememberMe } from "./supabase";
 
 /**
@@ -35,6 +35,15 @@ export function writeCache(user: { id: string; email: string }, patch: { account
   } catch { clearCache(); /* storage full or blocked: work without it */ }
 }
 
+/**
+ * The whole history of the account that was looked at last, so its tab opens at once the next time. It can be thousands of
+ * entries, so it lives in memory only: it ends with the page, and signing out clears it with the rest.
+ */
+let kept: { accountId: string; data: HistoryData } | null = null;
+export const keptHistory = (accountId: string) => (kept?.accountId === accountId ? kept.data : null);
+export const keepHistory = (accountId: string, data: HistoryData) => { kept = { accountId, data }; };
+
 export function clearCache() {
+  kept = null;
   try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); } catch { /* blocked storage */ }
 }

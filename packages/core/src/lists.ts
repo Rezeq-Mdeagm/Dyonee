@@ -40,10 +40,12 @@ export function avatarTone(name: string): number {
 /** Whether a search finds this debt by its customer's name, phone or note. Any spelling and any digits; see foldText. */
 export function findsDebt(d: Pick<Listable, "title" | "contact">, query: string): boolean {
   if (matchesSearch(`${d.contact?.name ?? ""} ${d.title}`, query)) return true;
-  // 050-123, 050 123 and +972 50 123 all find 0501234567.
-  const digits = latinDigits(query).replace(/^\s*(\+|00)972/, "").replace(/\D/g, "");
-  return digits.length >= 3 && !/\p{L}/u.test(query) && latinDigits(d.contact?.phone ?? "").replace(/\D/g, "").includes(digits);
+  const digits = homeDigits(query);
+  return digits.length >= 3 && !/\p{L}/u.test(query) && homeDigits(d.contact?.phone ?? "").includes(digits);
 }
+
+/** The digits of a phone number the way it is dialed at home: 050-123, 050 123, +972 50 123 and 00972 50 123 are the same. */
+const homeDigits = (phone: string) => latinDigits(phone).replace(/\D/g, "").replace(/^(00)?972(?=\d{2})0?/, "0");
 
 /** A customer we already have, to pick from while typing a name. */
 export interface KnownContact { id: string; name: string; phone: string | null; photo: string | null }

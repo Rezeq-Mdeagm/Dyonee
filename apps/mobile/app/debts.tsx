@@ -47,7 +47,7 @@ function DebtsList() {
         </View>
         <View style={[ui.input, { flexDirection: "row", alignItems: "center", gap: 8 }]}>
           <IconSearch color={c.muted} size={18} />
-          <TextInput value={query} onChangeText={setQuery} placeholder={t(locale, "list.search")} placeholderTextColor={c.muted}
+          <TextInput value={query} onChangeText={setQuery} placeholder={t(locale, "list.search")} placeholderTextColor={c.placeholder}
             style={{ flex: 1, color: c.ink, fontSize: 16, textAlign: "left", minHeight: 46 }} accessibilityLabel={t(locale, "list.search")} returnKeyType="search" />
         </View>
         <Chips scroll options={FILTERS.map((f) => ({ value: f, label: t(locale, `filter.${f}`) }))} value={filter} onChange={setFilter} />

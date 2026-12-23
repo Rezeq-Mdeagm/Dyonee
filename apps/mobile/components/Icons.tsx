@@ -7,7 +7,7 @@ const S = ({ size = 22, color, children }: P & { children: React.ReactNode }) =>
 export const IconHome = (p: P) => <S {...p}><Path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></S>;
 export const IconList = (p: P) => <S {...p}><Path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></S>;
 export const IconChart = (p: P) => <S {...p}><Path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></S>;
-export const IconGear = (p: P) => <S {...p}><Circle cx={12} cy={12} r={3} /><Path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" /></S>;
+export const IconGear = (p: P) => <S {...p}><Circle cx={12} cy={12} r={3} /><Path d="M9.5 5.1 9.6 2.3h4.8l.1 2.8 2.2 1.3 2.5-1.3 2.4 4.1-2.4 1.5v2.6l2.4 1.5-2.4 4.1-2.5-1.3-2.2 1.3-.1 2.8H9.6l-.1-2.8-2.2-1.3-2.5 1.3-2.4-4.1 2.4-1.5v-2.6L2.4 9.2l2.4-4.1 2.5 1.3z" /></S>;
 export const IconPlus = (p: P) => <S {...p}><Path d="M12 5v14M5 12h14" /></S>;
 export const IconMinus = (p: P) => <S {...p}><Path d="M5 12h14" /></S>;
 export const IconBolt = (p: P) => <S {...p}><Path d="M13 2 4 14h7l-1 8 9-12h-7z" /></S>;
@@ -28,3 +28,6 @@ export const IconEyeOff = (p: P) => <S {...p}><Path d="M9.9 4.2A10 10 0 0 1 12 4
 export const IconUndo = (p: P) => <S {...p}><Path d="M9 14 4 9l5-5" /><Path d="M4 9h11a5 5 0 0 1 0 10h-3" /></S>;
 export const IconTrash = (p: P) => <S {...p}><Path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></S>;
 export const IconHistory = (p: P) => <S {...p}><Path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" /></S>;
+export const IconFilter = (p: P) => <S {...p}><Path d="M4 6h16M7 12h10M10 18h4" /></S>;
+export const IconCopy = (p: P) => <S {...p}><Path d="M9 9h11v11H9z" /><Path d="M5 15H4V4h11v1" /></S>;
+export const IconDownload = (p: P) => <S {...p}><Path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></S>;

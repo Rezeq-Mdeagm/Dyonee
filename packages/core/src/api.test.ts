@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { asSaveError, isOffline } from "./net.ts";
-import { addCharge, adminListUsers, authErrorText, dayBefore, daysAgo, fetchAll, isRealDate, listAllDebts, localIsoDate, momentOf, recordPayment, respondInvite, summarize, trashDaysLeft } from "./api.ts";
+import { addCharge, adminListUsers, authErrorText, dayBefore, daysAgo, fetchAll, isRealDate, listAllDebts, listHistory, localIsoDate, momentOf, recordPayment, respondInvite, summarize, trashDaysLeft } from "./api.ts";
 import { monthlySeries } from "./insights.ts";
 
 /** A database that answers rpc() calls from a list and remembers what it was asked. */
@@ -38,6 +38,26 @@ test("the debts list pages through a fixed order", async () => {
   q.range = async () => ({ data: [], error: null });
   await listAllDebts({ from: () => q } as unknown as SupabaseClient, "a");
   assert.deepEqual(calls.filter((x) => x.startsWith("order")), ["order:created_at", "order:id"], "without a tie-breaker two pages could repeat or skip a row");
+});
+
+test("the history of all customers comes in parts, and never before it is known which entries were undone", async () => {
+  const entries = Array.from({ length: 1200 }, (_, i) => ({ id: `e${i}` })), asked: string[] = [];
+  let answerUndos = () => {};
+  const db = { from: () => {
+    const q: Record<string, unknown> = {}; let undos = false;
+    for (const m of ["select", "eq", "is", "not", "order"]) q[m] = (...a: unknown[]) => { if (m === "not") undos = true; else if (m !== "select") asked.push(`${m}:${a.join()}`); return q; };
+    q.range = (from: number, to: number) => undos ? new Promise((done) => { answerUndos = () => done({ data: [{ id: "u", reverses: "e1" }], error: null }); }) : Promise.resolve({ data: entries.slice(from, to + 1), error: null });
+    return q;
+  } } as unknown as SupabaseClient;
+  const parts: [number, string[], boolean][] = [];
+  const all = listHistory(db, "a", (p) => parts.push([p.rows.length, p.undone, p.complete]));
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(parts, [], "the first 1,000 wait for the undone ones");
+  answerUndos();
+  assert.deepEqual(await all.then((h) => [h.rows.length, h.undone, h.complete]), [1200, ["e1"], true]);
+  assert.deepEqual(parts, [[1000, ["e1"], false]]);
+  assert.ok(asked.includes("eq:debt.account_id,a"), "only this account");
+  assert.deepEqual(asked.filter((x) => /^order:(occurred_at|id)/.test(x)).slice(-2), ["order:occurred_at,[object Object]", "order:id"], "a fixed order, so parts neither repeat nor skip a row");
 });
 
 test("a save carries its key; an older database is asked again without it", async () => {

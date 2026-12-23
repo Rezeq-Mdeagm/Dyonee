@@ -11,7 +11,8 @@ import {
 import { supabase } from "../../../lib/supabase";
 import { clearCache, readCache, writeCache } from "../../../lib/cache";
 import { catchInviteCode } from "../../../lib/invite";
-import { IconBolt, IconChart, IconGear, IconHome, IconList, IconLogout, IconPlus, Logo } from "../../components/Icons";
+import { IconBolt, IconChart, IconGear, IconHistory, IconHome, IconList, IconLogout, IconPlus, Logo } from "../../components/Icons";
+import { forgetSteps } from "../../components/Overlay";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { Onboarding } from "./Onboarding";
 import { InvitesBanner } from "./InvitesBanner";
@@ -24,21 +25,23 @@ import { AppSkeleton, ListSkeleton } from "./Skeleton";
 import type { QuickKind } from "./QuickEntry";
 
 // Screens that are not needed for the first look are fetched right after it.
+const loadHistory = () => import("./HistoryView");
 const loadInsights = () => import("./Insights");
 const loadSettings = () => import("./SettingsView");
 const loadAdd = () => import("./AddDebtModal");
 const loadDrawer = () => import("./DebtDrawer");
 const loadQuick = () => import("./QuickEntry");
-const LATER = [loadDrawer, loadQuick, loadAdd, loadInsights, loadSettings];
+const LATER = [loadDrawer, loadQuick, loadAdd, loadHistory, loadInsights, loadSettings];
+const HistoryView = dynamic(() => loadHistory().then((m) => m.HistoryView), { loading: () => <ListSkeleton /> });
 const Insights = dynamic(() => loadInsights().then((m) => m.Insights), { loading: () => <ListSkeleton /> });
 const SettingsView = dynamic(() => loadSettings().then((m) => m.SettingsView), { loading: () => <ListSkeleton /> });
 const AddDebtModal = dynamic(() => loadAdd().then((m) => m.AddDebtModal));
 const DebtDrawer = dynamic(() => loadDrawer().then((m) => m.DebtDrawer));
 const QuickEntry = dynamic(() => loadQuick().then((m) => m.QuickEntry));
 
-export type View = "overview" | "debts" | "insights" | "settings";
-const VIEWS: View[] = ["overview", "debts", "insights", "settings"];
-const VIEW_LABEL = { overview: "dash.overview", debts: "nav.debts", insights: "nav.insights", settings: "nav.settings" } as const;
+export type View = "overview" | "debts" | "history" | "insights" | "settings";
+const VIEWS: View[] = ["overview", "debts", "history", "insights", "settings"];
+const VIEW_LABEL = { overview: "dash.overview", debts: "nav.debts", history: "nav.history", insights: "nav.insights", settings: "nav.settings" } as const;
 
 export interface ToastAction { label: string; run: () => Promise<void> }
 
@@ -50,7 +53,7 @@ export interface AppCtx {
   reload: () => Promise<void>;
   openDebt: (id: string) => void;
   openAdd: () => void;
-  /** quick add-to-debt or payment for one customer, without opening it */
+  /** quick add-to-debt or payment, for one customer, without opening it */
   openQuick: (debtId: string, kind: QuickKind) => void;
   /** a short message at the bottom, with one button when there is something to take back */
   toast: (msg: string, action?: ToastAction) => void;
@@ -137,6 +140,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (session !== null) return;
     clearCache();
+    forgetSteps();
     router.replace(`/${locale}/auth${suspended.current ? "?suspended=1" : ""}`);
   }, [session, router, locale]);
 
@@ -244,7 +248,14 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   // The name of the open screen in the browser's tab and history.
   const kind = account?.kind;
   useEffect(() => {
-    if (kind) document.title = `${t(locale, view === "debts" && kind === "shop" ? "nav.customers" : VIEW_LABEL[view])} · ${appName(locale)}`;
+    if (!kind) return;
+    const name = `${t(locale, view === "debts" && kind === "shop" ? "nav.customers" : VIEW_LABEL[view])} · ${appName(locale)}`;
+    const put = () => { if (document.title !== name) document.title = name; };
+    put();
+    // Right after a reload the page puts its own title ("Overview") back once.
+    const eye = new MutationObserver(put);
+    eye.observe(document.head, { childList: true, characterData: true, subtree: true });
+    return () => eye.disconnect();
   }, [view, kind, locale]);
 
   if (!supabase) return <div className="shell"><p className="error">{t(locale, "setup.missing")}</p></div>;
@@ -283,11 +294,12 @@ export function DashboardApp({ locale }: { locale: Locale }) {
     { id: "overview", label: t(locale, VIEW_LABEL.overview), icon: <IconHome /> },
     { id: "debts", label: t(locale, account.kind === "shop" ? "nav.customers" : VIEW_LABEL.debts), icon: <IconList /> },
     { id: "insights", label: t(locale, VIEW_LABEL.insights), icon: <IconChart /> },
+    { id: "history", label: t(locale, VIEW_LABEL.history), icon: <IconHistory /> },
     { id: "settings", label: t(locale, VIEW_LABEL.settings), icon: <IconGear /> },
   ];
 
-  const tab = (n: (typeof nav)[number]) => (
-    <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => { setView(n.id); window.scrollTo(0, 0); }}>{n.icon}{n.label}</button>
+  const tab = (n: (typeof nav)[number], short = false) => (
+    <button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => { setView(n.id); window.scrollTo(0, 0); }}>{n.icon}{short && n.id === "overview" ? t(locale, "nav.home") : n.label}</button>
   );
 
   return (
@@ -297,7 +309,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
         {ctx.canEdit && <button className="btn btn-primary btn-block" onClick={() => setAdding(true)}><IconPlus /> {addLabel}</button>}
         {ctx.canEdit && <button className="btn btn-soft btn-block" onClick={() => setQuick({})}><IconBolt /> {t(locale, "quick.open")}</button>}
         <nav className="nav" aria-label={t(locale, "nav.menu")}>
-          {nav.map(tab)}
+          {nav.map((n) => tab(n))}
         </nav>
         <div className="side-foot">
           {account.role !== "owner" && <span className="chip soon">{t(locale, account.role === "viewer" ? "share.viewOnlyBadge" : "share.staff")}</span>}
@@ -334,6 +346,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
           <>
             {view === "overview" && <Overview {...ctx} />}
             {view === "debts" && <DebtsView {...ctx} />}
+            {view === "history" && <HistoryView key={account.id} {...ctx} db={supabase} />}
             {view === "insights" && <Insights {...ctx} />}
             {view === "settings" && <SettingsView {...ctx} db={supabase} email={email} accounts={accounts}
               onAccountsChanged={loadAccounts} onAddAccount={() => setCreatingAccount(true)} onSignOut={() => setSigningOut(true)} />}
@@ -342,9 +355,9 @@ export function DashboardApp({ locale }: { locale: Locale }) {
       </main>
 
       <nav className="bottom-nav" aria-label={t(locale, "nav.menu")}>
-        {nav.slice(0, 2).map(tab)}
+        {nav.slice(0, 2).map((n) => tab(n, true))}
         {ctx.canEdit && <button className="nav-add" aria-label={addLabel} onClick={() => setAdding(true)}><span><IconPlus size={26} /></span>{t(locale, "nav.add")}</button>}
-        {nav.slice(2).map(tab)}
+        {nav.slice(2).map((n) => tab(n, true))}
       </nav>
 
       {quick && <QuickEntry {...ctx} db={supabase} initialDebtId={quick.debtId} initialKind={quick.kind} onClose={() => setQuick(null)} />}

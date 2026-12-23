@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { errorText, lastReminders, listAccountTransactions, listAllDebts, logReminder, type AccountTxRow, type DebtRow, type Locale } from "@dyonee/core";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { accountPeople, errorText, lastReminders, listAccountTransactions, listAllDebts, listHistory, logReminder, t, type AccountTxRow, type DebtRow, type HistoryData, type Locale } from "@dyonee/core";
 import { supabase } from "./supabase";
 import { useApp } from "./app";
 import { savedCopy, saveCopy } from "./cache";
@@ -37,7 +37,7 @@ function read(id: string | undefined): Entry {
 }
 
 /** Forget everything, when signing out. */
-export function clearData() { entries.clear(); latest.clear(); loading.clear(); listeners.forEach((fn) => fn()); }
+export function clearData() { history = null; entries.clear(); latest.clear(); loading.clear(); listeners.forEach((fn) => fn()); }
 
 function load(id: string, userId: string, version: number, locale: Locale): Promise<void> {
   const db = supabase;
@@ -88,4 +88,41 @@ export function useAccountData() {
 
   const reload = useCallback(async () => { if (id && userId) await load(id, userId, version, locale); }, [id, userId, version, locale]);
   return { debts: e.debts, txs: e.txs, reminded: e.reminded, error: e.error, reload };
+}
+
+/** The whole history of the account that was looked at last. It can be thousands of entries, so it is kept in memory and not on the phone. */
+let history: { accountId: string; data: HistoryData } | null = null;
+const historyOf = (id: string | undefined) => (history && history.accountId === id ? history.data : null);
+
+/** Every entry of every customer of the current account. It is read again whenever the debts are, which is after any change. */
+export function useHistory() {
+  const { account, locale } = useApp();
+  const { debts, error: listError, reload } = useAccountData();
+  const id = account?.id;
+  const [got, setGot] = useState(() => ({ id, data: historyOf(id), error: null as string | null }));
+  useEffect(() => {
+    if (!id || !debts || !supabase) return;
+    let latest = true;
+    // What is on screen stays until the fresh copy is whole; only an empty screen fills up part by part.
+    const show = (data: HistoryData) => { if (latest) setGot((g) => (g.id === id && g.data?.complete && !data.complete ? g : { id, data, error: null })); };
+    listHistory(supabase, id, show).then((all) => { if (latest) history = { accountId: id, data: all }; show(all); },
+      (e) => { if (latest) setGot((g) => ({ id, data: g.id === id ? g.data : null, error: errorText(locale, e) })); });
+    return () => { latest = false; };
+  }, [id, debts, locale]);
+  const mine = got.id === id ? got : { data: historyOf(id), error: null };
+  return { data: mine.data, error: listError ?? mine.error, reload };
+}
+
+/** Who recorded an entry, by user id. Empty when one person works in the account alone: then there is nothing to tell apart. */
+export function usePeople(accountId: string | undefined): Record<string, string> {
+  const { locale } = useApp();
+  const [people, setPeople] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!supabase || !accountId) return;
+    accountPeople(supabase, accountId).then((list) => {
+      const members = list.filter((p) => p.user_id);
+      setPeople(members.length > 1 ? Object.fromEntries(members.map((p) => [p.user_id!, p.is_me ? t(locale, "act.you") : p.email])) : {});
+    }, () => null); // nice to know, never in the way
+  }, [accountId, locale]);
+  return people;
 }
