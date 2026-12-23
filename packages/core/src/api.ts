@@ -600,7 +600,7 @@ export async function accountActivity(db: SupabaseClient, accountId: string, bef
 
 // --- When a customer was last reminded
 
-/** Remember that a reminder was opened in WhatsApp or SMS. Never gets in the way: a failure is ignored. */
+/** Remember that a reminder was sent by WhatsApp or SMS, once the person said so. Never gets in the way: a failure is ignored. */
 export async function logReminder(db: SupabaseClient, debtId: string, channel: "whatsapp" | "sms") {
   await db.rpc("log_reminder", { p_debt_id: debtId, p_channel: channel }).then(() => null, () => null);
 }

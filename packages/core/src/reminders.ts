@@ -17,6 +17,8 @@ export function toInternational(phone: string, countryCode = "972"): string | nu
     if (digits.startsWith(countryCode + "0")) digits = countryCode + digits.slice(countryCode.length + 1);
   } else if (digits.startsWith("0")) digits = countryCode + digits.slice(1);
   else if (/^5\d{8}$/.test(digits)) digits = countryCode + digits;
+  // Local numbers have a fixed length. One digit too many or too few would send the reminder to nobody.
+  if (/^97[02]/.test(digits)) return /^97[02]([57]\d{8}|[23489]\d{7})$/.test(digits) ? digits : null;
   return digits.length >= 8 && digits.length <= 15 ? digits : null;
 }
 

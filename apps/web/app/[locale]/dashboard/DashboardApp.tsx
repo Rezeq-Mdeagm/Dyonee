@@ -11,7 +11,7 @@ import {
 import { supabase } from "../../../lib/supabase";
 import { clearCache, readCache, writeCache } from "../../../lib/cache";
 import { catchInviteCode } from "../../../lib/invite";
-import { IconBolt, IconChart, IconGear, IconHistory, IconHome, IconList, IconLogout, IconPlus, Logo } from "../../components/Icons";
+import { IconBolt, IconChart, IconGear, IconHistory, IconHome, IconList, IconLogout, IconPlus, IconSend, Logo } from "../../components/Icons";
 import { forgetSteps } from "../../components/Overlay";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { Onboarding } from "./Onboarding";
@@ -36,6 +36,7 @@ const HistoryView = dynamic(() => loadHistory().then((m) => m.HistoryView), { lo
 const Insights = dynamic(() => loadInsights().then((m) => m.Insights), { loading: () => <ListSkeleton /> });
 const SettingsView = dynamic(() => loadSettings().then((m) => m.SettingsView), { loading: () => <ListSkeleton /> });
 const AddDebtModal = dynamic(() => loadAdd().then((m) => m.AddDebtModal));
+const ConfirmDialog = dynamic(() => import("./ConfirmDialog").then((m) => m.ConfirmDialog));
 const DebtDrawer = dynamic(() => loadDrawer().then((m) => m.DebtDrawer));
 const QuickEntry = dynamic(() => loadQuick().then((m) => m.QuickEntry));
 
@@ -59,7 +60,7 @@ export interface AppCtx {
   toast: (msg: string, action?: ToastAction) => void;
   /** when each debt's customer was last reminded, by debt id */
   reminded: Record<string, string>;
-  /** remember that a reminder was opened */
+  /** a reminder was opened in WhatsApp or SMS: ask if it was sent, and only then remember it */
   remind: (debtId: string, channel: "whatsapp" | "sms") => void;
   go: (v: View) => void;
   /** false for view-only members: hide every button that changes data */
@@ -102,6 +103,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
   const [toastMsg, setToastMsg] = useState<{ text: string; action?: ToastAction } | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const [reminded, setReminded] = useState<Record<string, string>>({});
+  const [asking, setAsking] = useState<{ debtId: string; channel: "whatsapp" | "sms" } | null>(null);
   const [creatingAccount, setCreatingAccount] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [quick, setQuick] = useState<{ debtId?: string; kind?: QuickKind } | null>(null);
@@ -239,11 +241,7 @@ export function DashboardApp({ locale }: { locale: Locale }) {
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToastMsg(null), action ? 8000 : 2600);
   }, []);
-  const remind = useCallback((debtId: string, channel: "whatsapp" | "sms") => {
-    if (!supabase) return;
-    setReminded((r) => ({ ...r, [debtId]: new Date().toISOString() }));
-    logReminder(supabase, debtId, channel);
-  }, []);
+  const remind = useCallback((debtId: string, channel: "whatsapp" | "sms") => setAsking({ debtId, channel }), []);
 
   // The name of the open screen in the browser's tab and history.
   const kind = account?.kind;
@@ -364,6 +362,18 @@ export function DashboardApp({ locale }: { locale: Locale }) {
       {signingOut && <SignOutDialog db={supabase} locale={locale} email={email} onClose={() => setSigningOut(false)} />}
       {adding && <AddDebtModal {...ctx} db={supabase} onClose={(newId) => { setAdding(false); if (newId) { reload(); setOpenId(newId); toast(t(locale, "toast.added")); } }} />}
       {openId && <DebtDrawer key={openId} {...ctx} db={supabase} debtId={openId} onClose={() => setOpenId(null)} />}
+      {asking && (
+        <ConfirmDialog locale={locale} tone="primary" icon={<IconSend />}
+          title={t(locale, "reminder.sentQ", { name: debts?.find((d) => d.id === asking.debtId)?.contact?.name ?? "" })}
+          body={t(locale, "reminder.sentBody")} confirmLabel={t(locale, "reminder.sentYes")} cancelLabel={t(locale, "reminder.sentNo")}
+          onCancel={() => setAsking(null)}
+          onConfirm={async () => {
+            const { debtId, channel } = asking;
+            setAsking(null);
+            setReminded((r) => ({ ...r, [debtId]: new Date().toISOString() }));
+            if (supabase) logReminder(supabase, debtId, channel);
+          }} />
+      )}
       {toastMsg && (
         <div className={`toast${toastMsg.action ? " with-btn" : ""}`} role="status"><span>{toastMsg.text}</span>
           {toastMsg.action && <button onClick={() => { const { run } = toastMsg.action!; setToastMsg(null); run().catch((e) => toast(errorText(locale, e))); }}>{toastMsg.action.label}</button>}

@@ -40,6 +40,9 @@ test("phone numbers become WhatsApp links however they were typed", () => {
   assert.equal(toInternational("+1 (212) 555-0199"), "12125550199");
   assert.equal(toInternational("+970 59 912 3456"), "970599123456");
   for (const bad of ["", "abc", "123", "1".repeat(20)]) assert.equal(toInternational(bad), null, bad);
+  for (const wrong of ["0542123456789", "050123456", "+97250123456", "021234567890"]) assert.equal(toInternational(wrong), null, wrong);
+  assert.equal(toInternational("02-123-4567"), "97221234567");
+  assert.equal(toInternational("0599123456"), "972599123456");
   assert.equal(reminderLinks(null, "hi"), null);
   assert.equal(reminderLinks("0501234567", "a&b")?.whatsapp, "https://wa.me/972501234567?text=a%26b");
 });

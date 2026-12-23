@@ -192,11 +192,15 @@ function DebtScreen({ id }: { id: string }) {
         {links && (
           <View style={{ gap: 6 }}>
             <View style={{ flexDirection: "row", gap: 10 }}>
-              <Button flex kind="soft" title={t(locale, "reminder.whatsapp")} icon={<IconSend color={c.primary} size={18} />} onPress={() => { remind(account.id, debt.id, "whatsapp"); go(links.whatsapp); }} />
-              <Button flex ghost title={t(locale, "reminder.sms")} onPress={() => { remind(account.id, debt.id, "sms"); go(links.sms); }} />
+              <Button flex kind="soft" title={t(locale, "reminder.whatsapp")} icon={<IconSend color={c.primary} size={18} />} onPress={() => { remind(locale, links.whatsapp, account.id, debt.id, name, "whatsapp"); }} />
+              <Button flex ghost title={t(locale, "reminder.sms")} onPress={() => { remind(locale, links.sms, account.id, debt.id, name, "sms"); }} />
             </View>
             {sent && <Text style={ui.muted}>✓ {sent}</Text>}
           </View>
+        )}
+
+        {account.kind === "shop" && debt.balance > 0 && !links && !!debt.contact?.phone?.trim() && (
+          <Text style={[ui.error, { color: c.soon, backgroundColor: c.soonBg }]}>{t(locale, "reminder.badPhone")} {isolate(debt.contact.phone)}</Text>
         )}
 
         {canEdit && <View style={ui.card}>

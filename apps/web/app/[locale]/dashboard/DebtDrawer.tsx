@@ -35,6 +35,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
   const [methodDetail, setMethodDetail] = useState("");
   const [undoId, setUndoId] = useState<string | null>(null);
   const [overpay, setOverpay] = useState<number | null>(null);
+  const [smsHelp, setSmsHelp] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +87,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
   const { st, label } = stateText(locale, debt, "full");
   const reminder = t(locale, "reminder.message", { name, from: account.name, amount: money(debt.balance) });
   const links = account.kind === "shop" && debt.balance > 0 ? reminderLinks(debt.contact?.phone, reminder) : null;
+  const badPhone = account.kind === "shop" && debt.balance > 0 && !links && !!debt.contact?.phone?.trim();
   const sent = remindedText(locale, reminded[debt.id]);
   const others = debts.filter((d) => d.contact_id === debt.contact_id && d.id !== debt.id);
 
@@ -203,11 +205,16 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
           <div style={{ marginBottom: 12 }}>
             <div className="cta-row">
               <a className="btn btn-soft" style={{ flex: 1 }} href={links.whatsapp} target="_blank" rel="noreferrer" onClick={() => remind(debt.id, "whatsapp")}><IconSend size={18} /> {t(locale, "reminder.whatsapp")}</a>
-              <a className="btn btn-ghost" style={{ flex: 1 }} href={links.sms} onClick={() => remind(debt.id, "sms")}>{t(locale, "reminder.sms")}</a>
+              <a className="btn btn-ghost" style={{ flex: 1 }} href={links.sms} onClick={(e) => {
+                // A computer usually has no SMS app, and the link then does nothing at all.
+                if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) { e.preventDefault(); setSmsHelp(true); } else remind(debt.id, "sms");
+              }}>{t(locale, "reminder.sms")}</a>
             </div>
             {sent && <p className="muted" style={{ margin: "6px 4px 0" }}><IconCheck size={14} /> {sent}</p>}
           </div>
         )}
+
+        {badPhone && <p className="notice soon" role="status">{t(locale, "reminder.badPhone")} <bdi dir="ltr">{debt.contact?.phone}</bdi></p>}
 
         {canEdit && <div className="tabs" role="tablist" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginTop: 0 }}>
           <button role="tab" aria-selected={panel === "add"} onClick={() => { setPanel("add"); setError(null); }}>{t(locale, "debt.addMore")}</button>
@@ -340,6 +347,16 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
             confirmLabel={t(locale, "pay.overYes", { extra: money(overpay - debt.balance) })} cancelLabel={t(locale, "pay.overFix")}
             onCancel={() => setOverpay(null)}
             onConfirm={async () => { const m = overpay; setOverpay(null); await pay(m); }} />
+        )}
+        {smsHelp && links && (
+          <ConfirmDialog locale={locale} tone="primary" icon={<IconSend />}
+            title={t(locale, "reminder.pcTitle")}
+            body={<><p>{t(locale, "reminder.pcBody")}</p><p className="muted" dir="auto">{reminder}</p></>}
+            confirmLabel={t(locale, "reminder.pcWhatsapp")} cancelLabel={t(locale, "common.close")}
+            onCancel={() => setSmsHelp(false)}
+            onConfirm={async () => { window.open(links.whatsapp, "_blank", "noopener"); setSmsHelp(false); remind(debt.id, "whatsapp"); }}
+            secondary={{ label: t(locale, "reminder.pcCopy"), onClick: async () => { await navigator.clipboard.writeText(reminder); setSmsHelp(false); toast(t(locale, "reminder.copied")); } }}
+            third={{ label: t(locale, "reminder.pcAnyway"), onClick: () => { window.location.href = links.sms; setSmsHelp(false); remind(debt.id, "sms"); } }} />
         )}
       </div>
     </Overlay>

@@ -1,9 +1,9 @@
-import { ActivityIndicator, Linking, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { Text } from "../components/Text";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useState } from "react";
-import { ageBuckets, currenciesIn, dateFormat, errorText, formatMoney, insightSummary, remindedText, reminderLinks, t, topContacts, type CurrencyCode, type InsightDebt } from "@dyonee/core";
+import { ageBuckets, currenciesIn, dateFormat, formatMoney, insightSummary, remindedText, reminderLinks, t, topContacts, type CurrencyCode, type InsightDebt } from "@dyonee/core";
 import { Chips } from "../components/Chips";
 import { useApp } from "../lib/app";
 import { remind, useAccountData } from "../lib/data";
@@ -18,7 +18,7 @@ export default function InsightsScreen() {
 }
 
 function Insights() {
-  const { account, locale, ui, c, toast } = useApp();
+  const { account, locale, ui, c } = useApp();
   const { debts: allDebts, txs: allTxs, reminded, error, reload } = useAccountData();
   const [picked, setPicked] = useState<CurrencyCode | null>(null);
   const [allLate, setAllLate] = useState(false);
@@ -59,7 +59,7 @@ function Insights() {
         </Pressable>
         {link ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t(locale, "remind.send", { name: r.name })} hitSlop={4}
-            onPress={() => { remind(account!.id, r.id, "whatsapp"); Linking.openURL(link).catch((e) => toast(errorText(locale, e))); }}
+            onPress={() => { remind(locale, link, account!.id, r.id, r.name, "whatsapp"); }}
             style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: c.primarySoft, opacity: pressed ? 0.6 : 1 })}>
             <IconSend color={c.primary} size={18} />
           </Pressable>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { Alert, Linking } from "react-native";
 import { accountPeople, errorText, lastReminders, listAccountTransactions, listAllDebts, listHistory, logReminder, t, type AccountTxRow, type DebtRow, type HistoryData, type Locale } from "@dyonee/core";
 import { supabase } from "./supabase";
 import { useApp } from "./app";
@@ -64,8 +65,17 @@ function load(id: string, userId: string, version: number, locale: Locale): Prom
   return done;
 }
 
-/** Remember that a reminder to this customer was opened. */
-export function remind(accountId: string, debtId: string, channel: "whatsapp" | "sms") {
+/** Open WhatsApp or SMS with a ready message, then ask if it was sent. Only a yes is remembered. */
+export async function remind(locale: Locale, url: string, accountId: string, debtId: string, name: string, channel: "whatsapp" | "sms") {
+  try { await Linking.openURL(url); } catch { Alert.alert(t(locale, "reminder.noApp")); return; }
+  // Waits on the screen until the person comes back from the other app.
+  Alert.alert(t(locale, "reminder.sentQ", { name }), t(locale, "reminder.sentBody"), [
+    { text: t(locale, "reminder.sentNo"), style: "cancel" },
+    { text: t(locale, "reminder.sentYes"), onPress: () => saveReminded(accountId, debtId, channel) },
+  ]);
+}
+
+function saveReminded(accountId: string, debtId: string, channel: "whatsapp" | "sms") {
   const e = read(accountId);
   put(accountId, { ...e, reminded: { ...e.reminded, [debtId]: new Date().toISOString() } });
   if (supabase) logReminder(supabase, debtId, channel);
