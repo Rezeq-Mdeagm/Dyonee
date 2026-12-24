@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   DEFAULT_CURRENCY, PAYMENT_METHODS, addCharge, balanceText, currencySymbol, debtProgress, errorText, formatDateTime, formatMoney, getDebt, localIsoDate, momentOf, onceKey,
-  recordPayment, remindedText, reminderDaysLeft, reminderLinks, removeContactPhoto, rowsToCsv, saveErrorText, setContactPhoto, stateText, t, toMinor, undoTransaction, updateDebt,
+  recordPayment, remindedText, reminderDaysLeft, reminderOrPick, removeContactPhoto, rowsToCsv, saveErrorText, setContactPhoto, stateText, t, toMinor, undoTransaction, updateDebt,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import { csvName, downloadCsv } from "../../../lib/download";
@@ -86,8 +86,8 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
   const name = debt.contact?.name ?? "";
   const { st, label } = stateText(locale, debt, "full");
   const reminder = t(locale, "reminder.message", { name, from: account.name, amount: money(debt.balance) });
-  const links = account.kind === "shop" && debt.balance > 0 ? reminderLinks(debt.contact?.phone, reminder) : null;
-  const badPhone = account.kind === "shop" && debt.balance > 0 && !links && !!debt.contact?.phone?.trim();
+  const links = account.kind === "shop" && debt.balance > 0 ? reminderOrPick(debt.contact?.phone, reminder) : null;
+  const typedPhone = debt.contact?.phone?.trim();
   const sent = remindedText(locale, reminded[debt.id]);
   const others = debts.filter((d) => d.contact_id === debt.contact_id && d.id !== debt.id);
 
@@ -203,6 +203,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
 
         {links && (
           <div style={{ marginBottom: 12 }}>
+            <p style={{ margin: "0 4px 8px", fontWeight: 600 }}>{t(locale, "reminder.title", { name })}</p>
             <div className="cta-row">
               <a className="btn btn-soft" style={{ flex: 1 }} href={links.whatsapp} target="_blank" rel="noreferrer" onClick={() => remind(debt.id, "whatsapp")}><IconSend size={18} /> {t(locale, "reminder.whatsapp")}</a>
               <a className="btn btn-ghost" style={{ flex: 1 }} href={links.sms} onClick={(e) => {
@@ -210,11 +211,10 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
                 if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) { e.preventDefault(); setSmsHelp(true); } else remind(debt.id, "sms");
               }}>{t(locale, "reminder.sms")}</a>
             </div>
+            {!links.known && <p className="muted" style={{ margin: "6px 4px 0" }}>{t(locale, typedPhone ? "reminder.badPhone" : "reminder.noPhone")}{typedPhone && <> <bdi dir="ltr">{typedPhone}</bdi></>}</p>}
             {sent && <p className="muted" style={{ margin: "6px 4px 0" }}><IconCheck size={14} /> {sent}</p>}
           </div>
         )}
-
-        {badPhone && <p className="notice soon" role="status">{t(locale, "reminder.badPhone")} <bdi dir="ltr">{debt.contact?.phone}</bdi></p>}
 
         {canEdit && <div className="tabs" role="tablist" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginTop: 0 }}>
           <button role="tab" aria-selected={panel === "add"} onClick={() => { setPanel("add"); setError(null); }}>{t(locale, "debt.addMore")}</button>

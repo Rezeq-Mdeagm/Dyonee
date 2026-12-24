@@ -33,7 +33,8 @@ const isoIn = (days: number) => { const d = new Date(); d.setDate(d.getDate() + 
 
 /** No due date, one-time or monthly, the matching date boxes, and the reminder. For the add and edit forms. */
 export function ScheduleFields({ locale, value, onChange }: { locale: Locale; value: Schedule; onChange: (s: Schedule) => void }) {
-  const set = (patch: Partial<Schedule>) => onChange({ ...value, ...patch });
+  // A debt that gets its first due date also gets a reminder on that day; "No reminder" is one press away.
+  const set = (patch: Partial<Schedule>) => onChange({ ...value, ...(value.kind === "none" && patch.kind !== "none" && value.remind === "" ? { remind: "0" } : null), ...patch });
   const in7 = isoIn(7);
   const in30 = isoIn(30);
   return (

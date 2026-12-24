@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { foldText, latinDigits, matchesSearch, newId, onceKey, sameName } from "./text.ts";
 import { filterDebts, findContacts, knownContacts, phoneCell } from "./lists.ts";
-import { reminderLinks, remindedText, toInternational } from "./reminders.ts";
+import { reminderLinks, reminderOrPick, remindedText, toInternational } from "./reminders.ts";
 
 const row = (name: string, phone: string | null = null, title = "") => ({ name, balance: 100, due_date: null, status: "open", title, created_at: "", contact: { name, phone } });
 const find = (rows: ReturnType<typeof row>[], q: string) => filterDebts(rows, q, "all", "due").map((r) => r.name);
@@ -44,6 +44,8 @@ test("phone numbers become WhatsApp links however they were typed", () => {
   assert.equal(toInternational("02-123-4567"), "97221234567");
   assert.equal(toInternational("0599123456"), "972599123456");
   assert.equal(reminderLinks(null, "hi"), null);
+  assert.deepEqual(reminderOrPick("", "a&b"), { whatsapp: "https://wa.me/?text=a%26b", sms: "sms:?&body=a%26b", known: false });
+  assert.deepEqual(reminderOrPick("0501234567", "hi"), { ...reminderLinks("0501234567", "hi"), known: true });
   assert.equal(reminderLinks("0501234567", "a&b")?.whatsapp, "https://wa.me/972501234567?text=a%26b");
 });
 

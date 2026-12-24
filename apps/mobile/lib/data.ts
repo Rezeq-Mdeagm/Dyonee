@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Alert, Linking } from "react-native";
-import { accountPeople, errorText, lastReminders, listAccountTransactions, listAllDebts, listHistory, logReminder, t, type AccountTxRow, type DebtRow, type HistoryData, type Locale } from "@dyonee/core";
+import { accountPeople, errorText, lastReminders, listAccountTransactions, listAllDebts, listHistory, logReminder, formatMoney, reminderOrPick, t, type AccountRow, type AccountTxRow, type DebtRow, type HistoryData, type Locale } from "@dyonee/core";
 import { supabase } from "./supabase";
 import { useApp } from "./app";
 import { savedCopy, saveCopy } from "./cache";
@@ -63,6 +63,18 @@ function load(id: string, userId: string, version: number, locale: Locale): Prom
   })();
   loading.set(id, { version, done });
   return done;
+}
+
+/** The ready message to a customer who owes something, in WhatsApp and as SMS. */
+export const reminderFor = (locale: Locale, account: AccountRow, d: DebtRow) =>
+  reminderOrPick(d.contact?.phone, t(locale, "reminder.message", { name: d.contact?.name ?? "", from: account.name, amount: formatMoney(d.balance, d.currency, locale) }));
+
+/** From a list: ask how to remind this customer, then open it. */
+export function askRemind(locale: Locale, account: AccountRow, d: DebtRow) {
+  const links = reminderFor(locale, account, d), name = d.contact?.name ?? "";
+  const send = (channel: "whatsapp" | "sms") => ({ text: t(locale, `reminder.${channel}`), onPress: () => { remind(locale, links[channel], account.id, d.id, name, channel); } });
+  Alert.alert(t(locale, "reminder.title", { name }), links.known ? undefined : t(locale, d.contact?.phone?.trim() ? "reminder.badPhone" : "reminder.noPhone"),
+    [{ text: t(locale, "debt.cancel"), style: "cancel" }, send("sms"), send("whatsapp")], { cancelable: true });
 }
 
 /** Open WhatsApp or SMS with a ready message, then ask if it was sent. Only a yes is remembered. */

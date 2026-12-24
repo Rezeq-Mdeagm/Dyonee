@@ -5,14 +5,15 @@ import { router } from "expo-router";
 import { balanceText, stateText, t, type DebtRow } from "@dyonee/core";
 import { useApp } from "../lib/app";
 import { Avatar } from "./Avatar";
-import { IconMinus, IconPlus } from "./Icons";
+import { askRemind } from "../lib/data";
+import { IconMinus, IconPlus, IconSend } from "./Icons";
 
 /**
- * One customer in a list, with quick buttons to add to the debt or record a payment.
+ * One customer in a list, with quick buttons to send a reminder, add to the debt or record a payment.
  * Rows share one sheet: `first` and `last` round its corners.
  */
 export const DebtItem = memo(function DebtItem({ d, first, last }: { d: DebtRow; first?: boolean; last?: boolean }) {
-  const { c, locale, canEdit } = useApp();
+  const { c, locale, canEdit, account } = useApp();
   const { st, label } = stateText(locale, d);
   // Settled customers are quiet so the open ones stand out.
   const closed = st === "paid" && d.balance >= 0; // customers with credit stay bright
@@ -32,6 +33,12 @@ export const DebtItem = memo(function DebtItem({ d, first, last }: { d: DebtRow;
         </View>
         <Text style={{ fontSize: 16, fontWeight: "600", color: d.balance < 0 ? c.paid : closed || d.balance === 0 ? c.muted : c.debt }}>{balanceText(locale, d.balance, d.currency)}</Text>
       </Pressable>
+      {account?.kind === "shop" && account.id === d.account_id && d.status === "open" && d.balance > 0 && (
+        <Pressable accessibilityRole="button" accessibilityLabel={t(locale, "reminder.title", { name })} onPress={() => askRemind(locale, account, d)}
+          style={({ pressed }) => ({ width: 40, height: 64, marginEnd: 6, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: c.surface2, opacity: pressed ? 0.6 : 1 })}>
+          <IconSend color={c.primary} size={18} />
+        </Pressable>
+      )}
       {canEdit && (
         // Add and pay sit together as one slim control, so names and amounts keep their room.
         <View style={{ borderRadius: 12, overflow: "hidden" }}>

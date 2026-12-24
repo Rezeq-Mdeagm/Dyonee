@@ -37,7 +37,8 @@ const isoIn = (days: number) => { const d = new Date(); d.setDate(d.getDate() + 
 /** One-time or monthly, the matching date boxes, and the reminder. For the add and edit screens. */
 export function ScheduleFields({ value, onChange }: { value: Schedule; onChange: (s: Schedule) => void }) {
   const { locale, ui } = useApp();
-  const set = (patch: Partial<Schedule>) => onChange({ ...value, ...patch });
+  // A debt that gets its first due date also gets a reminder on that day; "No reminder" is one tap away.
+  const set = (patch: Partial<Schedule>) => onChange({ ...value, ...(value.kind === "none" && patch.kind !== "none" && value.remind === "" ? { remind: "0" } : null), ...patch });
   return (
     <>
       <Text style={ui.label}>{t(locale, "debt.dueDate")}</Text>

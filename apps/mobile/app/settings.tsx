@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import { deleteAccount, errorText, t, updateAccount, type AccountRow } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { IconHistory, IconLogout, IconTrash } from "../components/Icons";
-import { remindersAllowed, type Allowed } from "../lib/notifications";
+import { remindersAllowed, showTest, waitingReminders, type Allowed } from "../lib/notifications";
 import { useApp } from "../lib/app";
 import { Gate } from "../components/Gate";
 import { TabBar } from "../components/TabBar";
@@ -136,9 +136,10 @@ function Settings() {
 
 /** Says whether this phone will really show the reminders, and leads to the place where that can be changed. */
 function Reminders() {
-  const { locale, ui } = useApp();
+  const { locale, ui, pushToken } = useApp();
   const [allowed, setAllowed] = useState<Allowed | null>(null);
-  const check = useCallback((ask = false) => { remindersAllowed(ask).then(setAllowed, () => null); }, []);
+  const [waiting, setWaiting] = useState<number | null>(null);
+  const check = useCallback((ask = false) => { remindersAllowed(ask).then(setAllowed, () => null); waitingReminders().then(setWaiting, () => null); }, []);
   // Coming back from the phone's settings can have changed it.
   useEffect(() => { check(); const sub = AppState.addEventListener("change", (s) => { if (s === "active") check(); }); return () => sub.remove(); }, [check]);
   if (!allowed) return null;
@@ -146,6 +147,12 @@ function Reminders() {
     <View style={ui.card}>
       <Text style={ui.h2}>{t(locale, "settings.notifications")}</Text>
       {allowed === "ask" ? <Button kind="soft" title={t(locale, "settings.pushOff")} onPress={() => check(true)} /> : <Text style={ui.muted}>{t(locale, allowed === "on" ? "settings.remindersOn" : "settings.remindersOff")}</Text>}
+      {allowed === "on" && <>
+        {/* With push the server keeps them, so this phone has none of its own to count. */}
+        {!pushToken && waiting !== null && <Text style={ui.label}>{waiting ? t(locale, "settings.waiting", { count: waiting }) : t(locale, "settings.noneWaiting")}</Text>}
+        <Text style={ui.muted}>{t(locale, "settings.remindersHow")}</Text>
+        <Button kind="soft" title={t(locale, "settings.test")} onPress={() => { showTest(locale).then((ok) => { if (!ok) check(); }, () => check()); }} />
+      </>}
       {allowed === "off" && <Button ghost title={t(locale, "settings.phoneSettings")} onPress={() => { Linking.openSettings(); }} />}
     </View>
   );

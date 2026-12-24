@@ -22,6 +22,15 @@ export function toInternational(phone: string, countryCode = "972"): string | nu
   return digits.length >= 8 && digits.length <= 15 ? digits : null;
 }
 
+/**
+ * The same links for a customer whose number may be missing or wrong. Then `known` is false and the person picks who gets
+ * the message in WhatsApp or the SMS app.
+ */
+export function reminderOrPick(phone: string | null | undefined, message: string) {
+  const links = reminderLinks(phone, message), text = encodeURIComponent(message);
+  return links ? { ...links, known: true } : { whatsapp: `https://wa.me/?text=${text}`, sms: `sms:?&body=${text}`, known: false };
+}
+
 /** Links that open WhatsApp or the SMS app with a ready reminder message. Nothing is sent automatically. */
 export function reminderLinks(phone: string | null | undefined, message: string) {
   const intl = phone ? toInternational(phone) : null;

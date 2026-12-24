@@ -51,7 +51,7 @@ link the owner sends. On the Pro plan, also switch on **Prevent use of leaked pa
    `https://imlfrgsbihsfkavurcaq.supabase.co/auth/v1/callback`
 3. Copy the Client ID and Client secret into Supabase → Authentication → Sign In / Providers → **Google**, enable it, save.
 
-**Reminders:** the Android app shows the reminders of its own debts by itself, without any setup. For push (which also covers
+**Reminders:** the Android app shows the reminders of its own debts by itself, without any setup, at 09:00 on the day chosen under "Reminder" (Settings has a test button). For push (which also covers
 debts that someone else added meanwhile), the app needs an Expo project number: run `npx eas init` in `apps/mobile`, which
 writes `extra.eas.projectId` in `app.json`, add the Firebase key with `npx eas credentials`, and build the app again. The
 sending side is `supabase/functions/daily-notify` (deploy: `supabase functions deploy daily-notify --no-verify-jwt`).

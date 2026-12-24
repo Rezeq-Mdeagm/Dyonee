@@ -2,7 +2,8 @@ import { Platform } from "react-native";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
-import { formatMoney, t, type DebtRow, type Locale } from "@dyonee/core";
+import { File, Paths } from "expo-file-system";
+import { formatMoney, localIsoDate, t, type DebtRow, type Locale } from "@dyonee/core";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -53,24 +54,57 @@ async function cancelReminders(which: (accountId: unknown) => boolean) {
 /** Drop the waiting reminders of every account but these: they hold names and amounts, so they go when the access goes. */
 export const keepRemindersOf = (accountIds: string[]) => cancelReminders((id) => !accountIds.includes(String(id)));
 
+/** Shows one right now, so the person can see that this phone lets Dyonee through. False when it doesn't. */
+export async function showTest(locale: Locale): Promise<boolean> {
+  if ((await remindersAllowed(true)) !== "on") return false;
+  await Notifications.scheduleNotificationAsync({ content: { title: t(locale, "settings.testTitle"), body: t(locale, "settings.testBody") }, trigger: { channelId: "debts" } });
+  return true;
+}
+
+/** How many reminders this phone will still show. */
+export async function waitingReminders(): Promise<number> {
+  return (await Notifications.getAllScheduledNotificationsAsync()).filter((n) => n.content.data?.kind === "remind").length;
+}
+
+/**
+ * Which reminders this phone already planned, and for when. A reminder set after 09:00 for today still has to show today,
+ * but one that already showed must not come again each time the app opens.
+ */
+const plannedFile = () => new File(Paths.document, "planned-reminders.json");
+function readPlanned(): Record<string, number> {
+  try { const f = plannedFile(); return f.exists ? (JSON.parse(f.textSync()) as Record<string, number>) : {}; } catch { return {}; }
+}
+function writePlanned(p: Record<string, number>) {
+  // Two days later nothing asks for it anymore.
+  const kept = Object.fromEntries(Object.entries(p).filter(([, at]) => at > Date.now() - 2 * 86_400_000));
+  try { plannedFile().write(JSON.stringify(kept)); } catch { /* no space: at worst one reminder shows twice */ }
+}
+
 /** iPhones keep at most 64 waiting notifications and drop the rest without a word. The nearest ones matter; later ones follow as the app is used. */
 const MAX_WAITING = 60;
 
 /**
  * Local reminders on this phone: for each open debt with a reminder, one notification at 09:00
- * the set number of days before its due date. Re-run after every change; it replaces this account's old ones.
+ * the set number of days before its due date. One that is set later on that day itself shows a minute later.
+ * Re-run after every change; it replaces this account's old ones.
  */
 export async function syncReminders(accountId: string, debts: DebtRow[], locale: Locale) {
   if (pushOn) return;
+  const planned = readPlanned(), now = Date.now();
   const coming = debts.flatMap((d) => {
     if (d.remind_days == null || !d.due_date || d.status !== "open" || d.balance <= 0) return [];
     const when = new Date(d.due_date + "T09:00:00");
     when.setDate(when.getDate() - d.remind_days);
-    return when.getTime() > Date.now() ? [{ d, when }] : [];
+    const key = `${d.id}:${d.due_date}:${d.remind_days}`, before = planned[key];
+    if (when.getTime() > now) return [{ d, when, key }];
+    if (localIsoDate(when) !== localIsoDate()) return [];
+    // Its time today has passed: soon if it wasn't planned yet, as planned if that is still ahead, never twice.
+    return before === undefined ? [{ d, when: new Date(now + 60_000), key }] : before > now ? [{ d, when: new Date(before), key }] : [];
   }).sort((a, b) => a.when.getTime() - b.when.getTime()).slice(0, MAX_WAITING);
-  if (coming.length) await remindersAllowed(true);
+  if (coming.length && (await remindersAllowed(true)) !== "on") return;
   await cancelReminders((id) => id === accountId);
-  for (const { d, when } of coming) {
+  for (const { d, when, key } of coming) {
+    planned[key] = when.getTime();
     const name = d.contact?.name ?? "";
     await Notifications.scheduleNotificationAsync({
       identifier: `remind-${d.id}`,
@@ -82,4 +116,5 @@ export async function syncReminders(accountId: string, debts: DebtRow[], locale:
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when, channelId: "debts" },
     });
   }
+  writePlanned(planned);
 }

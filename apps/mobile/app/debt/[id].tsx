@@ -5,12 +5,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   CURRENCIES, PAYMENT_METHODS, addCharge, balanceText, canEditRole, currencySymbol, debtProgress, errorText, formatDateTime, formatMoney, getDebt, isolate, localIsoDate, momentOf, onceKey,
-  recordPayment, remindedText, reminderDaysLeft, reminderLinks, removeContactPhoto, saveErrorText, setContactPhoto, stateText, t, toMinor, undoTransaction, updateDebt,
+  recordPayment, remindedText, reminderDaysLeft, removeContactPhoto, saveErrorText, setContactPhoto, stateText, t, toMinor, undoTransaction, updateDebt,
   type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
 } from "@dyonee/core";
 import { supabase } from "../../lib/supabase";
 import { useApp } from "../../lib/app";
-import { remind, useAccountData, usePeople } from "../../lib/data";
+import { remind, reminderFor, useAccountData, usePeople } from "../../lib/data";
 import { Field } from "../../components/Field";
 import { Button } from "../../components/Button";
 import { Chips } from "../../components/Chips";
@@ -89,8 +89,8 @@ function DebtScreen({ id }: { id: string }) {
   const undoneIds = new Set(txs.filter((x) => x.reverses).map((x) => x.reverses!));
   const byId = new Map(txs.map((x) => [x.id, x]));
   const remindLeft = reminderDaysLeft(debt);
-  const links = account.kind === "shop" && debt.balance > 0
-    ? reminderLinks(debt.contact?.phone, t(locale, "reminder.message", { name, from: account.name, amount: money(debt.balance) })) : null;
+  const links = account.kind === "shop" && debt.balance > 0 ? reminderFor(locale, account, debt) : null;
+  const typedPhone = debt.contact?.phone?.trim();
 
   async function run(fn: () => Promise<unknown>, msg: string) {
     setBusy(true); setError(null);
@@ -190,17 +190,15 @@ function DebtScreen({ id }: { id: string }) {
         )}
 
         {links && (
-          <View style={{ gap: 6 }}>
+          <View style={ui.card}>
+            <Text style={ui.h2}>{t(locale, "reminder.title", { name })}</Text>
             <View style={{ flexDirection: "row", gap: 10 }}>
               <Button flex kind="soft" title={t(locale, "reminder.whatsapp")} icon={<IconSend color={c.primary} size={18} />} onPress={() => { remind(locale, links.whatsapp, account.id, debt.id, name, "whatsapp"); }} />
               <Button flex ghost title={t(locale, "reminder.sms")} onPress={() => { remind(locale, links.sms, account.id, debt.id, name, "sms"); }} />
             </View>
+            {!links.known && <Text style={ui.muted}>{t(locale, typedPhone ? "reminder.badPhone" : "reminder.noPhone")}{typedPhone ? ` ${isolate(typedPhone)}` : ""}</Text>}
             {sent && <Text style={ui.muted}>✓ {sent}</Text>}
           </View>
-        )}
-
-        {account.kind === "shop" && debt.balance > 0 && !links && !!debt.contact?.phone?.trim() && (
-          <Text style={[ui.error, { color: c.soon, backgroundColor: c.soonBg }]}>{t(locale, "reminder.badPhone")} {isolate(debt.contact.phone)}</Text>
         )}
 
         {canEdit && <View style={ui.card}>
