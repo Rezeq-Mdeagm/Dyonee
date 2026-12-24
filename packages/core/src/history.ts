@@ -19,16 +19,23 @@ export interface HistoryItem extends Omit<HistoryRow, "debt"> {
   day: string;
   /** taken back later; it stays in the list and is left out of every total */
   undone: boolean;
+  /** what it did to the debt: more than 0 when the debt grew. `amount` itself is never below 0. */
+  change: number;
+  /** set on an undo: the kind of entry it took back, and when that one happened (once it has arrived) */
+  undoes: { kind: "charge" | "payment"; at: string | null } | null;
 }
 
 export function historyItems({ rows, undone }: Pick<HistoryData, "rows" | "undone">): HistoryItem[] {
   const taken = new Set(undone), seen = new Set<string>();
+  const when = new Map(rows.map((x) => [x.id, x.occurred_at]));
   const out: HistoryItem[] = [];
   for (const { debt, ...x } of rows) {
     // A new entry between two parts of a long list moves the rest one place on, so one can arrive twice.
     if (seen.has(x.id)) continue;
     seen.add(x.id);
-    out.push({ ...x, contact_id: debt.contact_id, name: debt.contact?.name ?? "?", phone: debt.contact?.phone ?? null, photo: debt.contact?.photo_path ?? null, title: debt.title, currency: debt.currency, day: localIsoDate(new Date(x.occurred_at)), undone: taken.has(x.id) });
+    const change = x.kind === "payment" ? -x.amount : x.amount;
+    const undoes = x.reverses ? { kind: change > 0 ? "payment" as const : "charge" as const, at: when.get(x.reverses) ?? null } : null;
+    out.push({ ...x, amount: Math.abs(x.amount), change, undoes, contact_id: debt.contact_id, name: debt.contact?.name ?? "?", phone: debt.contact?.phone ?? null, photo: debt.contact?.photo_path ?? null, title: debt.title, currency: debt.currency, day: localIsoDate(new Date(x.occurred_at)), undone: taken.has(x.id) });
   }
   return out;
 }
@@ -108,8 +115,9 @@ export function filterHistory(items: HistoryItem[], { query, kind, days: { from,
   };
   const min = toMinor(more.min), max = toMinor(more.max);
   const fits = (x: HistoryItem) => (!more.contact || x.contact_id === more.contact) && (!more.method || (x.kind === "payment" && x.method === more.method)) && (!more.currency || x.currency === more.currency)
-    && (!more.by || x.created_by === more.by) && (!more.state || x.undone === (more.state === "undone")) && (min === null || x.amount >= min) && (max === null || x.amount <= max);
-  return items.filter((x) => fits(x) && (kind === "all" || x.kind === kind) && (!from || x.day >= from) && (!to || x.day <= to)
+    && (!more.by || x.created_by === more.by) && (!more.state || (x.undone || !!x.undoes) === (more.state === "undone")) && (min === null || x.amount >= min) && (max === null || x.amount <= max);
+  // An undo is listed with the kind of entry it took back.
+  return items.filter((x) => fits(x) && (kind === "all" || (x.undoes?.kind ?? x.kind) === kind) && (!from || x.day >= from) && (!to || x.day <= to)
     && (!q || customer(x) || x.amount === amount || (!!x.note && matchesSearch(`${x.name} ${x.title} ${x.note}`, q))));
 }
 
@@ -141,13 +149,17 @@ export function dayTitle(locale: Locale, day: string, now = new Date()): string 
 }
 
 /** "+₪520" for debt that was added, "−₪100" for a payment: what the entry did to the debt. */
-export const signedAmount = (locale: Locale, x: Pick<HistoryItem, "kind" | "amount" | "currency">) => `${x.kind === "payment" ? "−" : "+"}${formatMoney(x.amount, x.currency, locale)}`;
+export const signedAmount = (locale: Locale, x: Pick<HistoryItem, "change" | "amount" | "currency">) => `${x.change < 0 ? "−" : "+"}${formatMoney(x.amount, x.currency, locale)}`;
+
+/** Every entry can be taken back once; an undo itself can't. */
+export const canUndo = (x: HistoryItem) => !x.undone && !x.undoes;
 
 const methodName = (locale: Locale, x: HistoryItem) => {
   if (x.kind !== "payment" || !x.method) return "";
   const key = methodLabelKey(x.method as PaymentMethod);
   return x.method === "other" && x.method_detail ? x.method_detail : key ? t(locale, key) : x.method;
 };
+const undoName = (locale: Locale, u: NonNullable<HistoryItem["undoes"]>) => t(locale, u.kind === "payment" ? "tx.undoPayment" : "tx.undoCharge");
 const purpose = (x: HistoryItem) => x.note || (x.kind === "charge" ? x.title : "");
 
 /** Written down on a later day than it happened: its hour says nothing then. */
@@ -156,6 +168,7 @@ const typedLater = (x: HistoryItem) => (x.recorded_at && localIsoDate(new Date(x
 /** The small print of one entry: what it was, how it was paid, for what, and who wrote it down when there are several people. */
 export function historyFacts(locale: Locale, x: HistoryItem, by?: string): string[] {
   const later = typedLater(x);
+  if (x.undoes) return [undoName(locale, x.undoes), x.undoes.at ? t(locale, "act.for", { date: formatDateTime(locale, x.undoes.at) }) : "", by ?? ""].filter(Boolean);
   return [
     t(locale, x.kind === "payment" ? "debt.payment" : "debt.charge"), methodName(locale, x), purpose(x), by ?? "",
     later ? t(locale, "tx.typedOn", { date: formatDateTime(locale, later) }) : "",
@@ -171,8 +184,8 @@ export function historyToCsv(locale: Locale, items: HistoryItem[], people: Recor
   return rowsToCsv(
     [t(locale, "col.date"), t(locale, "col.customer"), t(locale, "col.phone"), t(locale, "col.type"), t(locale, "col.amount"), t(locale, "col.currency"), t(locale, "col.method"), t(locale, "col.note"), ...(several ? [t(locale, "col.by")] : []), t(locale, "col.status")],
     items.map((x) => [
-      formatDateTime(locale, x.occurred_at), x.name, phoneCell(x.phone), t(locale, x.kind === "payment" ? "tx.typePayment" : "tx.typeAdded"),
-      ((x.kind === "payment" ? -x.amount : x.amount) / 100).toFixed(2), x.currency, methodName(locale, x), purpose(x),
+      formatDateTime(locale, x.occurred_at), x.name, phoneCell(x.phone), x.undoes ? undoName(locale, x.undoes) : t(locale, x.kind === "payment" ? "tx.typePayment" : "tx.typeAdded"),
+      (x.change / 100).toFixed(2), x.currency, methodName(locale, x), purpose(x),
       ...(several ? [(x.created_by && people[x.created_by]) || ""] : []), x.undone ? t(locale, "tx.undone") : "",
     ]),
   );
@@ -180,7 +193,7 @@ export function historyToCsv(locale: Locale, items: HistoryItem[], people: Recor
 
 /** The list as a message, one entry on a line. A very long one is cut, which its last line says. */
 export function historyToText(locale: Locale, items: HistoryItem[], most = 400): string {
-  const lines = items.slice(0, most).map((x) => [formatDateTime(locale, x.occurred_at), x.name, signedAmount(locale, x), methodName(locale, x), purpose(x), x.undone ? `(${t(locale, "tx.undone")})` : ""].filter(Boolean).join("  "));
+  const lines = items.slice(0, most).map((x) => [formatDateTime(locale, x.occurred_at), x.name, signedAmount(locale, x), x.undoes ? undoName(locale, x.undoes) : "", methodName(locale, x), purpose(x), x.undone ? `(${t(locale, "tx.undone")})` : ""].filter(Boolean).join("  "));
   return [...lines, ...(items.length > most ? [`… ${t(locale, "hist.count", { count: items.length })}`] : [])].join("\n");
 }
 

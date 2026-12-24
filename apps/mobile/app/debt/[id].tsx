@@ -126,7 +126,7 @@ function DebtScreen({ id }: { id: string }) {
 
   function askUndo(x: TxRow) {
     Alert.alert(t(locale, "tx.undo"), t(locale, "tx.undoConfirm"), [
-      { text: t(locale, "debt.cancel"), style: "cancel" },
+      { text: t(locale, "common.close"), style: "cancel" },
       { text: t(locale, "tx.undo"), style: "destructive", onPress: () => { run(() => undoTransaction(db, x.id), t(locale, "toast.undone")); } },
     ]);
   }

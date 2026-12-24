@@ -384,7 +384,7 @@ export interface HistoryRow extends TxRow {
 export interface HistoryData { rows: HistoryRow[]; undone: string[]; complete: boolean }
 
 /**
- * Every entry of all customers of an account. An undo is not an entry of its own here, it marks the one it took back.
+ * Every entry of all customers of an account. An undo is an entry too, and it marks the one it took back.
  * A long history comes in parts, so the newest entries can be shown while the older ones follow.
  */
 export async function listHistory(db: SupabaseClient, accountId: string, onPart?: (part: HistoryData) => void): Promise<HistoryData> {
@@ -392,7 +392,7 @@ export async function listHistory(db: SupabaseClient, accountId: string, onPart?
     .eq("debt.account_id", accountId).not("reverses", "is", null).order("id").range(from, to)).then((all) => all.map((u) => u.reverses));
   const entries = fetchAll<HistoryRow>((from, to) => db.from("transactions")
     .select("id, debt_id, kind, amount, method, method_detail, note, occurred_at, recorded_at, created_by, reverses, debt:debts!inner(account_id, contact_id, title, currency, contact:contacts(name, phone, photo_path))")
-    .eq("debt.account_id", accountId).is("reverses", null).order("occurred_at", { ascending: false }).order("id").range(from, to),
+    .eq("debt.account_id", accountId).order("occurred_at", { ascending: false }).order("id").range(from, to),
   // Not before we know which ones were undone, or those would look valid for a moment.
   (rows) => void undos.then((undone) => onPart?.({ rows, undone, complete: false }), () => null));
   const [rows, undone] = await Promise.all([entries, undos]);
