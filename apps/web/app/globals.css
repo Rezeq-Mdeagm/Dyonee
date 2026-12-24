@@ -200,6 +200,10 @@ button.money-stat { cursor: pointer; }
 .lp-end h2 { font-size: 34px; } .lp-end p { margin: 8px 0 0; color: var(--hero-muted); font-size: 17px; }
 .footer { border-top: 1px solid var(--line); padding-block: 22px; color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 
+/* ---------- Privacy ---------- */
+.legal { max-width: 680px; margin-inline: auto; padding-block: 28px 64px; line-height: 1.7; }
+.legal h1 { font-size: 32px; } .legal h2 { font-size: 20px; margin-top: 32px; } .legal p { margin: 10px 0 0; } .legal a { color: var(--primary); }
+
 /* ---------- Auth ---------- */
 .auth-wrap { min-height: calc(100vh - 100px); display: grid; place-items: center; align-content: center; padding-block: 24px; }
 .auth-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-block: 28px; background: var(--surface); border: 1px solid var(--line); border-radius: 28px; overflow: hidden; }

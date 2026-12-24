@@ -4,6 +4,7 @@ import { appName, formatMoney, isLocale, t } from "@dyonee/core";
 import { SiteHeader } from "../components/SiteHeader";
 import { AppMock, SAMPLE_NAMES } from "../components/AppMock";
 import { IconCheck } from "../components/Icons";
+import { PRIVACY } from "./privacy/text";
 
 export default async function Landing({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -78,6 +79,7 @@ export default async function Landing({ params }: { params: Promise<{ locale: st
 
         <footer className="footer">
           <span>© 2026 {appName(locale)}</span>
+          <Link href={`/${locale}/privacy`}>{PRIVACY[locale].title}</Link>
           <span>{t(locale, "brand.tagline")}</span>
         </footer>
       </main>
