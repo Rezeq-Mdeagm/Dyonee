@@ -50,6 +50,11 @@ link the owner sends. On the Pro plan, also switch on **Prevent use of leaked pa
 2. **Credentials → Create credentials → OAuth client ID → Web application**. Authorized redirect URI:
    `https://imlfrgsbihsfkavurcaq.supabase.co/auth/v1/callback`
 3. Copy the Client ID and Client secret into Supabase → Authentication → Sign In / Providers → **Google**, enable it, save.
+4. The Android app signs in with the Google accounts on the phone, without a browser. For that Google has to know the app: in the
+   **same** Google Cloud project, **Create credentials → OAuth client ID → Android**, package name `com.dyonee.app`, and the SHA-1
+   of the key the app is signed with. For the test key that is `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`. Nothing has to be copied from it.
+   `googleWebClientId` in `apps/mobile/app.json` stays the ID of the **web** client from step 2. Without the Android client,
+   or with another signing key, the app opens the browser instead.
 
 **Reminders:** the Android app shows the reminders of its own debts by itself, without any setup, at 09:00 on the day chosen under "Reminder" (Settings has a test button). For push (which also covers
 debts that someone else added meanwhile), the app needs an Expo project number: run `npx eas init` in `apps/mobile`, which
@@ -79,7 +84,8 @@ base64 -w0 dyonee.keystore > keystore.txt   # Mac: base64 -i dyonee.keystore -o 
 
 On GitHub (Settings → Secrets and variables → Actions) add `ANDROID_KEYSTORE` with the text from `keystore.txt`, and
 `ANDROID_KEYSTORE_PASSWORD` with the password you chose. Then start the Android workflow by hand. Keep `dyonee.keystore` and its
-password in a safe place, never in this repository: without them no later update can be installed. Because the key changes,
+password in a safe place, never in this repository: without them no later update can be installed. Also add an Android client
+with the new key's SHA-1 (`keytool -list -v -keystore dyonee.keystore`) in Google Cloud, see Google sign-in. Because the key changes,
 everyone has to remove the old app from their phone once. Their data is online and stays.
 
 ## Run it

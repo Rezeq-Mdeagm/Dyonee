@@ -101,7 +101,8 @@
       ]
     ],
     "extra": {
-      "supportsRTL": true
+      "supportsRTL": true,
+      "googleWebClientId": "866572384101-3fqdothq3qistrmkum5b51c8ldg9sdi9.apps.googleusercontent.com"
     },
     "icon": "./assets/icon.png"
   }

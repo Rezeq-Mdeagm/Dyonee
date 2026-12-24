@@ -5,11 +5,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
 import Svg, { Path } from "react-native-svg";
 import {
-  PASSWORD_RULES, appName, authErrorText, completeLoginFromUrl, isPasswordOk, passwordChecks, sendPasswordReset, signInWithGoogle, signInWithPassword, signUpWithPassword, t,
+  PASSWORD_RULES, appName, authErrorText, isPasswordOk, passwordChecks, sendPasswordReset, signInWithPassword, signUpWithPassword, t,
 } from "@dyonee/core";
 import { supabase } from "../lib/supabase";
 import { useApp } from "../lib/app";
 import { authRedirectUrl } from "../lib/authLink";
+import { googleSignIn } from "../lib/googleSignIn";
 import { Field } from "./Field";
 import { Button } from "./Button";
 import { Segments } from "./Segments";
@@ -26,6 +27,7 @@ export function SignIn() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(suspendedNotice ? t(locale, "auth.suspended") : null);
   const [info, setInfo] = useState<string | null>(null);
   if (!supabase) return null;
@@ -50,14 +52,11 @@ export function SignIn() {
   }
 
   async function google() {
-    setError(null);
-    try {
-      const redirect = authRedirectUrl();
-      const url = await signInWithGoogle(db, redirect, true);
-      if (!url) return;
-      const res = await WebBrowser.openAuthSessionAsync(url, redirect);
-      if (res.type === "success") await completeLoginFromUrl(db, res.url);
-    } catch (e) { setError(authErrorText(locale, e)); }
+    if (googleBusy) return;
+    setError(null); setGoogleBusy(true);
+    try { await googleSignIn(db); }
+    catch (e) { setError(authErrorText(locale, e)); }
+    finally { setGoogleBusy(false); }
   }
 
   /** Between signing in and a forgotten password the address stays; Create account starts with empty boxes. */
@@ -82,7 +81,7 @@ export function SignIn() {
           {mode === "forgot" ? <Text style={ui.muted}>{t(locale, "auth.resetHelp")}</Text> : (
             <>
               <Segments options={[{ value: "signin", label: t(locale, "auth.signIn") }, { value: "signup", label: t(locale, "auth.signUp") }]} value={mode} onChange={show} />
-              <Button ghost title={t(locale, "auth.google")} onPress={google} icon={
+              <Button ghost title={t(locale, "auth.google")} onPress={google} busy={googleBusy} icon={
                 <Svg width={20} height={20} viewBox="0 0 48 48">
                   <Path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.5z" />
                   <Path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />

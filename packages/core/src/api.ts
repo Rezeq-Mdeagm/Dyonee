@@ -497,6 +497,12 @@ export async function signInWithGoogle(db: SupabaseClient, redirectTo: string, s
   return data.url ?? null;
 }
 
+/** Google sign-in on Android: the phone's account picker gives the ID token, so no browser is needed. */
+export async function signInWithGoogleToken(db: SupabaseClient, idToken: string, nonce: string): Promise<void> {
+  const { error } = await db.auth.signInWithIdToken({ provider: "google", token: idToken, nonce });
+  if (error) throw new Error(error.message);
+}
+
 // --- More debt actions
 
 export async function addCharge(db: SupabaseClient, debtId: string, amount: Minor, note?: string, save?: SaveInfo): Promise<Minor> {
