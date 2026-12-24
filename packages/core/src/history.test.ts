@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { HistoryRow } from "./api.ts";
-import { NO_MORE, countMore, dayTitle, filterHistory, historyChoices, historyMessage, historyTitle, historyWhatsapp, sortHistory, historyDays, historyFacts, historyItems, historyReaches, historyTime, historyToCsv, historyToText, historyTotals, periodDays, signedAmount, type HistoryFilter } from "./history.ts";
+import { NO_MORE, canUndo, countMore, dayTitle, filterHistory, historyChoices, historyMessage, historyTitle, historyWhatsapp, sortHistory, historyDays, historyFacts, historyItems, historyReaches, historyTime, historyToCsv, historyToText, historyTotals, periodDays, signedAmount, type HistoryFilter } from "./history.ts";
 
 const ahmad = { contact_id: "c1", title: "بقالة", currency: "ILS" as const, contact: { name: "أحمد منصور", phone: "050-123 4567", photo_path: null } };
 const zoe = { contact_id: "c2", title: "", currency: "USD" as const, contact: { name: "Zoë Levi", phone: "+972 54-999 8877", photo_path: null } };
@@ -30,6 +30,24 @@ test("finds entries by name in any spelling, by phone, by what they were for, by
   assert.deepEqual(["50", "٥٠", "7", "20.00", "51"].map((query) => find({ query })), ["2", "2", "3", "4", ""]);
   assert.deepEqual(["050", "٠٥٠"].map((query) => find({ query })), ["1,2,4", "1,2,4"], "the start of a phone number is not an amount");
   assert.deepEqual([find({ kind: "charge" }), find({ kind: "payment" }), find({ kind: "payment", query: "احمد" })], ["2", "1,3,4", "1,4"]);
+});
+
+test("an undo is a line of its own next to the entry it took back, and neither counts", () => {
+  const paid = entry(ahmad, "payment", 2000, at(2026, 11, 3)), added = entry(ahmad, "charge", 500, at(2026, 11, 2));
+  const undo = (of: HistoryRow, amount: number, d: number) => entry(ahmad, "charge", amount, at(2026, 12, d), { kind: "adjustment", reverses: of.id });
+  const list = historyItems({ rows: [undo(paid, 2000, 6), undo(added, -500, 5), paid, added], undone: [paid.id, added.id] });
+  assert.deepEqual(list.map((x) => signedAmount("en", x)), ["+₪20", "−₪5", "−₪20", "+₪5"]);
+  assert.deepEqual(list.map((x) => [x.undone, !!x.undoes, canUndo(x)]), [[false, true, false], [false, true, false], [true, false, false], [true, false, false]]);
+  assert.deepEqual([canUndo(items[0]!), historyTotals(list)], [true, { added: [], paid: [] }]);
+  assert.deepEqual(historyFacts("en", list[0]!, "Sami"), ["Payment undone", "for Nov 3, 2026, 09:00", "Sami"]);
+  assert.deepEqual(historyFacts("en", historyItems({ rows: [undo(paid, 2000, 6)], undone: [paid.id] })[0]!), ["Payment undone"], "the entry itself is still on its way");
+  const only = (f: Partial<HistoryFilter>) => filterHistory(list, { ...everything, ...f }).map((x) => list.indexOf(x)).join();
+  assert.deepEqual([only({ kind: "payment" }), only({ kind: "charge" }), only({ query: "20" })], ["0,2", "1,3", "0,2"]);
+  assert.deepEqual([only({ more: { ...NO_MORE, state: "undone" } }), only({ more: { ...NO_MORE, state: "valid" } })], ["0,1,2,3", ""]);
+  const csv = historyToCsv("en", list, {}).split("\r\n");
+  assert.match(csv[1]!, /,Payment undone,20\.00,ILS,/);
+  assert.match(csv[2]!, /,Added amount undone,-5\.00,ILS,/);
+  assert.match(historyToText("en", list).split("\n")[0]!, /\+₪20 {2}Payment undone$/);
 });
 
 test("the first and the last day both count", () => {

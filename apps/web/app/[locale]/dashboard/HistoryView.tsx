@@ -3,15 +3,16 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  HISTORY_KINDS, HISTORY_PERIODS, HISTORY_SORTS, KIND_LABEL, NO_MORE, PERIOD_LABEL, countMore, dayTitle, errorText, filterHistory, formatTotals, historyChoices, historyDays, historyFacts, historyItems, historyMessage,
-  historyReaches, historyTime, historyTitle, historyToCsv, historyTotals, historyWhatsapp, listHistory, localIsoDate, periodDays, shortDay, signedAmount, sortHistory, t,
+  HISTORY_KINDS, HISTORY_PERIODS, HISTORY_SORTS, KIND_LABEL, NO_MORE, PERIOD_LABEL, canUndo, countMore, dayTitle, errorText, filterHistory, formatTotals, historyChoices, historyDays, historyFacts, historyItems, historyMessage,
+  historyReaches, historyTime, historyTitle, historyToCsv, historyTotals, historyWhatsapp, listHistory, localIsoDate, periodDays, shortDay, signedAmount, sortHistory, t, undoTransaction,
   type Days, type HistoryData, type HistoryItem, type HistoryKind, type HistoryMore, type HistoryPeriod, type HistorySort,
 } from "@dyonee/core";
 import { keepHistory, keptHistory } from "../../../lib/cache";
 import { csvName, downloadCsv } from "../../../lib/download";
 import type { AppCtx } from "./DashboardApp";
-import { IconCopy, IconDownload, IconFilter, IconPlus, IconSearch, IconSend, IconShare } from "../../components/Icons";
+import { IconCopy, IconDownload, IconFilter, IconPlus, IconSearch, IconSend, IconShare, IconUndo } from "../../components/Icons";
 import { Avatar } from "./Avatar";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { ListSkeleton } from "./Skeleton";
 import { Totals } from "./Totals";
 import { usePeople } from "./usePeople";
@@ -20,7 +21,7 @@ import { usePeople } from "./usePeople";
 const STEP = 100;
 
 /** Every entry of every customer, newest first, day by day. */
-export function HistoryView({ db, locale, account, debts, openDebt, openAdd, canEdit, toast }: AppCtx & { db: SupabaseClient }) {
+export function HistoryView({ db, locale, account, debts, openDebt, openAdd, canEdit, toast, reload }: AppCtx & { db: SupabaseClient }) {
   const [data, setData] = useState<HistoryData | null>(() => keptHistory(account.id));
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -30,6 +31,7 @@ export function HistoryView({ db, locale, account, debts, openDebt, openAdd, can
   const [more, setMore] = useState<HistoryMore>(NO_MORE);
   const [sort, setSort] = useState<HistorySort>("newest");
   const [open, setOpen] = useState(false);
+  const [undoing, setUndoing] = useState<HistoryItem | null>(null);
   const people = usePeople(db, account.id, locale);
 
   const [tries, setTries] = useState(0);
@@ -177,7 +179,7 @@ export function HistoryView({ db, locale, account, debts, openDebt, openAdd, can
                     {sum.paid.length > 0 && <span className="minus">−{formatTotals(sum.paid, locale)}</span>}
                   </span>}
                 </h2>}
-                <ul className="list">{entries.map((x) => <Entry key={x.id} x={x} locale={locale} by={x.created_by ? people[x.created_by] : undefined} date={flat} onOpen={openDebt} />)}</ul>
+                <ul className="list">{entries.map((x) => <Entry key={x.id} x={x} locale={locale} by={x.created_by ? people[x.created_by] : undefined} date={flat} onOpen={openDebt} onUndo={canEdit ? setUndoing : undefined} />)}</ul>
               </section>
             );
           })}
@@ -185,13 +187,21 @@ export function HistoryView({ db, locale, account, debts, openDebt, openAdd, can
       )}
       {last < byDay.length && <button ref={older} className="btn btn-soft btn-block hist-older" onClick={further}>{t(locale, "act.older")}</button>}
       {last >= byDay.length && !data.complete && !error && found.length > 0 && <p className="muted hist-older" role="status">{t(locale, "common.loading")}</p>}
+      {undoing && (
+        <ConfirmDialog locale={locale} tone="primary" icon={<IconUndo />}
+          title={t(locale, "tx.undo")}
+          body={<><p><b><bdi>{undoing.name}</bdi></b> · <bdi className="num">{signedAmount(locale, undoing)}</bdi></p><p>{t(locale, "tx.undoConfirm")}</p></>}
+          confirmLabel={t(locale, "tx.undo")} cancelLabel={t(locale, "common.close")}
+          onCancel={() => setUndoing(null)}
+          onConfirm={async () => { await undoTransaction(db, undoing.id); setUndoing(null); toast(t(locale, "toast.undone")); await reload(); }} />
+      )}
     </section>
   );
 }
 
-function Entry({ x, locale, by, date, onOpen }: { x: HistoryItem; locale: AppCtx["locale"]; by?: string; /** the day, in a list without days */ date?: boolean; onOpen: (debtId: string) => void }) {
+function Entry({ x, locale, by, date, onOpen, onUndo }: { x: HistoryItem; locale: AppCtx["locale"]; by?: string; /** the day, in a list without days */ date?: boolean; onOpen: (debtId: string) => void; /** left out for people who may only look */ onUndo?: (x: HistoryItem) => void }) {
   return (
-    <li>
+    <li className="hist-row">
       <button type="button" className="row-btn" onClick={() => onOpen(x.debt_id)}>
         <Avatar name={x.name} photo={x.photo} />
         <span className="row-main">
@@ -202,10 +212,12 @@ function Entry({ x, locale, by, date, onOpen }: { x: HistoryItem; locale: AppCtx
           </span>
         </span>
         <span className="hist-end">
-          <b className={`num ${x.undone ? "hist-undone" : x.kind === "payment" ? "minus" : "plus"}`}>{signedAmount(locale, x)}</b>
+          <b className={`num ${x.undone ? "hist-undone" : x.undoes ? "hist-undo" : x.kind === "payment" ? "minus" : "plus"}`}>{signedAmount(locale, x)}</b>
           <span className="num">{date ? shortDay(locale, x.day) : historyTime(locale, x)}</span>
         </span>
       </button>
+      {/* On a wide screen the empty place keeps the amounts under each other. */}
+      {onUndo && (canUndo(x) ? <button type="button" className="hist-undo-btn" aria-label={`${t(locale, "tx.undo")}: ${x.name}, ${signedAmount(locale, x)}`} onClick={() => onUndo(x)}><IconUndo size={16} /><span>{t(locale, "tx.undo")}</span></button> : <span className="hist-undo-btn" aria-hidden="true" />)}
     </li>
   );
 }

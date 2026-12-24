@@ -330,7 +330,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
                       <p style={{ margin: "0 0 10px" }}>{t(locale, "tx.undoConfirm")}</p>
                       <div className="cta-row">
                         <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => run(() => undoTransaction(db, x.id), t(locale, "toast.undone")).then(() => setUndoId(null))}><IconUndo size={16} /> {t(locale, "tx.undo")}</button>
-                        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setUndoId(null)}>{t(locale, "debt.cancel")}</button>
+                        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setUndoId(null)}>{t(locale, "common.close")}</button>
                       </div>
                     </div>
                   )}

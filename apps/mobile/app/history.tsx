@@ -1,23 +1,24 @@
-import { memo, useDeferredValue, useMemo, useState } from "react";
-import { Linking, Pressable, RefreshControl, SectionList, Share, View } from "react-native";
+import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
+import { Alert, Linking, Pressable, RefreshControl, SectionList, Share, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import {
-  HISTORY_KINDS, HISTORY_PERIODS, KIND_LABEL, NO_MORE, PERIOD_LABEL, countMore, dayTitle, errorText, filterHistory, formatMoney, formatTotals, historyChoices, historyDays, historyFacts, historyItems, historyMessage,
-  historyReaches, historyTime, historyTitle, historyToCsv, historyTotals, historyWhatsapp, isolate, localIsoDate, periodDays, shortDay, signedAmount, sortHistory, t,
+  HISTORY_KINDS, HISTORY_PERIODS, KIND_LABEL, NO_MORE, PERIOD_LABEL, canEditRole, canUndo, countMore, dayTitle, errorText, filterHistory, formatMoney, formatTotals, historyChoices, historyDays, historyFacts, historyItems, historyMessage,
+  historyReaches, historyTime, historyTitle, historyToCsv, historyTotals, historyWhatsapp, isolate, localIsoDate, periodDays, shortDay, signedAmount, sortHistory, t, undoTransaction,
   type CurrencyAmount, type Days, type HistoryItem, type HistoryKind, type HistoryMore, type HistoryPeriod, type HistorySort,
 } from "@dyonee/core";
 import { useApp } from "../lib/app";
 import { useHistory, usePeople } from "../lib/data";
 import { shareCsv } from "../lib/files";
+import { supabase } from "../lib/supabase";
 import { Avatar } from "../components/Avatar";
 import { Button } from "../components/Button";
 import { Chips } from "../components/Chips";
 import { DayPicker } from "../components/DayPicker";
 import { Gate } from "../components/Gate";
 import { HistoryFilters } from "../components/HistoryFilters";
-import { IconCopy, IconDownload, IconFilter, IconSearch, IconSend, IconShare } from "../components/Icons";
+import { IconCopy, IconDownload, IconFilter, IconSearch, IconSend, IconShare, IconUndo } from "../components/Icons";
 import { Segments } from "../components/Segments";
 import { ListSkeleton } from "../components/Skeleton";
 import { TabBar } from "../components/TabBar";
@@ -29,7 +30,7 @@ export default function HistoryScreen() {
 
 /** Every entry of every customer, newest first, day by day. */
 function History() {
-  const { account, locale, ui, c, toast } = useApp();
+  const { account, locale, ui, c, toast, bump } = useApp();
   const { data, error, reload } = useHistory();
   const people = usePeople(account?.id);
   const [refreshing, setRefreshing] = useState(false);
@@ -41,6 +42,17 @@ function History() {
   const [sort, setSort] = useState<HistorySort>("newest");
   const [open, setOpen] = useState(false);
   const [calendar, setCalendar] = useState<keyof Days | null>(null);
+
+  const canEdit = canEditRole(account?.role);
+  const askUndo = useCallback((x: HistoryItem) => {
+    const undo = async () => {
+      try { await undoTransaction(supabase!, x.id); toast(t(locale, "toast.undone")); bump(); } catch (e) { Alert.alert(t(locale, "tx.undo"), errorText(locale, e)); }
+    };
+    Alert.alert(t(locale, "tx.undo"), `${isolate(x.name)} · ${isolate(signedAmount(locale, x))}\n\n${t(locale, "tx.undoConfirm")}`, [
+      { text: t(locale, "common.close"), style: "cancel" },
+      { text: t(locale, "tx.undo"), onPress: () => { undo(); } },
+    ]);
+  }, [locale, toast, bump]);
 
   const items = useMemo(() => (data ? historyItems(data) : []), [data]);
   const days = useMemo(() => periodDays(period, picked), [period, picked]);
@@ -151,7 +163,7 @@ function History() {
           refreshControl={<RefreshControl refreshing={refreshing} tintColor={c.primary} onRefresh={async () => { setRefreshing(true); await reload(); setRefreshing(false); }} />}
           ListHeaderComponent={items.length > 0 ? head : undefined}
           renderSectionHeader={({ section }) => <DayHead day={section.day} entries={section.data} first={section.day === first} whole={section.day !== partial} flat={flat} />}
-          renderItem={({ item, index, section }) => <Entry x={item} by={item.created_by ? people[item.created_by] : undefined} last={section.day === last && index === section.data.length - 1} date={flat} top={flat && index === 0} />}
+          renderItem={({ item, index, section }) => <Entry x={item} by={item.created_by ? people[item.created_by] : undefined} last={section.day === last && index === section.data.length - 1} date={flat} top={flat && index === 0} onUndo={canEdit ? askUndo : undefined} />}
           ListEmptyComponent={!whole ? undefined : (
             <View style={{ gap: 12, marginTop: 20 }}>
               <Text style={[ui.muted, { textAlign: "center" }]}>{t(locale, items.length ? "hist.none" : "hist.empty")}</Text>
@@ -182,7 +194,7 @@ const DayHead = memo(function DayHead({ day, entries, first, whole, flat }: { da
   );
 });
 
-const Entry = memo(function Entry({ x, by, last, date, top }: { top: boolean; x: HistoryItem; by?: string; last: boolean; /** the day, in a list without days */ date: boolean }) {
+const Entry = memo(function Entry({ x, by, last, date, top, onUndo }: { top: boolean; x: HistoryItem; by?: string; last: boolean; /** the day, in a list without days */ date: boolean; /** left out for people who may only look */ onUndo?: (x: HistoryItem) => void }) {
   const { c, locale } = useApp();
   const time = date ? shortDay(locale, x.day) : historyTime(locale, x);
   return (
@@ -197,9 +209,15 @@ const Entry = memo(function Entry({ x, by, last, date, top }: { top: boolean; x:
         </Text>
       </View>
       <View style={{ alignItems: "flex-end" }}>
-        <Text style={[{ fontSize: 16, lineHeight: 23, fontWeight: "600", color: x.undone ? c.muted : x.kind === "payment" ? c.paid : c.debt }, x.undone && { textDecorationLine: "line-through" }]}>{signedAmount(locale, x)}</Text>
+        <Text style={[{ fontSize: 16, lineHeight: 23, fontWeight: "600", color: x.undone || x.undoes ? c.muted : x.kind === "payment" ? c.paid : c.debt }, x.undone && { textDecorationLine: "line-through" }]}>{signedAmount(locale, x)}</Text>
         {time ? <Text style={{ fontSize: 14, lineHeight: 20, color: c.muted }}>{time}</Text> : null}
       </View>
+      {onUndo && canUndo(x) && (
+        <Pressable onPress={() => onUndo(x)} accessibilityRole="button" accessibilityLabel={`${t(locale, "tx.undo")}: ${x.name}, ${signedAmount(locale, x)}`}
+          style={({ pressed }) => ({ width: 62, minHeight: 48, marginEnd: -8, alignItems: "center", justifyContent: "center", gap: 2, borderRadius: 12, backgroundColor: pressed ? c.primarySoft : "transparent" })}>
+          <IconUndo color={c.primary} size={16} /><Text style={{ fontSize: 12, lineHeight: 17, fontWeight: "600", color: c.primary }} numberOfLines={1}>{t(locale, "tx.undo")}</Text>
+        </Pressable>
+      )}
     </Pressable>
   );
 });
