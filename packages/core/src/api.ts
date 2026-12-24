@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { errorText, t } from "./i18n/index.ts";
 import { isOffline } from "./net.ts";
-import { newId } from "./text.ts";
+import { latinDigits, newId } from "./text.ts";
 import { DEFAULT_CURRENCY, type AccountKind, type CurrencyCode, type DebtDirection, type DebtStatus, type Locale, type Minor, type TransactionKind } from "./types.ts";
 
 /** Data access shared by the web and mobile apps. Row-level security limits every call to the user's own accounts. */
@@ -274,6 +274,9 @@ export async function createAccount(db: SupabaseClient, kind: AccountKind, name:
 
 const DEBT_COLUMNS = "id, account_id, contact_id, direction, title, currency, due_date, status, balance, created_at, repeat_day, remind_days, contact:contacts(name, phone, email, photo_path)";
 
+/** Phone numbers saved from an Arabic keyboard (٠٥٠…) show as 050…, like every other number. */
+const plainPhone = (d: DebtRow): DebtRow => (d.contact?.phone ? { ...d, contact: { ...d.contact, phone: latinDigits(d.contact.phone) } } : d);
+
 export async function getDebt(db: SupabaseClient, debtId: string): Promise<{ debt: DebtRow; txs: TxRow[] }> {
   const [debt, txs] = await Promise.all([
     db.from("debt_balances").select(DEBT_COLUMNS).eq("id", debtId).maybeSingle(),
@@ -281,7 +284,7 @@ export async function getDebt(db: SupabaseClient, debtId: string): Promise<{ deb
   ]);
   const row = check(debt) as unknown as DebtRow | null;
   if (!row) throw new Error("debt.gone");
-  return { debt: row, txs };
+  return { debt: plainPhone(row), txs };
 }
 
 export interface NewDebt {
@@ -309,7 +312,7 @@ export async function addDebt(db: SupabaseClient, d: NewDebt, save?: SaveInfo): 
   return saveOnce<string>(db, "add_debt", {
     p_account_id: d.accountId,
     p_contact_name: d.contactName,
-    p_contact_phone: d.contactPhone ?? null,
+    p_contact_phone: d.contactPhone == null ? null : latinDigits(d.contactPhone),
     p_direction: d.direction,
     p_title: d.title ?? "",
     p_amount: d.amount,
@@ -510,7 +513,7 @@ export async function updateDebt(
 ) {
   check(await db.rpc("update_debt", {
     p_debt_id: debtId, p_title: fields.title, p_due_date: fields.dueDate || null,
-    p_contact_name: fields.contactName, p_contact_phone: fields.contactPhone,
+    p_contact_name: fields.contactName, p_contact_phone: latinDigits(fields.contactPhone),
     p_repeat_day: fields.repeatDay, p_remind_days: fields.remindDays, p_contact_email: fields.contactEmail ?? null,
     p_currency: fields.currency ?? null,
   }));
@@ -635,8 +638,9 @@ export async function updateAccount(db: SupabaseClient, accountId: string, field
 
 /** Open and paid debts together, newest first. */
 export async function listAllDebts(db: SupabaseClient, accountId: string): Promise<DebtRow[]> {
-  return fetchAll<DebtRow>((from, to) => db.from("debt_balances").select(DEBT_COLUMNS).eq("account_id", accountId).neq("status", "cancelled")
+  const rows = await fetchAll<DebtRow>((from, to) => db.from("debt_balances").select(DEBT_COLUMNS).eq("account_id", accountId).neq("status", "cancelled")
     .order("created_at", { ascending: false }).order("id").range(from, to));
+  return rows.map(plainPhone);
 }
 
 // --- Password rule: at least 8 characters, with a letter and a number.

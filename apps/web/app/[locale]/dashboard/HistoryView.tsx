@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   HISTORY_KINDS, HISTORY_PERIODS, HISTORY_SORTS, KIND_LABEL, NO_MORE, PERIOD_LABEL, canUndo, countMore, dayTitle, errorText, filterHistory, formatTotals, historyChoices, historyDays, historyFacts, historyItems, historyMessage,
   historyReaches, historyTime, historyTitle, historyToCsv, historyTotals, historyWhatsapp, listHistory, localIsoDate, periodDays, shortDay, signedAmount, sortHistory, t, undoTransaction,
-  type Days, type HistoryData, type HistoryItem, type HistoryKind, type HistoryMore, type HistoryPeriod, type HistorySort,
+  type Days, type HistoryData, type HistoryItem, type HistoryKind, type HistoryMore, type HistoryPeriod, type HistorySort, latinNumbers,
 } from "@dyonee/core";
 import { keepHistory, keptHistory } from "../../../lib/cache";
 import { csvName, downloadCsv } from "../../../lib/download";
@@ -112,7 +112,7 @@ export function HistoryView({ db, locale, account, debts, openDebt, openAdd, can
       </select>
     </label>
   );
-  const amountField = (key: "min" | "max", label: string) => <label className="field">{label}<input inputMode="decimal" dir="ltr" maxLength={20} value={more[key]} onChange={(e) => setMore({ ...more, [key]: e.target.value })} /></label>;
+  const amountField = (key: "min" | "max", label: string) => <label className="field">{label}<input inputMode="decimal" dir="ltr" maxLength={20} value={more[key]} onChange={(e) => setMore({ ...more, [key]: latinNumbers(e.target.value) })} /></label>;
   const dateField = (which: keyof Days, label: string) => (
     <label className="hist-date">{label}<input type="date" className="input" min="2000-01-01" max={today} value={picked[which] ?? ""} onChange={(e) => setPicked({ ...picked, [which]: e.target.value || null })} /></label>
   );

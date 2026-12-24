@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   DEFAULT_CURRENCY, PAYMENT_METHODS, addCharge, balanceText, currencySymbol, debtProgress, errorText, formatDateTime, formatMoney, getDebt, localIsoDate, momentOf, onceKey,
   recordPayment, remindedText, reminderDaysLeft, reminderOrPick, removeContactPhoto, rowsToCsv, saveErrorText, setContactPhoto, stateText, t, toMinor, undoTransaction, updateDebt,
-  type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow,
+  type CurrencyCode, type DebtRow, type PaymentMethod, type TxRow, latinDigits, latinNumbers,
 } from "@dyonee/core";
 import { csvName, downloadCsv } from "../../../lib/download";
 import type { AppCtx } from "./DashboardApp";
@@ -227,7 +227,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
             {panel === "edit" ? (
               <>
                 <label className="field">{t(locale, "col.name")}<input required dir="auto" maxLength={200} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
-                <label className="field">{t(locale, "debt.phone")}<input type="tel" dir="ltr" maxLength={60} value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></label>
+                <label className="field">{t(locale, "debt.phone")}<input type="tel" dir="ltr" maxLength={60} value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: latinDigits(e.target.value) })} /></label>
                 <label className="field">{t(locale, "debt.email")}<input type="email" dir="ltr" maxLength={320} value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} /></label>
                 <label className="field">{t(locale, "debt.note")}<input dir="auto" maxLength={200} value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></label>
                 <CurrencyPicker label={t(locale, "settings.currency")} value={currency} onChange={setCurrency} />
@@ -240,7 +240,7 @@ export function DebtDrawer({ db, locale, account, debts, debtId, onClose, openDe
             ) : (
               <>
                 <label className="field">{t(locale, panel === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount", { cur: currencySymbol(debt.currency) })}
-                  <input required autoFocus inputMode="decimal" dir="ltr" maxLength={20} value={amount} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: 22, fontWeight: 700 }} />
+                  <input required autoFocus inputMode="decimal" dir="ltr" maxLength={20} value={amount} onChange={(e) => setAmount(latinNumbers(e.target.value))} style={{ fontSize: 22, fontWeight: 700 }} />
                 </label>
                 {panel === "pay" && debt.balance > 0 && (
                   <div className="chips" style={{ marginBottom: 14 }}>

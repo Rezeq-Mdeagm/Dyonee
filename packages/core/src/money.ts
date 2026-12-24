@@ -1,22 +1,29 @@
-import { latinDigits } from "./text.ts";
+import { latinDigits, latinNumbers } from "./text.ts";
 import { CURRENCIES, DEFAULT_CURRENCY, type CurrencyCode, type Debt, type Locale, type Minor, type Transaction } from "./types.ts";
 
 // Building an Intl formatter is slow (very slow on Android), and a list needs one per row, so each kind is built once.
 const numberFormats = new Map<string, Intl.NumberFormat>();
-const dateFormats = new Map<string, Intl.DateTimeFormat>();
+const dateFormats = new Map<string, DateFormat>();
+interface DateFormat { format(date: Date): string }
+
+/** Arabic with the digits 0-9. What "ar" alone gives differs from phone to phone: ٠١٢ on some, 012 on others. */
+const western = (locale: string) => `${locale}-u-nu-latn`;
 
 function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
   const key = `${locale}|${options.currency}|${options.minimumFractionDigits}|${options.currencyDisplay}`;
   let f = numberFormats.get(key);
-  if (!f) numberFormats.set(key, (f = new Intl.NumberFormat(locale, options)));
+  if (!f) numberFormats.set(key, (f = new Intl.NumberFormat(western(locale), options)));
   return f;
 }
 
-/** A shared date formatter. Use it instead of `new Intl.DateTimeFormat`. */
-export function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+/** A shared date formatter, always with the digits 0-9. Use it instead of `new Intl.DateTimeFormat`. */
+export function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): DateFormat {
   const key = `${locale}|${JSON.stringify(options)}`;
   let f = dateFormats.get(key);
-  if (!f) dateFormats.set(key, (f = new Intl.DateTimeFormat(locale, options)));
+  if (!f) {
+    const intl = new Intl.DateTimeFormat(western(locale), options);
+    dateFormats.set(key, (f = { format: (date) => latinNumbers(intl.format(date)) }));
+  }
   return f;
 }
 
@@ -42,12 +49,12 @@ export function toMinor(input: string): Minor | null {
 
 export function formatMoney(amount: Minor, currency: CurrencyCode, locale: string): string {
   const fractional = amount % 100 !== 0;
-  return numberFormat(locale, {
+  return latinNumbers(numberFormat(locale, {
     style: "currency",
     currency,
     minimumFractionDigits: fractional ? 2 : 0,
     maximumFractionDigits: 2,
-  }).format(amount / 100);
+  }).format(amount / 100));
 }
 
 /** Remaining balance of a debt: charges add, payments subtract, adjustments are signed. */

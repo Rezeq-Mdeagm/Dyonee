@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { foldText, latinDigits, matchesSearch, newId, onceKey, sameName } from "./text.ts";
+import { foldText, latinDigits, latinNumbers, matchesSearch, newId, onceKey, sameName } from "./text.ts";
 import { filterDebts, findContacts, knownContacts, phoneCell } from "./lists.ts";
 import { reminderLinks, reminderOrPick, remindedText, toInternational } from "./reminders.ts";
 
@@ -72,6 +72,7 @@ test("ids are made without crypto too, as on React Native", () => {
   Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true });
   try { assert.match(newId(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/); } finally { Object.defineProperty(globalThis, "crypto", real); }
   assert.equal(latinDigits("٣۴5"), "345");
+  assert.equal(latinNumbers("١٬٢٣٤٫٥"), "1,234.5");
 });
 
 test("typing a known name offers the customer; two people can share one", () => {

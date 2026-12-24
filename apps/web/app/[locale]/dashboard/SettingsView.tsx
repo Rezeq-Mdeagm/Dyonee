@@ -34,6 +34,15 @@ export function SettingsView(props: AppCtx & {
   return (
     <div className="settings-grid">
       <section className="card">
+        <h2>{t(locale, "settings.theme")}</h2>
+        <ThemePicker locale={locale} />
+        <h2 style={{ marginTop: 26 }}>{t(locale, "settings.language")}</h2>
+        <div className="chips">
+          {LOCALES.map((l) => <a key={l} lang={l} className="chip-btn" aria-current={l === locale ? "true" : undefined} style={{ display: "inline-flex", alignItems: "center" }} href={`/${l}/dashboard#settings`}>{LOCALE_LABELS[l]}</a>)}
+        </div>
+      </section>
+
+      <section className="card">
         <h2>{t(locale, "act.title")}</h2>
         <p className="muted">{t(locale, "act.help")}</p>
         <button className="btn btn-soft" onClick={() => setPanel("activity")}><IconHistory size={18} /> {t(locale, "act.open")}</button>
@@ -45,15 +54,6 @@ export function SettingsView(props: AppCtx & {
       {panel === "trash" && <TrashPanel {...props} onClose={() => setPanel(null)} />}
 
       <PeopleSection db={db} locale={locale} account={account} toast={toast} onLeft={onAccountsChanged} />
-
-      <section className="card">
-        <h2>{t(locale, "settings.theme")}</h2>
-        <ThemePicker locale={locale} />
-        <h2 style={{ marginTop: 26 }}>{t(locale, "settings.language")}</h2>
-        <div className="chips">
-          {LOCALES.map((l) => <a key={l} lang={l} className="chip-btn" aria-current={l === locale ? "true" : undefined} style={{ display: "inline-flex", alignItems: "center" }} href={`/${l}/dashboard#settings`}>{LOCALE_LABELS[l]}</a>)}
-        </div>
-      </section>
 
       <section className="card">
         <h2>{t(locale, "settings.accounts")}</h2>

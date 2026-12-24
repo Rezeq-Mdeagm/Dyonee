@@ -35,7 +35,7 @@ export function historyItems({ rows, undone }: Pick<HistoryData, "rows" | "undon
     seen.add(x.id);
     const change = x.kind === "payment" ? -x.amount : x.amount;
     const undoes = x.reverses ? { kind: change > 0 ? "payment" as const : "charge" as const, at: when.get(x.reverses) ?? null } : null;
-    out.push({ ...x, amount: Math.abs(x.amount), change, undoes, contact_id: debt.contact_id, name: debt.contact?.name ?? "?", phone: debt.contact?.phone ?? null, photo: debt.contact?.photo_path ?? null, title: debt.title, currency: debt.currency, day: localIsoDate(new Date(x.occurred_at)), undone: taken.has(x.id) });
+    out.push({ ...x, amount: Math.abs(x.amount), change, undoes, contact_id: debt.contact_id, name: debt.contact?.name ?? "?", phone: debt.contact?.phone ? latinDigits(debt.contact.phone) : null, photo: debt.contact?.photo_path ?? null, title: debt.title, currency: debt.currency, day: localIsoDate(new Date(x.occurred_at)), undone: taken.has(x.id) });
   }
   return out;
 }

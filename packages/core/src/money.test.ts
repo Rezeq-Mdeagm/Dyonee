@@ -37,7 +37,7 @@ test("i18n has every key in every language and marks RTL", () => {
   assert.equal(t("ru", "home.overdueDays", { count: 6 }), "Просрочено на 6 дн.");
 });
 
-import { formatTotals, sumByCurrency, currenciesIn } from "./money.ts";
+import { dateFormat, formatDateTime, formatMoney, formatTotals, sumByCurrency, currenciesIn } from "./money.ts";
 import { dueWithin } from "./lists.ts";
 
 test("totals stay per currency and are never converted", () => {
@@ -91,4 +91,18 @@ test("a small late amount is never reported as 0% late", async () => {
 test("count of exactly 1 uses the singular", () => {
   assert.equal(t("en", "list.count", { count: 1 }), "1 debt");
   assert.equal(t("en", "list.count", { count: 3 }), "3 debts");
+});
+
+test("every language, Arabic too, writes numbers as 0-9", () => {
+  const eastern = /[\u0660-\u066C\u06F0-\u06F9]/;
+  const at = "2026-12-24T13:29:00Z";
+  for (const l of ["ar", "he", "en", "ru"] as const) {
+    const date = dateFormat(l, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(at));
+    for (const s of [formatMoney(123_456_750, "ILS", l), formatDateTime(l, at), date]) {
+      assert.doesNotMatch(s, eastern, `${l}: ${s}`);
+      assert.match(s, /\d/, `${l}: ${s}`);
+    }
+  }
+  assert.match(formatMoney(123_456_750, "ILS", "ar"), /1,234,567\.50/);
+  assert.match(formatDateTime("ar", at), /24.*2026/);
 });

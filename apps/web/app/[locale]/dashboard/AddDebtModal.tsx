@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   DEFAULT_CURRENCY, QUICK_AMOUNTS, addCharge, addDebt, asSaveError, currencySymbol, findContacts, formatMoney, knownContacts, localIsoDate, momentOf, onceKey, saveErrorText, t, toMinor,
-  type CurrencyCode, type KnownContact,
+  type CurrencyCode, type KnownContact, latinDigits, latinNumbers,
 } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { IconClose, IconUsers } from "../../components/Icons";
@@ -135,7 +135,7 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
             <>
               {canPickContact && <button type="button" className="btn btn-sm btn-soft" style={{ marginBottom: 14 }} onClick={pickContact}><IconUsers size={18} /> {t(locale, "contacts.pick")}</button>}
               <label className="field">{t(locale, "debt.phone")}
-                <input type="tel" dir="ltr" value={phone} maxLength={60} onChange={(e) => setPhone(e.target.value)} autoComplete="off" />
+                <input type="tel" dir="ltr" value={phone} maxLength={60} onChange={(e) => setPhone(latinDigits(e.target.value))} autoComplete="off" />
               </label>
               <label className="field" style={{ marginBottom: 0 }}>{t(locale, "debt.email")}
                 <input type="email" dir="ltr" value={email} maxLength={320} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
@@ -146,7 +146,7 @@ export function AddDebtModal({ db, locale, account, debts, onClose }: AppCtx & {
         <div className="section">
           <CurrencyPicker label={t(locale, "settings.currency")} value={currency} onChange={setCurrency} />
           <label className="field">{t(locale, "debt.amount", { cur: currencySymbol(currency) })}
-            <input ref={amountRef} inputMode="decimal" dir="ltr" placeholder="0" value={amount} maxLength={20} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: 22, fontWeight: 700 }} />
+            <input ref={amountRef} inputMode="decimal" dir="ltr" placeholder="0" value={amount} maxLength={20} onChange={(e) => setAmount(latinNumbers(e.target.value))} style={{ fontSize: 22, fontWeight: 700 }} />
             <span className="hint">{t(locale, "add.zeroHint")}</span>
           </label>
           <div className="chips">

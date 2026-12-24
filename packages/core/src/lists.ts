@@ -113,7 +113,7 @@ function csvCell(v: string | number): string {
 
 /** A phone number for Excel. A space inside keeps it a text there, so 0501234567 doesn't lose its 0 and +972... isn't a sum. */
 export function phoneCell(phone: string | null | undefined): string {
-  const p = (phone ?? "").trim();
+  const p = latinDigits(phone ?? "").trim();
   return /^\+?\d{7,15}$/.test(p) ? p.replace(/^(\+\d{3}|\d{3})/, "$1 ").replace(/^\+/, "00") : p;
 }
 

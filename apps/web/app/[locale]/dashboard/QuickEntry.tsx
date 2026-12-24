@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  PAYMENT_METHODS, addCharge, balanceText, currencySymbol, findsDebt, formatMoney, localIsoDate, momentOf, onceKey, recordPayment, saveErrorText, t, toMinor, type PaymentMethod,
+  PAYMENT_METHODS, addCharge, balanceText, currencySymbol, findsDebt, formatMoney, localIsoDate, momentOf, onceKey, recordPayment, saveErrorText, t, toMinor, type PaymentMethod, latinNumbers,
 } from "@dyonee/core";
 import type { AppCtx } from "./DashboardApp";
 import { IconCheck, IconClose, IconSearch } from "../../components/Icons";
@@ -110,7 +110,7 @@ export function QuickEntry({ db, locale, debts, reload, toast, onClose, initialD
                   <button type="button" role="tab" aria-selected={kind === "pay"} onClick={() => setKind("pay")}>{t(locale, "quick.payment")}</button>
                 </div>
                 <label className="field">{t(locale, kind === "pay" ? "debt.paymentAmount" : "debt.addMoreAmount", { cur: currencySymbol(debt.currency) })}
-                  <input required autoFocus inputMode="decimal" dir="ltr" value={amount} maxLength={20} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: 22, fontWeight: 700 }} />
+                  <input required autoFocus inputMode="decimal" dir="ltr" value={amount} maxLength={20} onChange={(e) => setAmount(latinNumbers(e.target.value))} style={{ fontSize: 22, fontWeight: 700 }} />
                 </label>
                 {kind === "pay" && debt.balance > 0 && (
                   <div className="chips" style={{ marginBottom: 14 }}>

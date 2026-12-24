@@ -56,19 +56,19 @@ function Settings() {
         <Text style={ui.h1}>{t(locale, "nav.settings")}</Text>
 
         <View style={ui.card}>
+          <Text style={ui.h2}>{t(locale, "settings.theme")}</Text>
+          <Chips options={(["light", "dark"] as ThemeChoice[]).map((c) => ({ value: c, label: t(locale, `theme.${c}`) }))} value={themeChoice} onChange={setThemeChoice} />
+          <Text style={ui.h2}>{t(locale, "settings.language")}</Text>
+          <LanguagePicker />
+        </View>
+
+        <View style={ui.card}>
           <Text style={ui.h2}>{t(locale, "act.title")}</Text>
           <Text style={ui.muted}>{t(locale, "act.help")}</Text>
           <Button kind="soft" title={t(locale, "act.open")} icon={<IconHistory color={c.primary} size={18} />} onPress={() => router.push("/activity")} />
           <Text style={[ui.h2, { marginTop: 10 }]}>{t(locale, "trash.title")}</Text>
           <Text style={ui.muted}>{t(locale, "trash.help")}</Text>
           <Button ghost title={t(locale, "trash.open")} icon={<IconTrash color={c.ink} size={18} />} onPress={() => router.push("/trash")} />
-        </View>
-
-        <View style={ui.card}>
-          <Text style={ui.h2}>{t(locale, "settings.theme")}</Text>
-          <Chips options={(["light", "dark"] as ThemeChoice[]).map((c) => ({ value: c, label: t(locale, `theme.${c}`) }))} value={themeChoice} onChange={setThemeChoice} />
-          <Text style={ui.h2}>{t(locale, "settings.language")}</Text>
-          <LanguagePicker />
         </View>
 
         <View style={ui.card}>

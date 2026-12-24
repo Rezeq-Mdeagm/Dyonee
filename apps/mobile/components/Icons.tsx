@@ -15,6 +15,8 @@ export const IconDown = (p: P) => <S {...p}><Path d="m6 9 6 6 6-6" /></S>;
 export const IconCheck = (p: P) => <S {...p}><Path d="M20 6 9 17l-5-5" /></S>;
 export const IconCamera = (p: P) => <S {...p}><Path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><Circle cx={12} cy={13} r={3.5} /></S>;
 export const IconGlobe = (p: P) => <S {...p}><Circle cx={12} cy={12} r={9} /><Path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></S>;
+export const IconSun = (p: P) => <S {...p}><Circle cx={12} cy={12} r={4} /><Path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></S>;
+export const IconMoon = (p: P) => <S {...p}><Path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" /></S>;
 export const IconContact = (p: P) => <S {...p}><Circle cx={12} cy={8} r={4} /><Path d="M4 21a8 8 0 0 1 16 0" /></S>;
 export const IconBell = (p: P) => <S {...p}><Path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2.2 2.2 0 0 0 4 0" /></S>;
 export const IconLock = (p: P) => <S {...p}><Path d="M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2zM8 11V8a4 4 0 0 1 8 0v3" /></S>;

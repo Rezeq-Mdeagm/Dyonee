@@ -12,7 +12,7 @@ import { DebtItem } from "../components/DebtItem";
 import { Button } from "../components/Button";
 import { Segments } from "../components/Segments";
 import { ListSkeleton } from "../components/Skeleton";
-import { IconBolt, IconCheck, IconDown, IconGlobe } from "../components/Icons";
+import { IconBolt, IconCheck, IconDown, IconGlobe, IconMoon, IconSun } from "../components/Icons";
 import { LanguagePicker } from "../components/LanguagePicker";
 import { InvitesCard } from "../components/InvitesCard";
 
@@ -26,7 +26,7 @@ function greeting(locale: Parameters<typeof t>[0]) {
 }
 
 function Home() {
-  const { account, accounts, setAccountId, locale, ui, c, canEdit } = useApp();
+  const { account, accounts, setAccountId, locale, ui, c, canEdit, dark, setThemeChoice } = useApp();
   const { debts, txs, error, reload } = useAccountData();
   const [refreshing, setRefreshing] = useState(false);
   const acc = account!;
@@ -66,6 +66,9 @@ function Home() {
               <Text style={{ fontSize: 19, lineHeight: 27, fontWeight: "600", color: c.ink, textAlign: "left" }} numberOfLines={1}>{acc.name}</Text>
             </View>
             <View style={{ transform: [{ rotate: showAccounts ? "180deg" : "0deg" }] }}><IconDown color={c.muted} size={20} /></View>
+          </Pressable>
+          <Pressable onPress={() => setThemeChoice(dark ? "light" : "dark")} accessibilityRole="button" accessibilityLabel={`${t(locale, "settings.theme")}: ${t(locale, dark ? "theme.dark" : "theme.light")}`} style={ui.iconBtn}>
+            {dark ? <IconMoon color={c.ink} /> : <IconSun color={c.ink} />}
           </Pressable>
           <Pressable onPress={() => setShowLang((v) => !v)} accessibilityRole="button" accessibilityLabel={t(locale, "settings.language")} style={ui.iconBtn}><IconGlobe color={c.ink} /></Pressable>
         </View>

@@ -5,6 +5,9 @@ export function latinDigits(s: string): string {
     .replace(/[\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) - 0x06f0));
 }
 
+/** The same for a whole number: also ٬ and ٫, the Arabic thousands and decimal signs. "١٬٢٣٤٫٥" is "1,234.5". */
+export const latinNumbers = (s: string) => latinDigits(s).replace(/\u066C/g, ",").replace(/\u066B/g, ".");
+
 /**
  * A text the way people search for it: "احمد" finds "أحمد", "فاطمه" finds "فاطمة", "zoe" finds "Zoë".
  * Leaves out vowel marks and the letter stretcher, and treats the letters people swap when typing fast as one.

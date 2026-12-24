@@ -326,10 +326,12 @@ export function DashboardApp({ locale }: { locale: Locale }) {
             <AccountSwitcher locale={locale} accounts={accounts} current={account}
               onPick={(id) => { setAccountId(id); localStorage.setItem("dyonee-account", id); setView("overview"); }}
               onAdd={() => setCreatingAccount(true)} />
-            {/* On phones these two live in Settings, so the first screen starts with the money. */}
+            {/* On phones the language lives in Settings, so the first screen starts with the money. */}
             <span className="desktop-only"><LanguageSelect locale={locale} /></span>
-            <span className="desktop-only"><ThemeToggle locale={locale} /></span>
-            {ctx.canEdit && <button className="btn btn-soft phone-only" onClick={() => setQuick({})}><IconBolt size={20} /> {t(locale, "quick.open")}</button>}
+            <span className="head-end">
+              <ThemeToggle locale={locale} />
+              {ctx.canEdit && <button className="btn btn-soft phone-only" onClick={() => setQuick({})}><IconBolt size={20} /> {t(locale, "quick.open")}</button>}
+            </span>
           </div>
         </header>
 
@@ -353,9 +355,10 @@ export function DashboardApp({ locale }: { locale: Locale }) {
       </main>
 
       <nav className="bottom-nav" aria-label={t(locale, "nav.menu")}>
-        {nav.slice(0, 2).map((n) => tab(n, true))}
+        {/* Two equal halves around the add button, so it is in the exact middle although one side has a tab more. */}
+        <div>{nav.slice(0, 2).map((n) => tab(n, true))}</div>
         {ctx.canEdit && <button className="nav-add" aria-label={addLabel} onClick={() => setAdding(true)}><span><IconPlus size={26} /></span>{t(locale, "nav.add")}</button>}
-        {nav.slice(2).map((n) => tab(n, true))}
+        <div>{nav.slice(2).map((n) => tab(n, true))}</div>
       </nav>
 
       {quick && <QuickEntry {...ctx} db={supabase} initialDebtId={quick.debtId} initialKind={quick.kind} onClose={() => setQuick(null)} />}

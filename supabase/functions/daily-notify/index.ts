@@ -21,11 +21,11 @@ const TEXT: Record<Lang, { today: string; tomorrow: string; two: string; days: s
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
 
 function money(minor: number, currency: string, lang: Lang) {
-  return new Intl.NumberFormat(lang, { style: "currency", currency, minimumFractionDigits: minor % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(minor / 100);
+  return new Intl.NumberFormat(`${lang}-u-nu-latn`, { style: "currency", currency, minimumFractionDigits: minor % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(minor / 100);
 }
 
 function shortDate(iso: string, lang: Lang) {
-  return new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso + "T00:00:00Z"));
+  return new Intl.DateTimeFormat(`${lang}-u-nu-latn`, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso + "T00:00:00Z"));
 }
 
 /** Today in Israel, as YYYY-MM-DD. */

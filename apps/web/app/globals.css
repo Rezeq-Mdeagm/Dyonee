@@ -251,6 +251,7 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .settings-grid > .card { break-inside: avoid; margin-bottom: 16px; }
 .settings-grid .muted + .btn { margin-top: 2px; }
 .bottom-nav { display: none; }
+.head-end { display: inline-flex; align-items: center; gap: 8px; }
 
 .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
 .list-total { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 4px; }
@@ -450,10 +451,11 @@ button.hist-undo-btn { cursor: pointer; } button.hist-undo-btn:active { backgrou
   .app-tools .acct-btn { border: 0; background: none; padding-inline: 0; }
   .app-tools .acct-text { max-width: 46vw; } .app-tools .acct-text b { font-size: 17px; }
   .is-overview .app-title { display: none; }
-  .bottom-nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); position: fixed; bottom: 0; inset-inline: 0; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 40; }
-  .bottom-nav button { min-height: 62px; padding: 6px 0; border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; font-size: 12px; line-height: 1.2; cursor: pointer; }
+  .bottom-nav { display: flex; position: fixed; bottom: 0; inset-inline: 0; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 40; }
+  .bottom-nav > div { flex: 1 1 0; min-width: 0; display: flex; }
+  .bottom-nav button { flex: 1 1 auto; min-width: 0; min-height: 62px; padding: 6px 0; border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; font-size: 12px; line-height: 1.2; cursor: pointer; }
   .bottom-nav button[aria-current="page"] { color: var(--primary); font-weight: 600; }
-  .bottom-nav .nav-add { color: var(--primary); font-weight: 600; }
+  .bottom-nav .nav-add { flex: 0 0 64px; color: var(--primary); font-weight: 600; }
   .nav-add span { width: 50px; height: 50px; margin-top: -26px; display: grid; place-items: center; border-radius: 17px; background: var(--action); color: var(--action-ink); box-shadow: 0 0 0 5px var(--surface); transition: transform .12s var(--ease); }
   .nav-add:active span { transform: scale(.94); }
   .drawer { width: 100% !important; animation-name: rise; padding: 14px 14px 32px; border: 0; }
@@ -496,7 +498,7 @@ button.hist-undo-btn { cursor: pointer; } button.hist-undo-btn:active { backgrou
   .admin-table.stack td.act { grid-column: 1 / -1; margin-top: 6px; } .admin-table.stack .act .btn { width: 100%; }
 }
 @media (max-width: 480px) {
-  .bottom-nav button { font-size: 11px; } .hist-send .btn { font-size: 12px; }
+  .bottom-nav button { font-size: 11px; } .head-end .btn { padding-inline: 12px; gap: 6px; } :lang(ru) .head-end .btn { font-size: 13px; } :lang(ru) .bottom-nav button { font-size: 9.5px; letter-spacing: -.02em; } .hist-send .btn { font-size: 12px; }
   .topbar .logo { font-size: 20px; gap: 8px; }
   .topbar .icon-btn { display: none; } /* light and dark still follow the phone, and Settings has the switch */
   .lp-hero .cta-row .btn { flex: 1; padding-inline: 14px; }
