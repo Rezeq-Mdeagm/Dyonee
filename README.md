@@ -7,6 +7,24 @@ A debt manager for two kinds of users:
 
 Mobile app (iOS and Android), website and web dashboard, in **Arabic, Hebrew, English and Russian**, with right-to-left layouts for Arabic and Hebrew. Default currency is ILS (₪).
 
+## What it looks like
+
+On a computer:
+
+![Overview: what customers owe, what is late and what is due soon](docs/images/computer-overview.png)
+
+| Insights, in dark mode | History of all customers |
+| --- | --- |
+| ![Insights in dark mode](docs/images/computer-insights.png) | ![History with filters and undo](docs/images/computer-history.png) |
+
+On a phone:
+
+| Overview (Arabic) | One customer (Arabic) | Insights (Hebrew) | Customers (English, dark) |
+| --- | --- | --- | --- |
+| ![Overview in Arabic](docs/images/phone-overview.png) | ![One customer in Arabic](docs/images/phone-customer.png) | ![Insights in Hebrew](docs/images/phone-insights.png) | ![Customer list in dark mode](docs/images/phone-dark.png) |
+
+The pictures show the website, with made-up customers and amounts.
+
 ## Layout
 
 | Folder | What it is |
